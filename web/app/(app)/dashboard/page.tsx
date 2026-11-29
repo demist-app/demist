@@ -31,6 +31,7 @@ import { ListenBack, ListenBackChip, useLectureAudioIds } from '@/components/Lis
 import { LectureNotes } from '@/components/LectureNotes'
 import { SampleLecture } from '@/components/SampleLecture'
 import { FirstRecordingGuide, firstGuideEligible } from '@/components/FirstRecordingGuide'
+import { LaunchProCard } from '@/components/LaunchProCard'
 import { FirstWeekOffer } from '@/components/FirstWeekOffer'
 
 function fmtTime(s: number) {
@@ -69,7 +70,7 @@ export default function Dashboard() {
   // page only renders it and keeps its own page-local UI state (scroll
   // position, animation refs, the subject/transcript-view pickers).
   const {
-    loading, isRecording, elapsed, liveTerms, setLiveTerms, sessionGlossary, profile, stats,
+    loading, isRecording, isFinishing, elapsed, liveTerms, setLiveTerms, sessionGlossary, profile, stats,
     recentSessions, sessionGenIds, sessionFailIds, sessionFailReasons, sessionTermLoading,
     recordingError, recordingWarning, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
     sentences, translatedSentences, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
@@ -406,6 +407,15 @@ export default function Dashboard() {
         {!isRecording && <GuestBackupPrompt />}
         {!isRecording && <ProExpiryNotice onUpgrade={() => setPaywall('pro_expiry')} />}
         {!isRecording && <div className="px-4"><FirstWeekOffer onOpen={() => setPaywall('first_week_offer')} /></div>}
+        {!isRecording && !isFinishing && !reviewTerms && !sessionSummary && <LaunchProCard onOpen={() => setPaywall('launch_card')} />}
+        {isFinishing && !isRecording && !reviewTerms && !sessionSummary && (
+          <div className="mx-4 sm:mx-6 mt-4 flex justify-center">
+            <div className="w-full max-w-xl rounded-2xl px-4 py-3 text-[13px] leading-relaxed dark:bg-brand-500/10 bg-brand-50 border dark:border-brand-500/25 border-brand-200 dark:text-brand-200 text-brand-900 flex items-center gap-3" role="status" aria-live="polite">
+              <span className="w-4 h-4 rounded-full border-2 border-brand-500 border-t-transparent animate-spin shrink-0" aria-hidden />
+              Finishing your lecture. Saving what was said and picking out the words for your flashcards.
+            </div>
+          </div>
+        )}
         {isRecording ? (
           <>
             {/* Red ambient glow during recording */}

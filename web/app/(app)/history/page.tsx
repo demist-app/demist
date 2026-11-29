@@ -773,11 +773,18 @@ export default function History() {
                                 </div>
                               )}
 
+                              {/* A 40px target with a spinner while the words load
+                                  (2026-11-29): the bare 16px arrow was rage-clicked
+                                  by 5 people in 30 days. */}
                               <button
                                 onClick={() => { setConfirmingId(null); toggleExpand(s.id) }}
                                 aria-label={s.expanded ? 'Collapse session' : 'Expand session'}
+                                aria-busy={loadingTerms === s.id}
+                                className="p-3 -m-2 rounded-xl hover:dark:bg-white/[0.06] hover:bg-black/[0.05] transition-colors"
                               >
-                                <ChevronIcon expanded={s.expanded} />
+                                {loadingTerms === s.id
+                                  ? <span className="block w-4 h-4 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" aria-hidden />
+                                  : <ChevronIcon expanded={s.expanded} />}
                               </button>
                             </>
                           )}

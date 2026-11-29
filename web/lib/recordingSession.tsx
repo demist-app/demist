@@ -46,6 +46,10 @@ export type CaptureMode = 'microphone' | 'tab'
 // segments. See the warmupHoldoff comment in accumulateAndMaybeDetect.
 const FIRST_DETECTION_DELAY_MS = 20_000
 
+// The longest stop waits for the desktop engine to drain its queue before the
+// review appears. See the bounded stop in stopRecording.
+const NATIVE_STOP_WAIT_MS = 8_000
+
 // At most one vocabulary card (lib/vocabulary.ts) this often: about two a
 // minute in a dense lecture, enough to learn from without burying the
 // transcript.
@@ -234,6 +238,8 @@ export interface LostMark { atMs: number; transcriptOffset: number }
 interface RecordingSessionValue {
   loading: boolean
   isRecording: boolean
+  /** Between pressing stop and the review appearing (bounded, see NATIVE_STOP_WAIT_MS). */
+  isFinishing: boolean
   elapsed: number
   liveTerms: LiveTerm[]
   setLiveTerms: React.Dispatch<React.SetStateAction<LiveTerm[]>>
@@ -306,6 +312,7 @@ const RecordingSessionContext = createContext<RecordingSessionValue | null>(null
 export function RecordingSessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [isRecording, setIsRecording] = useState(false)
+  const [isFinishing, setIsFinishing] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [liveTerms, setLiveTerms] = useState<LiveTerm[]>([])
   const [sessionGlossary, setSessionGlossary] = useState<{ term: string; definition: string; context?: string | null; translation?: string | null }[]>([])
@@ -2542,6 +2549,9 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     if (wasRecording) {
       stoppingRef.current = true
       setIsRecording(false)
+      setIsFinishing(true)
+      // Never left on screen if anything below throws.
+      setTimeout(() => setIsFinishing(false), 30_000)
       if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null }
     }
     // Invalidate any startNativeSession still waiting on the native worker, so
@@ -2562,17 +2572,29 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     // utterance's text (via accumulateAndMaybeDetect, called synchronously
     // from onTranscript) is already in detectionBufferRef before the flush
     // check below runs.
+    // Bounded (2026-11-29). stop() drains every segment still queued, and on a
+    // slow laptop that backlog took over 15s for 1 in 10 stops and over a
+    // minute for 15 of 226 (PostHog, 30 days), with nothing on screen. Now the
+    // review appears after NATIVE_STOP_WAIT_MS at most; segments that finish
+    // later still arrive through onTranscript, are detected as they come
+    // (isActiveRef is false), and the transcript is saved again once the
+    // drain completes (lateNativeFlush below).
+    let lateNativeFlush: Promise<unknown> | null = null
     if (nativeSessionRef.current) {
       // Clear the ref even if stop() rejects (its stopSession call can time
       // out). Leaving a dead handle in place made the next startRecording
       // believe a session was still attached and try to stop it all over
       // again, and blocked this session from ever being replaced cleanly.
-      try {
-        await nativeSessionRef.current.stop()
-      } catch (e) {
-        console.error('[demist] stopping the native session failed:', e)
-      } finally {
-        nativeSessionRef.current = null
+      const native = nativeSessionRef.current
+      nativeSessionRef.current = null
+      const stopped = native.stop().catch(e => console.error('[demist] stopping the native session failed:', e))
+      const inTime = await Promise.race([
+        stopped.then(() => true),
+        new Promise<boolean>(r => setTimeout(() => r(false), NATIVE_STOP_WAIT_MS)),
+      ])
+      if (!inTime) {
+        lateNativeFlush = stopped
+        capture('native_stop_slow', { waited_ms: NATIVE_STOP_WAIT_MS })
       }
     }
     // The audio ends where the lecture did; keep() or discard() below decides
@@ -2671,8 +2693,23 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     // is allowed again. Everything after this point is bookkeeping.
     stoppingRef.current = false
     window.postMessage({ source: 'demist', type: 'recording-stopped' }, window.location.origin)
-    capture('recording_stopped', { duration_seconds: elapsed })
-    if (wasRecording) void summariseSession(sid)
+    capture('recording_stopped', { duration_seconds: elapsed, late_native_flush: !!lateNativeFlush })
+    if (wasRecording) void summariseSession(sid).finally(() => setIsFinishing(false))
+    else setIsFinishing(false)
+    // The last segments of a slow stop: save the transcript again once they
+    // are in, and detect any text they left in the buffer.
+    if (lateNativeFlush && sid) {
+      void lateNativeFlush.then(async () => {
+        await persistTranscript(sid)
+        if (detectionBufferRef.current.trim()) {
+          const toDetect = detectionBufferRef.current
+          detectionBufferRef.current = ''
+          const { data: { session } } = await createClient().auth.getSession()
+          if (session?.access_token) await runDetection(toDetect, sid, session.access_token, recentContextRef.current).catch(e => console.error('late runDetection error:', e))
+        }
+        capture('native_stop_late_done', {})
+      })
+    }
 
     const supabase = createClient()
     const now = new Date()
@@ -2986,7 +3023,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   stopRecordingRef.current = stopRecording
 
   const value: RecordingSessionValue = {
-    loading, isRecording, elapsed, liveTerms, setLiveTerms, sessionGlossary, profile, setProfile, stats,
+    loading, isRecording, isFinishing, elapsed, liveTerms, setLiveTerms, sessionGlossary, profile, setProfile, stats,
     recentSessions, setRecentSessions, sessionGenIds, sessionFailIds, sessionFailReasons, sessionTermLoading,
     recordingError, recordingWarning, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
     sentences, translatedSentences, liveSessionId, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,

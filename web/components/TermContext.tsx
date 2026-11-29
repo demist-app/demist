@@ -1,9 +1,18 @@
 'use client'
 
-// Wraps a glossary/flashcard term. Hover (desktop) or tap (mobile) reveals the
+// Wraps a flashcard term. Hover (desktop) or tap (mobile) reveals the
 // sentence the term appeared in, with the term emphasised. Same component, both inputs.
+//
+// The popup is drawn in a portal at a fixed position (2026-11-29): drawn
+// inside the term, any card with overflow hidden clipped it, and long
+// definitions were cut off. It also flips above the word near the bottom of
+// the window and stays inside the window horizontally.
 
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useLayoutEffect } from 'react'
+import { createPortal } from 'react-dom'
+
+const WIDTH = 300
+const GAP = 6
 
 export function TermContext({
   term,
@@ -19,6 +28,9 @@ export function TermContext({
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ left: number; top: number; above: boolean } | null>(null)
+  const anchorRef = useRef<HTMLSpanElement | null>(null)
+  const popRef = useRef<HTMLSpanElement | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const show = useCallback(() => {
@@ -28,6 +40,22 @@ export function TermContext({
   const hideSoon = useCallback(() => {
     closeTimer.current = setTimeout(() => setOpen(false), 120)
   }, [])
+
+  useLayoutEffect(() => {
+    if (!open || !anchorRef.current) return
+    const place = () => {
+      const r = anchorRef.current!.getBoundingClientRect()
+      const h = popRef.current?.offsetHeight ?? 160
+      const width = Math.min(WIDTH, window.innerWidth - 16)
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8))
+      const above = r.bottom + GAP + h > window.innerHeight - 8 && r.top - GAP - h > 8
+      setPos({ left, top: above ? r.top - GAP - h : r.bottom + GAP, above })
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place) }
+  }, [open])
 
   const highlighted = context
     ? context.split(new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'i'))
@@ -40,6 +68,7 @@ export function TermContext({
 
   return (
     <span
+      ref={anchorRef}
       className="relative inline-block"
       onMouseEnter={show}
       onMouseLeave={hideSoon}
@@ -48,9 +77,12 @@ export function TermContext({
       <span className="cursor-help underline decoration-dotted decoration-brand-500/50 underline-offset-2">
         {children}
       </span>
-      {open && (
+      {open && typeof document !== 'undefined' && createPortal(
         <span
-          className="absolute z-50 left-0 top-full mt-1.5 w-[280px] dark:bg-[#1a1328] bg-[#FFFFFF] border dark:border-white/[0.1] border-black/[0.12] rounded-2xl p-3.5 shadow-xl text-left"
+          ref={popRef}
+          role="tooltip"
+          style={{ position: 'fixed', left: pos?.left ?? -9999, top: pos?.top ?? -9999, width: Math.min(WIDTH, typeof window !== 'undefined' ? window.innerWidth - 16 : WIDTH), maxHeight: '60vh' }}
+          className="z-[100] overflow-y-auto dark:bg-[#1a1328] bg-[#FFFFFF] border dark:border-white/[0.1] border-black/[0.12] rounded-2xl p-3.5 shadow-xl text-left whitespace-normal break-words"
           onMouseEnter={show}
           onMouseLeave={hideSoon}
         >
@@ -64,7 +96,8 @@ export function TermContext({
               {highlighted}
             </span>
           )}
-        </span>
+        </span>,
+        document.body,
       )}
     </span>
   )

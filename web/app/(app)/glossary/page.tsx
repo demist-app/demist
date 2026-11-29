@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import { capture, reportWriteFailure } from '@/lib/analytics'
-import { TermContext } from '@/components/TermContext'
 import { hideWords } from '@/lib/hiddenWords'
 
 const ShareCard = dynamic(() => import('@/components/ShareCard').then(m => ({ default: m.ShareCard })), { ssr: false })
@@ -219,7 +218,14 @@ export default function Glossary() {
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([])
 
   // Delete state
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  // One-click delete with Undo (2026-11-29). The old bin-then-Delete confirm
+  // was the most rage-clicked control in the app (39 rage clicks, 30 days):
+  // students clear dozens of words in a row. A word disappears at once and is
+  // deleted for real after UNDO_MS unless Undo is pressed.
+  const [pendingDelete, setPendingDelete] = useState<Set<string>>(new Set())
+  const [undoToast, setUndoToast] = useState<{ ids: string[]; label: string } | null>(null)
+  const deleteTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -318,7 +324,6 @@ export default function Glossary() {
     setEditTermValue(t.term)
     setEditValue(t.definition)
     setTagEditingId(null)
-    setConfirmDeleteId(null)
   }
 
   const cancelEditDef = () => setEditingId(null)
@@ -344,7 +349,6 @@ export default function Glossary() {
     setTagEditingId(t.id)
     setTagEditValue(t.subject ?? '')
     setEditingId(null)
-    setConfirmDeleteId(null)
   }
 
   const cancelEditTag = () => setTagEditingId(null)
@@ -366,6 +370,36 @@ export default function Glossary() {
     }
   }
 
+  const UNDO_MS = 5000
+  const softDelete = (t: Term) => {
+    setPendingDelete(prev => new Set(prev).add(t.id))
+    setUndoToast(prev => ({ ids: [...(prev?.ids ?? []), t.id], label: t.term }))
+    capture('glossary_word_deleted', { undo_window: true })
+    const timer = setTimeout(() => {
+      deleteTimersRef.current.delete(t.id)
+      void deleteTerm(t.id).finally(() => setPendingDelete(prev => { const n = new Set(prev); n.delete(t.id); return n }))
+    }, UNDO_MS)
+    deleteTimersRef.current.set(t.id, timer)
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = setTimeout(() => setUndoToast(null), UNDO_MS)
+  }
+  const undoDeletes = () => {
+    if (!undoToast) return
+    for (const id of undoToast.ids) {
+      const timer = deleteTimersRef.current.get(id)
+      if (timer) { clearTimeout(timer); deleteTimersRef.current.delete(id) }
+    }
+    setPendingDelete(prev => { const n = new Set(prev); undoToast.ids.forEach(id => n.delete(id)); return n })
+    capture('glossary_delete_undone', { count: undoToast.ids.length })
+    setUndoToast(null)
+  }
+  // Leaving the page commits anything still waiting, rather than dropping it.
+  useEffect(() => () => {
+    for (const [id, timer] of deleteTimersRef.current) { clearTimeout(timer); void deleteTerm(id) }
+    deleteTimersRef.current.clear()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const deleteTerm = async (termId: string) => {
     setDeletingId(termId)
     try {
@@ -384,7 +418,6 @@ export default function Glossary() {
       )
       setOrphanTerms(prev => prev.filter(t => t.id !== termId))
       setTotalCount(c => c - 1)
-      setConfirmDeleteId(null)
     } catch (e) {
       console.error('delete term error:', e)
     } finally {
@@ -397,7 +430,7 @@ export default function Glossary() {
   const q = search.toLowerCase()
 
   const termMatches = (t: Term) =>
-    !q || t.term.toLowerCase().includes(q) || t.definition.toLowerCase().includes(q) || (t.subject ?? '').toLowerCase().includes(q)
+    !pendingDelete.has(t.id) && (!q || t.term.toLowerCase().includes(q) || t.definition.toLowerCase().includes(q) || (t.subject ?? '').toLowerCase().includes(q))
 
   const filteredSessions = sessions
     .map(s => ({ ...s, terms: s.terms.filter(termMatches) }))
@@ -489,12 +522,14 @@ export default function Glossary() {
             </div>
           ) : (
             <>
-              <p className="text-[15px] font-semibold dark:text-white/90 text-gray-900 leading-snug">
-                {t.context ? (
-                  <TermContext term={t.term} definition={t.definition} context={t.context}>{t.term}</TermContext>
-                ) : t.term}
-              </p>
+              {/* No hover popup here (2026-11-29): the definition is already on
+                  the row, so the popup only repeated it, and the list's card
+                  clipped it. The sentence it was heard in is shown inline. */}
+              <p className="text-[15px] font-semibold dark:text-white/90 text-gray-900 leading-snug">{t.term}</p>
               <p className="text-[13px] dark:text-white/60 text-gray-700 mt-1 leading-relaxed">{t.definition}</p>
+              {t.context && (
+                <p className="text-[12px] dark:text-white/40 text-gray-500 mt-1 leading-relaxed italic line-clamp-2">&ldquo;{t.context}&rdquo;</p>
+              )}
             </>
           )}
 
@@ -554,18 +589,9 @@ export default function Glossary() {
             <button onClick={() => startEditDef(t)} title="Edit definition" className="p-1.5 text-gray-700 hover:dark:text-brand-400 hover:text-brand-700 transition-colors rounded-lg hover:dark:bg-white/[0.06] hover:bg-black/[0.05]">
               <PencilIcon />
             </button>
-            {confirmDeleteId === t.id ? (
-              <div className="flex items-center gap-1 ml-1">
-                <button onClick={() => setConfirmDeleteId(null)} className="text-[11px] text-gray-600 hover:text-gray-500 transition-colors px-1.5 py-1">Cancel</button>
-                <button onClick={() => deleteTerm(t.id)} disabled={deletingId === t.id} className="text-[11px] font-semibold text-red-400 hover:text-red-300 transition-colors px-1.5 py-1 disabled:opacity-40">
-                  {deletingId === t.id ? '…' : 'Delete'}
-                </button>
-              </div>
-            ) : (
-              <button onClick={() => setConfirmDeleteId(t.id)} title="Delete term" className="p-1.5 dark:text-white/60 text-gray-700 hover:text-red-400 transition-colors rounded-lg hover:dark:bg-white/[0.06] hover:bg-black/[0.05]">
-                <TrashIcon />
-              </button>
-            )}
+            <button onClick={() => softDelete(t)} title="Delete word" aria-label={`Delete ${t.term}`} className="p-1.5 dark:text-white/60 text-gray-700 hover:text-red-400 transition-colors rounded-lg hover:dark:bg-white/[0.06] hover:bg-black/[0.05]">
+              <TrashIcon />
+            </button>
           </div>
         )}
       </div>
@@ -890,6 +916,13 @@ export default function Glossary() {
           featuredTerm={mostRecentTerm(sessions, orphanTerms)}
           onClose={() => setShowShareCard(false)}
         />
+      )}
+
+      {undoToast && !selectMode && (
+        <div className="fixed bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 rounded-2xl px-4 py-3 shadow-xl dark:bg-[#241a36] bg-gray-900 text-white text-[13px]" role="status" aria-live="polite">
+          <span>{undoToast.ids.length > 1 ? `Deleted ${undoToast.ids.length} words` : `Deleted “${undoToast.label}”`}</span>
+          <button onClick={undoDeletes} className="font-semibold text-brand-300 hover:text-brand-200">Undo</button>
+        </div>
       )}
     </main>
   )
