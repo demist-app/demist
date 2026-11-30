@@ -17,12 +17,16 @@
 import type { SessionOutcome, FailureReason } from '@/lib/sessionOutcome'
 import { isElectronNative } from '@/lib/electronNative'
 
-const FAILURE_COPY: Record<FailureReason, { heading: string; body: (native: boolean) => string }> = {
+const FAILURE_COPY: Record<FailureReason, { heading: string; body: (native: boolean, mode?: 'microphone' | 'tab') => string }> = {
   no_transcript: {
     heading: 'Demist did not hear this lecture',
-    body: () =>
-      'Almost nothing was transcribed, so there was nothing to look for terms in. '
-      + 'Before the next one, check that the right microphone is selected, or that you shared the tab with its audio.',
+    // System audio on the desktop app can capture silence on some computers
+    // while the microphone works fine (a student since 30 Oct: every System
+    // audio lecture empty, every microphone lecture 15 to 50 words).
+    body: (native, mode) => native && mode === 'tab'
+      ? 'System audio did not pick up any sound on this computer. For your next lecture, choose Live mic capture under the record button and keep the laptop near the speaker. If the lecture is playing on this computer, turn its volume up.'
+      : 'Almost nothing was transcribed, so there was nothing to look for terms in. '
+        + 'Before the next one, check that the right microphone is selected, or that you shared the tab with its audio.',
   },
   detection_errors: {
     heading: 'Term detection did not work this time',
@@ -46,7 +50,7 @@ const FAILURE_COPY: Record<FailureReason, { heading: string; body: (native: bool
   },
 }
 
-export function SessionSummary({ outcome, onClose }: { outcome: SessionOutcome; onClose: () => void }) {
+export function SessionSummary({ outcome, onClose, captureMode }: { outcome: SessionOutcome; onClose: () => void; captureMode?: 'microphone' | 'tab' }) {
   if (outcome.state !== 'empty' && outcome.state !== 'failed') return null
 
   const heading = outcome.state === 'empty'
@@ -54,7 +58,7 @@ export function SessionSummary({ outcome, onClose }: { outcome: SessionOutcome; 
     : FAILURE_COPY[outcome.reason].heading
   const body = outcome.state === 'empty'
     ? 'Term detection ran for the whole session and nothing came up that is likely to be new at your year of study. That happens with lighter lectures.'
-    : FAILURE_COPY[outcome.reason].body(isElectronNative())
+    : FAILURE_COPY[outcome.reason].body(isElectronNative(), captureMode)
 
   return (
     <div

@@ -922,6 +922,9 @@ export default function Glossary() {
         <div className="fixed bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 rounded-2xl px-4 py-3 shadow-xl dark:bg-[#241a36] bg-gray-900 text-white text-[13px]" role="status" aria-live="polite">
           <span>{undoToast.ids.length > 1 ? `Deleted ${undoToast.ids.length} words` : `Deleted “${undoToast.label}”`}</span>
           <button onClick={undoDeletes} className="font-semibold text-brand-300 hover:text-brand-200">Undo</button>
+          {singleDeletes + undoToast.ids.length >= 3 && (
+            <button onClick={() => { capture('glossary_bulk_hint_used', { from: 'undo_bar' }); setUndoToast(null); setSelectMode(true) }} className="font-semibold text-white/80 hover:text-white underline underline-offset-2">Select several</button>
+          )}
         </div>
       )}
     </main>

@@ -1056,7 +1056,7 @@ export default function Dashboard() {
 
       {/* End-of-session flashcard review */}
       {reviewTerms && <SessionReview terms={reviewTerms} sessionId={reviewSessionId} onClose={() => setReviewTerms(null)} />}
-      {sessionSummary && <SessionSummary outcome={sessionSummary} onClose={() => setSessionSummary(null)} />}
+      {sessionSummary && <SessionSummary outcome={sessionSummary} captureMode={captureMode} onClose={() => setSessionSummary(null)} />}
       {/* Last in line: only once every other end-of-session sheet has closed. */}
       {surveyDue && !reviewTerms && !sessionSummary && !paywall && !isRecording && (
         <SurveyModal onClose={() => setSurveyDue(false)} />

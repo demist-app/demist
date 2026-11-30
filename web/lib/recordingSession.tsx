@@ -1269,7 +1269,11 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
         return false
       }
       if (knownTermsRef.current.has(key)) return false
-      if ((termFrequencyRef.current.get(key) ?? 0) >= 3) return false
+      // Already in this student's glossary: no second card or row (2026-11-30).
+      // The old cap of 3 left 254 repeated rows across 19 students (6% of all
+      // terms), and the most active student spent a morning deleting 228
+      // words. Flashcards already bring a word back for revision.
+      if ((termFrequencyRef.current.get(key) ?? 0) >= 1) return false
       // Exact-key checks above cannot see "proton motive" and "proton motive
       // force", or "chemiosmosis" and the transcriber's "chemisomosis", as the
       // one concept they are. Both pairs were produced by a single real test

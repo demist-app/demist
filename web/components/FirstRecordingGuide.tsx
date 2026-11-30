@@ -92,7 +92,9 @@ export function FirstRecordingGuide({ eligible, hasText, cardCount, elapsed, cap
 }
 
 /** True for someone who has never had a word explained: no saved flag, and no recent lecture with words. */
-export function firstGuideEligible(recentSessions: { terms?: unknown[] | null }[]): boolean {
+// termCount, not terms: `terms` is only filled once a lecture is expanded, so
+// checking it showed the guide to a student with 300+ words (2026-11-30).
+export function firstGuideEligible(recentSessions: { termCount?: number; terms?: unknown[] | null }[]): boolean {
   try { if (localStorage.getItem(SEEN_KEY)) return false } catch { return false }
-  return !recentSessions.some(s => (s.terms?.length ?? 0) > 0)
+  return !recentSessions.some(s => (s.termCount ?? 0) > 0 || (s.terms?.length ?? 0) > 0)
 }
