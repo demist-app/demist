@@ -131,6 +131,19 @@ export default function Dashboard() {
   // Decided once as each recording starts, so the guide does not appear or
   // vanish mid-recording as the recent list refreshes (components/FirstRecordingGuide.tsx).
   const [guideEligible, setGuideEligible] = useState(false)
+  // True after a lecture of 5+ minutes has just finished, until the next
+  // recording: the moment to show what Pro keeps (components/LaunchProCard.tsx).
+  const [afterLecture, setAfterLecture] = useState(false)
+  const wasFinishingRef = useRef(false)
+  useEffect(() => {
+    if (isRecording) setAfterLecture(false)
+    if (wasFinishingRef.current && !isFinishing) {
+      // elapsed still holds the finished recording's length in seconds.
+      if (elapsed >= 300) setAfterLecture(true)
+    }
+    wasFinishingRef.current = isFinishing
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFinishing, isRecording])
   useEffect(() => {
     if (isRecording) setGuideEligible(firstGuideEligible(recentSessions))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -407,7 +420,14 @@ export default function Dashboard() {
         {!isRecording && <GuestBackupPrompt />}
         {!isRecording && <ProExpiryNotice onUpgrade={() => setPaywall('pro_expiry')} />}
         {!isRecording && <div className="px-4"><FirstWeekOffer onOpen={() => setPaywall('first_week_offer')} /></div>}
-        {!isRecording && !isFinishing && !reviewTerms && !sessionSummary && <LaunchProCard onOpen={() => setPaywall('launch_card')} />}
+        {!isRecording && !isFinishing && !reviewTerms && !sessionSummary && (
+          <LaunchProCard
+            key={afterLecture ? 'after' : 'launch'}
+            trigger={afterLecture ? 'after_lecture' : 'launch'}
+            lastLectureAt={recentSessions[0]?.started_at ?? null}
+            onOpen={() => setPaywall(afterLecture ? 'after_lecture_card' : 'launch_card')}
+          />
+        )}
         {isFinishing && !isRecording && !reviewTerms && !sessionSummary && (
           <div className="mx-4 sm:mx-6 mt-4 flex justify-center">
             <div className="w-full max-w-xl rounded-2xl px-4 py-3 text-[13px] leading-relaxed dark:bg-brand-500/10 bg-brand-50 border dark:border-brand-500/25 border-brand-200 dark:text-brand-200 text-brand-900 flex items-center gap-3" role="status" aria-live="polite">

@@ -44,6 +44,8 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
   const raw = state.status === 'done' ? state.raw : saved ?? null
   const notes = useMemo(() => parseNotes(raw), [raw])
   const sections = useMemo(() => (notes ? groundedNotes(notes, transcript) : []), [notes, transcript])
+  const previewRaw = state.status === 'preview' ? state.raw : null
+  const previewSections = useMemo(() => { const n = parseNotes(previewRaw); return n ? groundedNotes(n, transcript) : [] }, [previewRaw, transcript])
   // Computed from the transcript, not written by a model, so free even when
   // the notes themselves are not.
   const remind = useMemo(() => reminders(transcript), [transcript])
@@ -54,6 +56,36 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
 
   const label = 'text-[11px] font-bold tracking-[0.15em] uppercase text-gray-600'
   const box = 'mt-4 rounded-xl border dark:border-white/[0.08] border-black/[0.08] dark:bg-white/[0.03] bg-[#F8F6FB] px-4 py-3.5'
+
+  // Out of free notes on the desktop app: the opening of the notes, and the
+  // rest locked behind Pro (lib/makeNotes.ts, PREVIEW_PIECES).
+  if (!notes && state.status === 'preview' && previewSections.length > 0) {
+    return (
+      <div className={box}>
+        <p className={label + ' mb-2'}>Notes</p>
+        <div className="space-y-4">
+          {previewSections.map((s, i) => (
+            <div key={i}>
+              {s.heading && <p className="text-[calc(0.9375rem*var(--df-scale))] font-semibold dark:text-white/90 text-gray-900 mb-1">{s.heading}</p>}
+              <ul className="space-y-1.5 list-disc pl-5 marker:text-brand-500/60">
+                {s.points.map((p, j) => <li key={j} className="text-[calc(0.875rem*var(--df-scale))] leading-relaxed dark:text-white/75 text-gray-800">{p}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="relative mt-4" aria-hidden>
+          <div className="space-y-2 blur-[3px] select-none opacity-60">
+            {[92, 78, 85, 64].map((w, i) => <div key={i} className="h-3 rounded dark:bg-white/20 bg-gray-300" style={{ width: `${w}%` }} />)}
+          </div>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 dark:bg-brand-500/10 bg-brand-50 border dark:border-brand-500/25 border-brand-200">
+          <p className="text-[13px] dark:text-brand-200 text-brand-900 leading-relaxed">You have used this month&rsquo;s {LIMITS.free.notesPerMonth} free notes. Pro writes the rest of this lecture&rsquo;s notes, and every lecture after it.</p>
+          <button onClick={() => { capture('lecture_notes_preview_unlock_clicked', {}); setPaywall(true) }} className="shrink-0 px-3.5 py-2 rounded-xl bg-brand-600 hover:brightness-110 text-white text-[13px] font-semibold">Unlock</button>
+        </div>
+        {paywall && <PaywallModal source="lecture_notes_preview" onClose={() => setPaywall(false)} />}
+      </div>
+    )
+  }
 
   if (notes && (sections.length > 0 || remind.length > 0)) {
     const text = notesAsText(title, sections, remind)
@@ -105,7 +137,8 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
   const outOfFree = left === 0 || (state.status === 'failed' && state.reason === 'free_limit')
   const working = state.status === 'working'
   const start = () => {
-    if (outOfFree) { capture('lecture_notes_locked_clicked', {}); setPaywall(true); return }
+    // On the desktop app an out-of-free lecture gets its locked preview first.
+    if (outOfFree && notesEngine() !== 'device') { capture('lecture_notes_locked_clicked', {}); setPaywall(true); return }
     void makeNotes({ sessionId, transcript: transcript ?? '' })
   }
   const note =
@@ -132,7 +165,7 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
           disabled={working || left === undefined}
           className="shrink-0 px-3.5 py-2 rounded-xl bg-brand-600 hover:brightness-110 text-white text-[13px] font-semibold disabled:opacity-50 transition-[filter]"
         >
-          {working ? 'Making…' : outOfFree ? 'See Pro' : state.status === 'paused' ? 'Carry on' : 'Make notes'}
+          {working ? 'Making…' : outOfFree ? (notesEngine() === 'device' ? 'Preview notes' : 'See Pro') : state.status === 'paused' ? 'Carry on' : 'Make notes'}
         </button>
       )}
       {paywall && <PaywallModal source="lecture_notes" onClose={() => setPaywall(false)} />}

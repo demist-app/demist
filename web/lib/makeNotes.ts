@@ -21,6 +21,9 @@ export type NotesState =
   | { status: 'working'; done: number; total: number }   // total 0: no measure (website)
   | { status: 'paused' }                                  // a recording started
   | { status: 'done'; raw: string }
+  // Out of free notes on the desktop app: the first PREVIEW_PIECES pieces,
+  // shown with the rest locked. Never saved and never counted.
+  | { status: 'preview'; raw: string; total: number }
   | { status: 'failed'; reason: NotesFailure }
 
 export type NotesFailure = 'free_limit' | 'too_short' | 'update_app' | 'busy' | 'failed'
@@ -101,13 +104,30 @@ export async function makeNotes(opts: { sessionId: string; transcript: string; l
     }
 
     const left = await freeNotesLeft()
-    if (left === 0) {
-      set(sessionId, { status: 'failed', reason: 'free_limit' })
-      capture('lecture_notes_failed', { ...base, reason: 'free_limit' })
-      return
-    }
     const native = getDemistNative()!
     const pieces = splitForNotes(text)
+    // Out of free notes (2026-11-29): write the opening of this lecture's
+    // notes on the student's own computer (no cost to anyone) and lock the
+    // rest, so the limit shows what Pro would give rather than a bare "no".
+    if (left === 0) {
+      const preview: NotesSection[] = []
+      for (let i = 0; i < Math.min(PREVIEW_PIECES, pieces.length); i++) {
+        if (recordingNow()) break
+        set(sessionId, { status: 'working', done: i, total: Math.min(PREVIEW_PIECES, pieces.length) })
+        try {
+          const sec = cleanSection(await native.noteChunk!(pieces[i], null, opts.language ? LANGUAGE_NAME[opts.language] ?? null : null))
+          if (sec?.points.length) preview.push(sec)
+        } catch (e) { console.error('lecture notes preview piece failed', e) }
+      }
+      if (!preview.length || pieces.length <= PREVIEW_PIECES) {
+        set(sessionId, { status: 'failed', reason: 'free_limit' })
+        capture('lecture_notes_failed', { ...base, reason: 'free_limit' })
+        return
+      }
+      set(sessionId, { status: 'preview', raw: JSON.stringify({ v: 1, by: 'device', sections: preview }), total: pieces.length })
+      capture('lecture_notes_preview_made', { ...base, pieces: pieces.length })
+      return
+    }
     const sections = partial.get(sessionId) ?? []
     // partial is one entry per piece already read, empty sections included.
     for (let i = sections.length; i < pieces.length; i++) {
@@ -151,6 +171,9 @@ export async function makeNotes(opts: { sessionId: string; transcript: string; l
   }
 }
 
+// How many pieces (about 1,200 characters each) a locked preview writes.
+const PREVIEW_PIECES = 2
+
 // A real lecture, not a few minutes of testing: about ten minutes of speech.
 // Free notes are made automatically only for lectures this long, so a test
 // recording never spends one.
@@ -165,7 +188,9 @@ const AUTO_FREE_MIN_CHARS = 6000
 export async function autoNotes(sessionId: string, transcript: string, language?: string | null): Promise<void> {
   if (transcript.trim().length < NOTES_MIN_CHARS || !notesEngine()) return
   const left = await freeNotesLeft()
-  if (left === 0) return
+  // Out of free notes: a real lecture still gets its locked preview on the
+  // desktop app, where it costs nothing. The website has no preview.
+  if (left === 0 && notesEngine() !== 'device') return
   if (left !== null && transcript.trim().length < AUTO_FREE_MIN_CHARS) return
   await makeNotes({ sessionId, transcript, language, auto: true })
 }
