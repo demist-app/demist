@@ -1,0 +1,26 @@
+{
+  "_note": "Microsoft Store listing (en-us), applied by the Store API at each submission. Rules: no 'AI', no em dashes, never claim offline use or that transcripts stay on the computer (audio does; transcripts sync). Prices from web/lib/pricing.ts. Checked against the code 2026-11-30.",
+  "description": "Demist writes your lecture down as it happens, picks out the words you might not know, and explains them on the spot. You can follow the lecture instead of quietly losing the thread halfway through it.\n\nIt is built for students who find lectures harder to follow: if you have a hearing impairment, if you are dyslexic, if holding attention is difficult, or if you are studying in English as a second language. Demist is made by Graceful Minds, a charity for neurodivergent young people.\n\nTranscription, explanations and lecture notes run on your own computer, so your lecture audio never leaves it. Your transcript, notes and glossary are saved to your account so you can see them on the web and keep them if you reinstall. You do not need an account to start: choose \"Start without an account\".\n\nDuring a lecture:\n• A live transcript, a couple of seconds behind the speaker\n• Plain-English explanations of subject words as they come up\n• An \"I'm lost\" button that marks the moment, so you can go back to it\n• Optional translation into Mandarin, Arabic, Hindi, Spanish or French\n\nAfterwards:\n• Full lecture notes in sections, with deadlines and exam hints quoted in the lecturer's own words\n• Listen back: tap any sentence to hear that moment again (Pro)\n• A glossary of every word from every lecture\n• Flashcards with spaced repetition\n• Your full transcript, copyable in one tap\n\nFree for everyone, with no limit on recording: live explanations, translation, the glossary and flashcards, plus notes for 3 lectures a month and your last 7 days of lectures. Demist Pro (£4.99 a month or £19.99 a year) keeps every lecture, writes notes for every lecture, and adds listen back and Anki export. New accounts get Pro free for 14 days, with no card needed.\n\nExplanations and notes are generated automatically and can be wrong, so check anything important.\n\nBefore you install\nTranscription is included in the app. The first time you open it, Demist also downloads what it needs to explain words, a few gigabytes, once, with a progress bar. Demist needs an internet connection to start.\n\nLectures in English. You need 64-bit Windows 10 version 1809 or later and 8GB of RAM (16GB for the more accurate transcription).\n\nNo advertising.",
+  "features": [
+    "A live transcript of your lecture, made on your own computer",
+    "Difficult words explained in plain English as they are said",
+    "Full lecture notes written after each lecture",
+    "Listen back: tap a sentence to hear that moment again (Pro)",
+    "An I'm lost button that marks where you stopped following",
+    "Translation into Mandarin, Arabic, Hindi, Spanish or French",
+    "A glossary and spaced-repetition flashcards built for you",
+    "Records from your microphone or your PC's system audio",
+    "Import audio files, slide decks or transcripts",
+    "A calm layout: greyscale, fonts and spacing you choose"
+  ],
+  "keywords": [
+    "lecture notes",
+    "lecture transcription",
+    "ADHD study app",
+    "dyslexia support",
+    "live captions",
+    "note taker for students",
+    "flashcards"
+  ],
+  "releaseNotes": "• New: full lecture notes after each lecture, written on your own computer\n• New with Pro: listen back. Tap a sentence to hear that moment again\n• Quiet audio, like a webinar on your laptop, is now turned up instead of missed\n• Stopping a recording is quicker, and Demist shows what it is finishing\n• A new taskbar icon"
+}
