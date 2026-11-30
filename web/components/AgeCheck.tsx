@@ -126,7 +126,7 @@ export function AgeCheck() {
       <div className="w-full max-w-sm dark:bg-[#1a1328] bg-[#FFFFFF] border dark:border-white/[0.08] border-black/[0.12] rounded-[24px] p-6 space-y-4">
         <p className="text-[17px] font-bold dark:text-white text-gray-900">One quick thing</p>
         <p className="text-[13px] dark:text-white/60 text-gray-600 leading-relaxed">
-          Demist is for users aged {MINIMUM_AGE} and over. We didn&apos;t ask when you signed up,
+          Demist is for users aged {MINIMUM_AGE}{' '}and over. We didn&apos;t ask when you signed up,
           so we&apos;re asking now. We never share this.
         </p>
         <DateOfBirthInput

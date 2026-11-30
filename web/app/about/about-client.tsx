@@ -113,7 +113,7 @@ export function AboutClient() {
             Accessibility of Demist itself
           </h2>
           <p className="text-[14px] leading-relaxed" style={{ color: 'var(--fg-muted)' }}>
-            Demist is built to meet WCAG 2.1 AA contrast standards, works with browser zoom, and respects reduced-motion settings. If something doesn&apos;t work with the assistive technology you use, tell us at <a href="mailto:hello@demist.app" className="underline">hello@demist.app</a> and we&apos;ll fix it.
+            Demist is built to meet WCAG 2.1 AA contrast standards, works with browser zoom, and respects reduced-motion settings. If something doesn&apos;t work with the assistive technology you use, tell us at <a href="mailto:hello@demist.app" className="underline">hello@demist.app</a>{' '}and we&apos;ll fix it.
           </p>
         </section>
 
