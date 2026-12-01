@@ -1,16 +1,16 @@
 // One lecture: summary, the moments marked "I'm lost" (with the words around
 // them, as web/components/LostMoments.tsx), the words explained, and the
 // transcript where consent allowed it to be saved.
-import { useCallback, useEffect, useState } from 'react'
-import { Alert, Pressable, View } from 'react-native'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Alert, Modal, Pressable, Text, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { supabase } from '../../lib/supabase'
 import { usePrefs } from '../../lib/prefs'
 import { reportWriteFailure } from '../../lib/analytics'
 import { lectureTitle, minutes, clockFromMs, paragraphs } from '../../lib/format'
 import { radius } from '../../lib/theme'
-import { Button, Card, Loading, ReadAloud, Screen, SectionLabel, T, Input } from '../../components/ui'
-import { BackIcon } from '../../components/icons'
+import { Button, Card, Loading, ReadAloud, Screen, SectionLabel, T, Input, ListGroup, ListRow, haptic } from '../../components/ui'
+import { BackIcon, CloseIcon } from '../../components/icons'
 import { LectureNotes } from '../../components/LectureNotes'
 
 interface Lecture {
@@ -37,6 +37,30 @@ function excerpt(text: string, offset: number): string | null {
   return `${start > 0 ? '… ' : ''}${body}${end < text.length ? ' …' : ''}`
 }
 
+const escapeRe = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// The words Demist explained, picked out where they occur in the transcript
+// (asked for by the owner, 2026-10-30; built in the 2026-12-01 redesign).
+// Longest first, so "cell membrane" wins over "cell"; whole words only.
+function withExplainedWords(p: string, matcher: RegExp | null, byWord: Map<string, Term>, onTap: (t: Term) => void, style: object): ReactNode {
+  if (!matcher) return p
+  const out: ReactNode[] = []
+  let last = 0
+  matcher.lastIndex = 0
+  for (let m = matcher.exec(p); m; m = matcher.exec(p)) {
+    const term = byWord.get(m[0].toLowerCase())
+    if (!term) continue
+    if (m.index > last) out.push(p.slice(last, m.index))
+    out.push(
+      <Text key={m.index} onPress={() => { haptic.tap(); onTap(term) }} style={style}
+        accessibilityRole="button" accessibilityHint="Shows what this word means">{m[0]}</Text>,
+    )
+    last = m.index + m[0].length
+  }
+  if (last < p.length) out.push(p.slice(last))
+  return out
+}
+
 export default function LectureScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>()
   const { c, font, size, prefs } = usePrefs()
@@ -47,6 +71,14 @@ export default function LectureScreen() {
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState('')
   const [missing, setMissing] = useState(false)
+  const [explain, setExplain] = useState<Term | null>(null)
+  const byWord = useMemo(() => new Map(terms.map(t => [t.term.toLowerCase(), t])), [terms])
+  const matcher = useMemo(() => {
+    const words = [...terms].map(t => t.term.trim()).filter(w => w.length > 1).sort((a, b) => b.length - a.length)
+    // Word boundaries, not lookbehind or Unicode classes: plain enough for
+    // every Hermes version, and lecture terms are English.
+    return words.length ? new RegExp(`\\b(${words.map(escapeRe).join('|')})\\b`, 'gi') : null
+  }, [terms])
 
   const load = useCallback(async () => {
     const [{ data: s }, { data: t }, { data: m }] = await Promise.all([
@@ -116,18 +148,22 @@ export default function LectureScreen() {
           </View>
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 8 }}>
-          <T size={26} weight={700} style={{ flex: 1 }}>{lectureTitle(lecture)}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 14 }}>
+          <T size={30} weight={700} style={{ flex: 1, letterSpacing: -0.6 }}>{lectureTitle(lecture)}</T>
           <Pressable onPress={() => { setName(lecture.name ?? ''); setRenaming(true) }} hitSlop={10} accessibilityRole="button"
-            accessibilityLabel="Rename this lecture" style={{ paddingTop: 8 }}>
-            <T size={14} weight={600} tone="accent">Rename</T>
+            accessibilityLabel="Rename this lecture" style={{ paddingTop: 10 }}>
+            <T size={15} weight={600} tone="accent">Rename</T>
           </Pressable>
         </View>
       )}
-      <T size={13} tone="faint" style={{ marginTop: 4 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
         {[new Date(lecture.started_at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
-          mins ? `${mins} min` : null, terms.length ? `${terms.length} new ${terms.length === 1 ? 'word' : 'words'}` : null].filter(Boolean).join(' · ')}
-      </T>
+          mins ? `${mins} min` : null, terms.length ? `${terms.length} new ${terms.length === 1 ? 'word' : 'words'}` : null].filter(Boolean).map(label => (
+          <View key={label as string} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: c.surface2, borderWidth: c.dark ? 1 : 0, borderColor: c.border }}>
+            <T size={13} weight={600} tone="muted">{label}</T>
+          </View>
+        ))}
+      </View>
 
       <SectionLabel>Summary</SectionLabel>
       {lecture.synopsis ? (
@@ -181,19 +217,17 @@ export default function LectureScreen() {
       {terms.length > 0 && (
         <>
           <SectionLabel>Words from this lecture</SectionLabel>
-          <View style={{ gap: 8 }}>
+          <ListGroup>
             {terms.map(t => (
-              <Card key={t.id} style={{ padding: 14 }}>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <T weight={700}>{t.term}</T>
-                    <T size={15} tone="muted" style={{ marginTop: 2 }}>{t.definition}</T>
-                  </View>
-                  <ReadAloud text={`${t.term}. ${t.definition}`} />
+              <View key={t.id} style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <T weight={700}>{t.term}</T>
+                  <T size={15} tone="muted" style={{ marginTop: 2 }}>{t.definition}</T>
                 </View>
-              </Card>
+                <ReadAloud text={`${t.term}. ${t.definition}`} />
+              </View>
             ))}
-          </View>
+          </ListGroup>
         </>
       )}
 
@@ -201,7 +235,12 @@ export default function LectureScreen() {
       {lecture.transcript ? (
         <>
           <Card style={{ gap: 14 }}>
-            {(showTranscript ? paras : paras.slice(0, 2)).map((p, i) => <T key={i} size={15} selectable>{p}</T>)}
+            {(showTranscript ? paras : paras.slice(0, 2)).map((p, i) => (
+              <T key={i} size={16}>
+                {withExplainedWords(p, matcher, byWord, setExplain, { fontFamily: font(700), color: c.accent, backgroundColor: c.accentSoft })}
+              </T>
+            ))}
+            {matcher ? <T size={12} tone="faint">Words in purple were explained during the lecture. Tap one to see it again.</T> : null}
           </Card>
           {paras.length > 2 ? (
             <Button kind="quiet" label={showTranscript ? 'Show less' : 'Show the whole transcript'} onPress={() => setShowTranscript(s => !s)} />
@@ -213,7 +252,28 @@ export default function LectureScreen() {
         </T>
       )}
 
-      <Button kind="quiet" label="Delete this lecture" onPress={remove} style={{ marginTop: 32 }} textTone="danger" />
+      <ListGroup style={{ marginTop: 32 }}>
+        <ListRow title="Delete this lecture" tone="danger" onPress={remove} chevron={false} />
+      </ListGroup>
+
+      <Modal visible={!!explain} animationType="slide" presentationStyle="formSheet" onRequestClose={() => setExplain(null)}>
+        {explain ? (
+          <View style={{ flex: 1, backgroundColor: c.bg, padding: 24, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <T size={26} weight={700} tone="accent" style={{ flex: 1 }}>{explain.term}</T>
+              <Pressable onPress={() => setExplain(null)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close"
+                style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface2 }}>
+                <CloseIcon color={c.fgMuted} />
+              </Pressable>
+            </View>
+            <T size={18}>{explain.definition}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+              <ReadAloud text={`${explain.term}. ${explain.definition}`} />
+              <T size={13} tone="faint">Explained automatically, so it can be wrong. Check anything important.</T>
+            </View>
+          </View>
+        ) : null}
+      </Modal>
     </Screen>
   )
 }
@@ -222,9 +282,12 @@ function Header() {
   const { c } = usePrefs()
   return (
     <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 8, alignSelf: 'flex-start' }}>
+      style={({ pressed }) => ({
+        width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginTop: 8, alignSelf: 'flex-start',
+        backgroundColor: c.surface, borderWidth: c.dark ? 1 : 0, borderColor: c.border, transform: [{ scale: pressed ? 0.94 : 1 }],
+        shadowColor: '#1E1433', shadowOpacity: c.dark ? 0 : 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 2 },
+      })}>
       <BackIcon color={c.accent} />
-      <T weight={600} tone="accent">Back</T>
     </Pressable>
   )
 }
