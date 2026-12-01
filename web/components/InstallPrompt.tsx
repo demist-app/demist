@@ -19,6 +19,7 @@ import { isElectronNative } from '@/lib/electronNative'
 import { detectDesktopPlatform, isMobileUA, type DesktopPlatform } from '@/lib/platform'
 import { MS_STORE_URL, MAC_SUPPORT_URL } from '@/lib/links'
 import { capture } from '@/lib/analytics'
+import { useInstallPromptHeld } from '@/lib/installPromptGate'
 
 const DISMISS_KEY = 'demist_install_dismissed'
 
@@ -45,7 +46,12 @@ export function InstallPrompt() {
     sessionStorage.setItem(DISMISS_KEY, '1')
   }
 
-  if (!platform) return null
+  // A page can hold the prompt back while it would cover something more
+  // important (the dashboard's first-run guide). Not a dismissal: it comes
+  // back once that page lets go.
+  const held = useInstallPromptHeld()
+
+  if (!platform || held) return null
 
   const isMac = platform === 'mac'
   const href = isMac ? MAC_SUPPORT_URL : MS_STORE_URL

@@ -33,6 +33,7 @@ import { SampleLecture } from '@/components/SampleLecture'
 import { FirstRecordingGuide, firstGuideEligible } from '@/components/FirstRecordingGuide'
 import { LaunchProCard } from '@/components/LaunchProCard'
 import { FirstWeekOffer } from '@/components/FirstWeekOffer'
+import { useHoldInstallPrompt } from '@/lib/installPromptGate'
 
 function fmtTime(s: number) {
   return `${String(Math.floor(s / 60)).padStart(2,'0')}:${String(s % 60).padStart(2,'0')}`
@@ -149,6 +150,8 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRecording])
   const withAudio = useLectureAudioIds(recentSessions.map(s => s.id))
+  // The corner Windows-app prompt would cover the first-run guide below.
+  useHoldInstallPrompt(!isRecording && recentSessions.length === 0)
   const beginRecordingFlow = () => {
     // Mic mode only: tab/system-audio capture has its own
     // source and picker, nothing here to test beforehand.
@@ -679,7 +682,7 @@ export default function Dashboard() {
           <div className="w-full max-w-4xl mx-auto flex flex-col">
 
             {/* Mic hero */}
-            <div className="flex flex-col items-center pt-12 pb-8 px-4 sm:px-6 animate-step opacity-0" style={{ animationFillMode: 'forwards' }}>
+            <div className="flex flex-col items-center pt-16 pb-8 px-4 sm:px-6 animate-step opacity-0" style={{ animationFillMode: 'forwards' }}>
               <div className="relative flex items-center justify-center mb-5">
                 <span className="absolute w-[130px] h-[130px] rounded-full bg-brand-600/[0.08]" style={{ animation: 'glow-float 4s ease-in-out infinite' }} />
                 <span className="absolute w-[162px] h-[162px] rounded-full bg-brand-600/[0.05]" style={{ animation: 'glow-float 4s ease-in-out -1.3s infinite' }} />
