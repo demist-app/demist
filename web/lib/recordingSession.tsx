@@ -42,7 +42,7 @@ import { autoNotes, setRecordingProbe } from '@/lib/makeNotes'
 // Why a recording ended (recording_stopped.end_reason). One value per stop
 // path, so a closed tab or an expired sign-in never reads as a student
 // choosing to stop. Added 2026-11-30 for the first-lecture report.
-export const STOP_REASONS = ['user_stop', 'extension_stop', 'page_unload', 'auth_expired', 'mic_lost', 'share_ended', 'max_length', 'native_fatal'] as const
+export const STOP_REASONS = ['user_stop', 'extension_stop', 'page_unload', 'auth_expired', 'mic_lost', 'share_ended', 'max_length', 'native_fatal', 'source_switch'] as const
 export type StopReason = typeof STOP_REASONS[number]
 
 export type CaptureMode = 'microphone' | 'tab'
@@ -261,6 +261,10 @@ interface RecordingSessionValue {
   sessionTermLoading: string | null
   recordingError: string | null
   recordingWarning: string | null
+  // System audio has carried nothing at all since the recording started. The
+  // dashboard offers a one-tap switch to the microphone (switchToMicrophone).
+  systemAudioSilent: boolean
+  switchToMicrophone: () => void
   sessionSyncWarning: string | null
   modelWarning: string | null
   staleShellWarning: string | null
@@ -331,6 +335,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   const [sessionTermLoading, setSessionTermLoading] = useState<string | null>(null)
   const [recordingError, setRecordingError] = useState<string | null>(null)
   const [recordingWarning, setRecordingWarning] = useState<string | null>(null)
+  const [systemAudioSilent, setSystemAudioSilent] = useState(false)
   // "This recording has no row in your account yet." Deliberately NOT
   // recordingWarning: that slot is written by the native capture path several
   // times a second's worth of lifecycle - "Preparing on-device transcription…"
@@ -1979,6 +1984,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     firstTranscriptMsRef.current = null
     if (nativeWatchdogRef.current) { clearTimeout(nativeWatchdogRef.current); nativeWatchdogRef.current = null }
     stickyWarningRef.current = null
+    setSystemAudioSilent(false)
     noTranscriptAlertsRef.current = 0
     webSpeechFinalRef.current = ''
     allSessionTermsRef.current = []
@@ -2156,6 +2162,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
               const sticky = stickyWarningRef.current
               stickyWarningRef.current = null
               if (sticky) setRecordingWarning(w => (w === sticky ? null : w))
+              setSystemAudioSilent(false)
               dlog(`[demist] first transcript ${Date.now() - recordingStartedAtRef.current} ms after recording started`)
             }
             dlog('[demist] FINAL transcript received:', text)
@@ -2215,6 +2222,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
               // Only "waiting", so no notification, but it must not linger
               // once words arrive either.
               stickyWarningRef.current = message
+              setSystemAudioSilent(true)
             }
             setRecordingWarning(message)
           },
@@ -2483,6 +2491,12 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       // A fixed message and counts: nothing from the lecture.
       reportError(`session_detection_failed:${outcome.reason}`, { ...props, last_failure: stats.lastFailure })
       setSessionSummary(outcome)
+    } else if (outcome.state === 'skipped') {
+      // Recordings under a minute used to send nothing, and they are most
+      // first recordings: 68 of 180 on 2026-12-01 could not be told apart
+      // into "it worked, they were trying it" and "nothing appeared". Counts
+      // only, nothing from the lecture.
+      capture('session_summary_skipped', { ...props, transcript_chars: currentTranscriptText().length, terms_count: allSessionTermsRef.current.length })
     }
     // A quick test that showed nothing is most people's first impression
     // (components/SampleLecture.tsx). Offered once, to people still trying
@@ -2668,6 +2682,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
 
     if (nativeWatchdogRef.current) { clearTimeout(nativeWatchdogRef.current); nativeWatchdogRef.current = null }
     stickyWarningRef.current = null
+    setSystemAudioSilent(false)
     // Release the Web Lock so Chrome can resume normal background throttling
     webLockReleaseRef.current?.()
     webLockReleaseRef.current = null
@@ -3036,10 +3051,19 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   startRecordingRef.current = startRecording
   stopRecordingRef.current = stopRecording
 
+  // A first lecture in a room recorded with System audio hears nothing (13
+  // people by 2026-12-01). One tap restarts the same lecture on the
+  // microphone; the silent attempt is logged as source_switch.
+  const switchToMicrophone = () => {
+    capture('switched_to_microphone', { secs_in: Math.round((Date.now() - recordingStartedAtRef.current) / 1000) })
+    setCaptureMode('microphone')
+    void stopRecordingRef.current('source_switch').then(() => startRecordingRef.current('microphone'))
+  }
+
   const value: RecordingSessionValue = {
     loading, isRecording, isFinishing, elapsed, liveTerms, setLiveTerms, sessionGlossary, profile, setProfile, stats,
     recentSessions, setRecentSessions, sessionGenIds, sessionFailIds, sessionFailReasons, sessionTermLoading,
-    recordingError, recordingWarning, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
+    recordingError, recordingWarning, systemAudioSilent, switchToMicrophone, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
     sentences, translatedSentences, liveSessionId, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
     sessionSubjectRef, recentSubjects, addRecentSubject, paywall, setPaywall,
     webTrialBlocked, setWebTrialBlocked, webTrialRemaining, localTranslate, localTranslateUsable, liveTranslateAvailable, translationReady,

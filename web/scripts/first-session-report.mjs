@@ -31,7 +31,8 @@ import { fileURLToPath } from 'node:url'
 const SHORT_SECONDS = 120
 const FATAL_CODES = new Set(['engine_died', 'engine_unresponsive', 'audio_context_failed', 'capture_starved', 'mic_muted', 'mic_silent', 'other'])
 const NOTICE_CODES = new Set(['mic_too_quiet', 'system_audio_silent', 'engine_still_loading', 'terms_paused'])
-const ERROR_REASONS = new Set(['auth_expired', 'mic_lost', 'share_ended', 'native_fatal'])
+// source_switch: System audio heard nothing and the student switched to the mic.
+const ERROR_REASONS = new Set(['auth_expired', 'mic_lost', 'share_ended', 'native_fatal', 'source_switch'])
 const USER_REASONS = new Set(['user_stop', 'extension_stop'])
 export const BUCKETS = ['error', 'silent', 'closed', 'unknown', 'testing', 'gave_up', 'real_use']
 
@@ -40,9 +41,9 @@ export const BUCKETS = ['error', 'silent', 'closed', 'unknown', 'testing', 'gave
 export function classify(events) {
   const unclassified = []
   const stop = events.find(e => e.event === 'recording_stopped')
-  const summary = events.find(e => /^session_(summary_shown|summary_empty|detection_failed)$/.test(e.event))
+  const summary = events.find(e => /^session_(summary_shown|summary_empty|summary_skipped|detection_failed)$/.test(e.event))
   const sp = summary?.props ?? {}
-  const wordsShown = (Number(sp.clear_chunks) > 0) || (sp.first_transcript_ms != null) || (Number(sp.terms_count) > 0)
+  const wordsShown = (Number(sp.clear_chunks) > 0) || (sp.first_transcript_ms != null) || (Number(sp.terms_count) > 0) || (Number(sp.transcript_chars) > 0)
   const seconds = Number(stop?.props?.duration_seconds ?? sp.duration_seconds ?? 0)
   const reason = stop?.props?.end_reason
 
@@ -146,7 +147,7 @@ async function live(since, until) {
     process.exit(1)
   }
   const host = (process.env.POSTHOG_API_HOST || 'https://eu.posthog.com').replace(/\/$/, '')
-  const names = ['recording_started', 'recording_stopped', 'mic_permission_error', 'native_session_error', 'native_session_notice', 'native_session_start_failed', 'session_summary_shown', 'session_summary_empty', 'session_detection_failed']
+  const names = ['recording_started', 'recording_stopped', 'mic_permission_error', 'native_session_error', 'native_session_notice', 'native_session_start_failed', 'session_summary_shown', 'session_summary_empty', 'session_summary_skipped', 'session_detection_failed']
   // One query: every event that matters, for people whose first recording_started is in the window.
   const query = `
     SELECT person_id, event, timestamp, properties

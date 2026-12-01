@@ -71,7 +71,7 @@ export default function Dashboard() {
   // page only renders it and keeps its own page-local UI state (scroll
   // position, animation refs, the subject/transcript-view pickers).
   const {
-    loading, isRecording, isFinishing, elapsed, liveTerms, setLiveTerms, sessionGlossary, profile, stats,
+    loading, isRecording, isFinishing, elapsed, systemAudioSilent, switchToMicrophone, liveTerms, setLiveTerms, sessionGlossary, profile, stats,
     recentSessions, sessionGenIds, sessionFailIds, sessionFailReasons, sessionTermLoading,
     recordingError, recordingWarning, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
     sentences, translatedSentences, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
@@ -474,6 +474,17 @@ export default function Dashboard() {
                 </div>
               </div>
             )}
+            {systemAudioSilent && elapsed >= 10 && (
+              <div className="relative z-10 mt-2 px-4 sm:px-6 flex flex-col items-center gap-1.5">
+                <button
+                  onClick={switchToMicrophone}
+                  className="px-4 py-2 rounded-full bg-brand-600 hover:brightness-110 text-white text-[13px] font-semibold transition-[filter]"
+                >
+                  Switch to microphone
+                </button>
+                <p className="text-[12px] text-gray-600 dark:text-white/60 text-center">{'In a lecture room? The microphone hears your lecturer. System audio is only for lectures playing on this computer.'}</p>
+              </div>
+            )}
             {recordingError && (
               <div className="relative z-10 mx-4 sm:mx-6 mt-4 rounded-lg px-4 py-2 text-[13px] leading-relaxed dark:bg-red-500/10 bg-red-50 border dark:border-red-500/25 border-red-200 dark:text-red-300 text-red-700" role="alert">
                 {recordingError}
@@ -846,7 +857,7 @@ export default function Dashboard() {
                   {captureMode === 'microphone'
                     ? 'Uses your microphone'
                     : isElectronNative()
-                      ? 'Captures all system audio on this PC, not just one tab or app.'
+                      ? 'For lectures playing on this computer (Teams, Zoom, a recording). In a lecture room, use the microphone.'
                       : <>Pick the tab playing audio, tick <span className="text-gray-700 dark:text-white/70 font-medium">Share tab audio</span>, and Demist listens in.</>}
                 </p>
               </div>
