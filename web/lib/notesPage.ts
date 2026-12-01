@@ -48,7 +48,7 @@ export const NOTES_PAGE = {
     },
     {
       heading: 'Price',
-      body: 'Free accounts get full notes for 3 lectures a month, made automatically after a real lecture. Pro makes notes for every lecture and adds listening back in the Windows app. New accounts get Pro free for their first 14 days, with no card.',
+      body: 'Free accounts get full notes for 3 lectures a month, made automatically after a real lecture. Pro makes notes for every lecture and adds listening back in the Windows app. New accounts get Pro free for their first 7 days, with no card.',
     },
   ],
   notFor: [

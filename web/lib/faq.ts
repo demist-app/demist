@@ -7,7 +7,7 @@ import { PRO_PRICE_TEXT } from './pricing'
 export const FAQ = [
   {
     q: 'Is Demist free?',
-    a: `The core of it is. Live explanations, translation, your glossary and flashcards are free, and so is unlimited recording in the Windows and iPhone apps. Free accounts also get full lecture notes for 3 lectures a month. In the browser, free accounts get 3 recordings, and free accounts keep lecture history for 7 days. Demist Pro writes notes for every lecture, keeps every lecture, lets you listen back to lectures in the Windows app, removes the browser limit and adds Anki export, for ${PRO_PRICE_TEXT.monthly} a month or ${PRO_PRICE_TEXT.yearly} a year (the student price, open to everyone). New accounts get Pro free for their first 14 days, with no card.`,
+    a: `The core of it is. Live explanations, translation, your glossary and flashcards are free, and so is unlimited recording in the Windows and iPhone apps. Free accounts also get full lecture notes for 3 lectures a month. In the browser, free accounts get 3 recordings, and free accounts keep lecture history for 7 days. Demist Pro writes notes for every lecture, keeps every lecture, lets you listen back to lectures in the Windows app, removes the browser limit and adds Anki export, for ${PRO_PRICE_TEXT.monthly} a month or ${PRO_PRICE_TEXT.yearly} a year (the student price, open to everyone). New accounts get Pro free for their first 7 days, with no card.`,
   },
   {
     q: 'Does Demist write lecture notes?',

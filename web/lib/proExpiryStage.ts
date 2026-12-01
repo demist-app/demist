@@ -2,7 +2,7 @@
 // tested with node directly; the cron route (app/api/cron/pro-expiry) owns
 // everything with side effects.
 
-import { resolveEntitlement, isPaidRow, type SubscriptionRow } from './entitlementRules'
+import { resolveEntitlement, isPaidRow, trialDaysFor, type SubscriptionRow } from './entitlementRules'
 
 export type ExpiryStage = 'minus7' | 'minus1' | 'day0'
 
@@ -22,7 +22,10 @@ export function stageFor(sub: SubscriptionRow | null, createdAt: string, now: Da
     // Not inside the last 4 days: whoever is that close gets the minus1 email
     // shortly, and two reminders on consecutive days is nagging. The cron is
     // daily, so everyone still passes through the 4-7 day window.
-    if (msLeft <= 7 * DAY_MS && msLeft > 4 * DAY_MS) return { stage: 'minus7', source: ent.source, periodEnd: ent.periodEnd }
+    // A 7-day trial is "a week left" from the moment it starts, so it gets
+    // only the minus1 and day0 emails.
+    const weekTrial = ent.source === 'trial' && trialDaysFor(createdAt) <= 7
+    if (!weekTrial && msLeft <= 7 * DAY_MS && msLeft > 4 * DAY_MS) return { stage: 'minus7', source: ent.source, periodEnd: ent.periodEnd }
     return null
   }
   if (ent.source === 'free' && ent.lapsedAt && now.getTime() - new Date(ent.lapsedAt).getTime() <= DAY0_GRACE_MS) {

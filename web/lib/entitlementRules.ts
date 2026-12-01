@@ -77,9 +77,17 @@ export const LIMITS: Record<Plan, {
 // 14 days still outlasts the 7 days free keeps, so the ending locks about a
 // week of the student's own lectures. Accounts created before the change keep
 // the 30 days they signed up with.
-export const REVERSE_TRIAL_DAYS = 14
+//
+// 7 days from 2026-12-02 (owner decision 2026-12-01: 14 was too long; every
+// purchase so far happened on the first day). Known trade-off: free keeps 7
+// days of history, so the end of a 7-day trial locks no lectures; what it
+// takes away is notes for every lecture, the browser limit and listen back.
+// Accounts created before keep the 14 or 30 days they signed up with.
+export const REVERSE_TRIAL_DAYS = 7
 export const REVERSE_TRIAL_START = '2026-09-23T00:00:00Z'
 export const SHORT_TRIAL_START = '2026-11-19T00:00:00Z'
+export const WEEK_TRIAL_START = '2026-12-02T00:00:00Z'
+const FORTNIGHT_TRIAL_DAYS = 14
 const ORIGINAL_TRIAL_DAYS = 30
 // The longest and shortest trial anyone can be on, for windows that must
 // cover both (the expiry email cron).
@@ -87,7 +95,9 @@ export const TRIAL_DAYS_MAX = ORIGINAL_TRIAL_DAYS
 export const TRIAL_DAYS_MIN = REVERSE_TRIAL_DAYS
 
 export function trialDaysFor(userCreatedAt: string): number {
-  return new Date(userCreatedAt) >= new Date(SHORT_TRIAL_START) ? REVERSE_TRIAL_DAYS : ORIGINAL_TRIAL_DAYS
+  const created = new Date(userCreatedAt)
+  if (created >= new Date(WEEK_TRIAL_START)) return REVERSE_TRIAL_DAYS
+  return created >= new Date(SHORT_TRIAL_START) ? FORTNIGHT_TRIAL_DAYS : ORIGINAL_TRIAL_DAYS
 }
 
 const DAY_MS = 86_400_000

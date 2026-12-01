@@ -34,6 +34,9 @@ import { isElectronNative } from '@/lib/electronNative'
 
 const DISMISS_KEY = 'demist_pro_expiry_dismissed'
 const WARN_DAYS = 7
+// Trials are 7 days for new accounts (2026-12-02), so a 7-day warning would
+// sit on screen from sign-up. Trials warn in their last 3 days instead.
+const TRIAL_WARN_DAYS = 3
 const AFTER_DAYS = 14
 const DAY_MS = 86_400_000
 const FREE_HISTORY_DAYS = LIMITS.free.historyDays ?? 7
@@ -46,7 +49,7 @@ export function ProExpiryNotice({ onUpgrade }: { onUpgrade: () => void }) {
   const [dismissed, setDismissed] = useState(true)
 
   const state: NoticeState | null =
-    (source === 'trial' || source === 'comped') && daysLeft !== null && daysLeft <= WARN_DAYS
+    (source === 'trial' || source === 'comped') && daysLeft !== null && daysLeft <= (source === 'trial' ? TRIAL_WARN_DAYS : WARN_DAYS)
       ? 'ending'
       : source === 'free' && lapsedAt && Date.now() - new Date(lapsedAt).getTime() < AFTER_DAYS * DAY_MS
         ? 'ended'

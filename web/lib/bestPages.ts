@@ -42,7 +42,7 @@ export type ToolId = 'demist' | 'otter' | 'genio' | 'notability' | 'livecaptions
 export const TOOLS: Record<ToolId, { name: string; price: string; runsOn: string; checked: string | null; sources: { label: string; url: string }[] }> = {
   demist: {
     name: 'Demist (ours)',
-    price: `Free. Pro is ${PRO_PRICE_TEXT.monthly} a month or ${PRO_PRICE_TEXT.yearly} a year, and new accounts get Pro free for 14 days`,
+    price: `Free. Pro is ${PRO_PRICE_TEXT.monthly} a month or ${PRO_PRICE_TEXT.yearly} a year, and new accounts get Pro free for 7 days`,
     runsOn: 'Windows app (Mac in beta), or in the browser',
     checked: null,
     sources: [],
