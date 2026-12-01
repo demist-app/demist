@@ -2,15 +2,15 @@
 // cards that are due, then up to 15 new ones a day, graded Again/Hard/Good/
 // Easy with the same SM-2 update, so a card reviewed on the phone comes up at
 // the right time on the laptop and the other way round.
-import { useCallback, useState, type ReactNode } from 'react'
-import { Pressable, View } from 'react-native'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { Animated, Pressable, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { supabase } from '../../lib/supabase'
 import { useAccount } from '../../lib/account'
 import { usePrefs } from '../../lib/prefs'
 import { capture, reportWriteFailure } from '../../lib/analytics'
 import { radius } from '../../lib/theme'
-import { Button, Empty, Loading, ReadAloud, Screen, T, Title } from '../ui'
+import { Button, Empty, Loading, ReadAloud, Screen, T, Title, haptic, useReducedMotion } from '../ui'
 
 const NEW_CARDS_PER_DAY = 15
 
@@ -68,6 +68,18 @@ export default function Flashcards({ header }: { header?: ReactNode }) {
 
   useFocusEffect(useCallback(() => { void load() }, [load]))
 
+  // A small pop when the card turns over, so the change is felt as well as
+  // seen. No movement under Reduce Motion, only the haptic.
+  const pop = useRef(new Animated.Value(1)).current
+  const reduced = useReducedMotion()
+  const flip = (to?: boolean) => {
+    haptic.tap()
+    setFlipped(f => (to === undefined ? !f : to))
+    if (reduced) return
+    pop.setValue(0.96)
+    Animated.spring(pop, { toValue: 1, friction: 5, tension: 160, useNativeDriver: true }).start()
+  }
+
   const grade = async (g: Grade) => {
     const card = queue?.[0]
     const uid = session?.user.id
@@ -115,8 +127,9 @@ export default function Flashcards({ header }: { header?: ReactNode }) {
     <Screen scroll={false}>
       {header ?? <Title>Flashcards</Title>}
       <T size={13} weight={600} tone="muted" style={{ marginBottom: 12, marginLeft: 4 }}>{`${queue.length} left today`}</T>
+      <Animated.View style={{ flex: 1, maxHeight: 360, transform: [{ scale: pop }] }}>
       <Pressable
-        onPress={() => setFlipped(f => !f)}
+        onPress={() => flip()}
         accessibilityRole="button"
         accessibilityLabel={flipped ? `${card.term}. ${card.definition}` : `${card.term}. Tap to see the explanation`}
         style={{
@@ -133,6 +146,7 @@ export default function Flashcards({ header }: { header?: ReactNode }) {
           </>
         ) : null}
       </Pressable>
+      </Animated.View>
 
       <View style={{ marginTop: 20, minHeight: 60 }}>
         {flipped ? (
@@ -143,7 +157,7 @@ export default function Flashcards({ header }: { header?: ReactNode }) {
             ))}
           </View>
         ) : (
-          <Button kind="secondary" label="Show explanation" onPress={() => setFlipped(true)} />
+          <Button kind="secondary" label="Show explanation" onPress={() => flip(true)} />
         )}
       </View>
     </Screen>

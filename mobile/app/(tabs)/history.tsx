@@ -19,6 +19,15 @@ interface SessionRow {
   terms: number
 }
 
+// Today / Yesterday / This week / Earlier, so a term of lectures reads as
+// time, not one long list (2026-12-01 redesign).
+function bucket(iso: string, now = new Date()): string {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const diff = Math.round((day(now) - day(new Date(iso))) / 86_400_000)
+  return diff <= 0 ? 'Today' : diff === 1 ? 'Yesterday' : diff < 7 ? 'This week' : 'Earlier'
+}
+type Item = { kind: 'head'; label: string } | { kind: 'lecture'; s: SessionRow }
+
 export default function History() {
   const { session, limits } = useAccount()
   const { c } = usePrefs()
@@ -48,8 +57,14 @@ export default function History() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>
       <FlatList
-        data={rows}
-        keyExtractor={r => r.id}
+        data={rows.reduce<Item[]>((out, s) => {
+          const label = bucket(s.started_at)
+          const last = [...out].reverse().find(i => i.kind === 'head') as { label: string } | undefined
+          if (last?.label !== label) out.push({ kind: 'head', label })
+          out.push({ kind: 'lecture', s })
+          return out
+        }, [])}
+        keyExtractor={i => (i.kind === 'head' ? `h-${i.label}` : i.s.id)}
         contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 10, maxWidth: 760, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={c.accent} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false) }} />}
         ListHeaderComponent={
@@ -60,7 +75,9 @@ export default function History() {
           </View>
         }
         ListEmptyComponent={<Empty title="No lectures yet" body="Your recordings will be listed here, with their words and summaries." />}
-        renderItem={({ item: s }) => {
+        renderItem={({ item }) => {
+          if (item.kind === 'head') return <View accessibilityRole="header" style={{ marginTop: 14, marginLeft: 4 }}><T size={13} weight={600} tone="muted">{item.label}</T></View>
+          const s = item.s
           const mins = minutes(s)
           // With the time, so three lectures of the same module on one day can
           // be told apart.
