@@ -13,7 +13,7 @@
   --bg-subtle:   #ECE8F4;
   --fg:          #1E1433;
   --fg-muted:    rgba(30, 20, 51, 0.68);
-  --fg-faint:    rgba(30, 20, 51, 0.45);
+  --fg-faint:    rgba(30, 20, 51, 0.65);
   --surface:     #FFFFFF;
   --surface-2:   #FFFFFF;
   --border:      rgba(30, 20, 51, 0.10);
@@ -70,7 +70,7 @@
   --bg-subtle:   #171024;
   --fg:          #EEEAF6;
   --fg-muted:    rgba(238, 234, 246, 0.60);
-  --fg-faint:    rgba(238, 234, 246, 0.34);
+  --fg-faint:    rgba(238, 234, 246, 0.55);
   --surface:     rgba(255, 255, 255, 0.045);
   --surface-2:   rgba(255, 255, 255, 0.08);
   --border:      rgba(255, 255, 255, 0.08);
