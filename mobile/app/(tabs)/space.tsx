@@ -11,7 +11,7 @@ import { usePrefs } from '../../lib/prefs'
 import { useAccount } from '../../lib/account'
 import { capture } from '../../lib/analytics'
 import { radius } from '../../lib/theme'
-import { Button, Card, Chip, Input, ReadAloud, SectionLabel, T } from '../../components/ui'
+import { Button, Card, Chip, Input, ProfileButton, ReadAloud, SectionLabel, T, Title } from '../../components/ui'
 import { FEELINGS, TOPICS, CRISIS_LINES, type Feeling, type Topic } from '../../lib/shared/mySpaceContent'
 import {
   loadSpace, insertRow, updateRow, deleteRow, localDay, TASK_COLS, TOOLBOX_COLS, MESSAGE_COLS,
@@ -54,10 +54,7 @@ export default function MySpace() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-        <View style={{ paddingTop: 16, paddingBottom: 12 }}>
-          <T size={28} weight={700} style={{ letterSpacing: -0.4 }}>My Space</T>
-          <T tone="muted" style={{ marginTop: 4 }}>Just for you. Nobody else can see what you write here.</T>
-        </View>
+        <Title right={<ProfileButton />} sub="Just for you. Nobody else can see what you write here.">My Space</Title>
 
         {state === 'loading' && <T tone="muted">Opening your space…</T>}
         {state === 'failed' && (

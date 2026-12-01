@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '../../lib/supabase'
 import { useAccount } from '../../lib/account'
 import { usePrefs } from '../../lib/prefs'
-import { Card, Empty, Loading, T } from '../../components/ui'
+import { Card, Empty, Loading, ProfileButton, T, Title } from '../../components/ui'
 import { ChevronIcon } from '../../components/icons'
 import { lectureTitle, minutes } from '../../lib/format'
 
@@ -53,11 +53,10 @@ export default function History() {
         contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 10, maxWidth: 760, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={c.accent} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false) }} />}
         ListHeaderComponent={
-          <View style={{ paddingTop: 16, marginBottom: 6 }}>
-            <T size={28} weight={700}>Lectures</T>
+          <View style={{ marginBottom: 2 }}>
             {/* Plain statement, no upgrade prompt: the iOS app does not sell
                 anything (App Store 3.1.3(b)). Older lectures are not deleted. */}
-            {limits.historyDays != null ? <T tone="muted">Showing the last {limits.historyDays} days.</T> : null}
+            <Title right={<ProfileButton />} sub={limits.historyDays != null ? `Showing the last ${limits.historyDays} days.` : undefined}>Lectures</Title>
           </View>
         }
         ListEmptyComponent={<Empty title="No lectures yet" body="Your recordings will be listed here, with their words and summaries." />}
@@ -70,8 +69,8 @@ export default function History() {
             <Card onPress={() => router.push({ pathname: '/session/[id]', params: { id: s.id } })} accessibilityLabel={`${lectureTitle(s)}, ${date}`}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ flex: 1 }}>
-                  <T weight={700} numberOfLines={1}>{lectureTitle(s)}</T>
-                  <T size={13} tone="faint">
+                  <T size={17} weight={700} numberOfLines={1}>{lectureTitle(s)}</T>
+                  <T size={13} tone="muted" style={{ marginTop: 2 }}>
                     {[date, mins ? `${mins} min` : null, s.terms ? `${s.terms} new ${s.terms === 1 ? 'word' : 'words'}` : null].filter(Boolean).join(' · ')}
                   </T>
                   {s.synopsis ? <T size={14} tone="muted" numberOfLines={2} style={{ marginTop: 6 }}>{s.synopsis}</T> : null}

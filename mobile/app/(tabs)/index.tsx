@@ -1,27 +1,58 @@
 import { useEffect, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native'
+import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRecording, openSettings } from '../../lib/recording'
 import { useAccount } from '../../lib/account'
 import { usePrefs, LECTURE_LANGUAGES } from '../../lib/prefs'
 import { radius } from '../../lib/theme'
-import { Button, Card, ReadAloud, T, Input } from '../../components/ui'
+import { Button, Card, ReadAloud, T, Input, Title, ProfileButton, ListGroup, ListRow, Mark, haptic, useReducedMotion } from '../../components/ui'
 import { clockFromMs, paragraphs } from '../../lib/format'
 import { CheckIcon, ChevronIcon, CloseIcon, FlagIcon, MicIcon, StopIcon } from '../../components/icons'
 import { supabase } from '../../lib/supabase'
 import { capture, reportWriteFailure } from '../../lib/analytics'
 
-// Five bars in the shape of the Demist mark, moving gently with the room's
-// sound. Purely visual: nothing about recording depends on it.
-function Level({ level }: { level: number }) {
+function greeting(d = new Date()) {
+  const h = d.getHours()
+  return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+}
+
+// The record button: the one thing this screen is for (2026-12-01
+// redesign). A large circle with a slow breathing halo, so it reads as
+// "ready" without words. Still when Reduce Motion is on, and while busy.
+function RecordButton({ busy, onPress }: { busy: boolean; onPress: () => void }) {
   const { c } = usePrefs()
-  const shape = [0.45, 0.75, 1, 0.75, 0.45]
+  const reduced = useReducedMotion()
+  const breath = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    if (reduced || busy) { breath.stopAnimation(); breath.setValue(0); return }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(breath, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(breath, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]))
+    loop.start()
+    return () => loop.stop()
+  }, [reduced, busy])
+  const ring = (size: number, from: number, to: number, alpha: number) => (
+    <Animated.View pointerEvents="none" style={{
+      position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: c.accent, opacity: alpha,
+      transform: [{ scale: breath.interpolate({ inputRange: [0, 1], outputRange: [from, to] }) }],
+    }} />
+  )
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 22 }} accessible={false}>
-      {shape.map((k, i) => (
-        <View key={i} style={{ width: 4, borderRadius: 2, backgroundColor: i === 2 ? c.calm : c.accent, height: 6 + 16 * k * Math.max(0.15, level) }} />
-      ))}
+    <View style={{ alignItems: 'center', justifyContent: 'center', height: 220 }}>
+      {ring(208, 0.92, 1.04, c.dark ? 0.08 : 0.06)}
+      {ring(170, 0.95, 1.03, c.dark ? 0.12 : 0.09)}
+      <Pressable onPress={onPress} disabled={busy} accessibilityRole="button"
+        accessibilityLabel={busy ? 'Getting ready' : 'Start recording'} accessibilityState={{ disabled: busy, busy }}
+        style={({ pressed }) => ({
+          width: 132, height: 132, borderRadius: 66, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: c.accentSolid, opacity: busy ? 0.7 : 1,
+          transform: [{ scale: pressed ? 0.96 : 1 }],
+          shadowColor: c.accentSolid, shadowOpacity: c.dark ? 0.5 : 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 10 },
+        })}>
+        <MicIcon color={c.onAccent} size={44} />
+      </Pressable>
     </View>
   )
 }
@@ -102,35 +133,46 @@ export default function Record() {
   const live = rec.status === 'recording' || rec.status === 'stopping'
 
   if (!live) {
+    const busy = rec.status === 'starting' || checking
+    const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
     return (
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 32, paddingBottom: 24, maxWidth: 560, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
-            <T size={28} weight={700} style={{ marginBottom: 6 }}>Record a lecture</T>
-            <T tone="muted" style={{ marginBottom: 24 }}>New words are explained as they come up, and everything is saved for later.</T>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, maxWidth: 560, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+            <Title eyebrow={today} right={<ProfileButton />}>{greeting()}</Title>
 
-            <T size={13} weight={600} tone="muted" style={{ marginBottom: 8 }}>Module or subject</T>
-            <Input
-              value={rec.subject}
-              onChangeText={rec.setSubject}
-              placeholder="e.g. Cell Biology"
-              style={{
-                backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.lg,
-                paddingHorizontal: 16, paddingVertical: 14, color: c.fg, fontSize: size(16), fontFamily: font(500),
-              }}
-              returnKeyType="done"
-              accessibilityLabel="Module or subject"
-            />
+            <RecordButton busy={busy} onPress={() => { haptic.firm(); void pressStart() }} />
+            <T size={22} weight={700} center style={{ marginTop: 4 }}>{rec.status === 'starting' ? 'Getting ready…' : 'Start recording'}</T>
+            <T tone="muted" center style={{ marginTop: 4, marginBottom: 28 }}>Tap when your lecture begins. New words are explained as they come up.</T>
 
-            {/* Set once and rarely changed, so one quiet row rather than a
-                row of buttons competing with the record button. */}
-            <Pressable onPress={() => setLangOpen(true)} accessibilityRole="button"
-              accessibilityLabel={`Lecture language, ${langLabel}`} accessibilityHint="Changes the language the lecture is written down in"
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
-              <T size={14} tone="muted">Lecture language</T>
-              <T size={14} weight={600} tone="accent" style={{ marginLeft: 'auto' }}>{langLabel}</T>
-              <ChevronIcon color={c.accent} size={16} />
-            </Pressable>
+            {rec.error ? (
+              <Card style={{ backgroundColor: c.dangerSoft, gap: 12, marginBottom: 20, shadowOpacity: 0 }}>
+                <T tone="fg">{rec.error}</T>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Button kind="secondary" label="Open Settings" onPress={openSettings} style={{ flex: 1, minHeight: 44 }} />
+                  <Button kind="quiet" label="Dismiss" onPress={rec.clearError} style={{ minHeight: 44 }} />
+                </View>
+              </Card>
+            ) : rec.notice ? (
+              <Card style={{ marginBottom: 20 }}><T tone="muted">{rec.notice}</T></Card>
+            ) : null}
+
+            <ListGroup footer="Your phone writes the lecture down by itself, and the sound never leaves it. You can lock your phone: Demist keeps listening.">
+              <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, gap: 12 }}>
+                <T weight={500} style={{ width: 70 }}>Module</T>
+                <Input
+                  value={rec.subject}
+                  onChangeText={rec.setSubject}
+                  placeholder="e.g. Cell Biology"
+                  style={{ flex: 1, paddingVertical: 14, color: c.fg, fontSize: size(16), fontFamily: font(400), textAlign: 'right' }}
+                  returnKeyType="done"
+                  accessibilityLabel="Module or subject"
+                />
+              </View>
+              {/* Set once and rarely changed: one quiet row. */}
+              <ListRow title="Lecture language" detail={langLabel} onPress={() => { haptic.tap(); setLangOpen(true) }}
+                accessibilityHint="Changes the language the lecture is written down in" />
+            </ListGroup>
 
             <Modal visible={langOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setLangOpen(false)}>
               <View style={{ flex: 1, backgroundColor: c.bg, padding: 20 }}>
@@ -142,22 +184,19 @@ export default function Record() {
                   </Pressable>
                 </View>
                 <T tone="muted" style={{ marginBottom: 16 }}>The language your lecturer speaks. Your phone needs to know it to write the lecture down.</T>
-                <Card style={{ paddingVertical: 4 }}>
-                  {LECTURE_LANGUAGES.map((l, i) => {
+                <ListGroup>
+                  {LECTURE_LANGUAGES.map(l => {
                     const selected = prefs.lectureLanguage === l.value
                     return (
-                      <Pressable key={l.value} onPress={() => { setPrefs({ lectureLanguage: l.value }); setLangOpen(false) }}
+                      <Pressable key={l.value} onPress={() => { haptic.tap(); setPrefs({ lectureLanguage: l.value }); setLangOpen(false) }}
                         accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={l.label}
-                        style={({ pressed }) => ({
-                          flexDirection: 'row', alignItems: 'center', minHeight: 52, opacity: pressed ? 0.6 : 1,
-                          borderTopWidth: i ? 1 : 0, borderTopColor: c.border,
-                        })}>
+                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, backgroundColor: pressed ? c.surface2 : 'transparent' })}>
                         <T weight={selected ? 600 : 400} tone={selected ? 'accent' : 'fg'} style={{ flex: 1 }}>{l.label}</T>
                         {selected ? <CheckIcon color={c.accent} /> : null}
                       </Pressable>
                     )
                   })}
-                </Card>
+                </ListGroup>
               </View>
             </Modal>
 
@@ -174,45 +213,14 @@ export default function Record() {
                 <T size={13} weight={600} tone="muted" style={{ marginTop: 4 }}>Module</T>
                 <Input value={permModule} onChangeText={setPermModule} placeholder="e.g. Cell Biology" placeholderTextColor={c.fgFaint}
                   accessibilityLabel="Module name" returnKeyType="done"
-                  style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 14, color: c.fg, fontSize: size(16), fontFamily: font(500) }} />
+                  style={{ backgroundColor: c.surface, borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 14, color: c.fg, fontSize: size(16), fontFamily: font(500) }} />
                 {permError ? <T size={14} tone="danger">{permError}</T> : null}
                 <Button label="Yes, I have permission" onPress={() => { void confirmPermission() }} loading={permSaving} style={{ marginTop: 8 }} />
                 <Button kind="secondary" label="Not yet, just explain words" onPress={justWords} disabled={permSaving} />
                 <Button kind="quiet" label="How do I ask?" onPress={() => { setAskPermission(false); router.push('/consents') }} />
               </ScrollView>
             </Modal>
-
-            <View style={{ marginTop: 24 }}>
-              {rec.error ? (
-                <Card style={{ backgroundColor: c.dangerSoft, borderColor: 'transparent', gap: 12 }}>
-                  <T tone="fg">{rec.error}</T>
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <Button kind="secondary" label="Open Settings" onPress={openSettings} style={{ flex: 1, minHeight: 44 }} />
-                    <Button kind="quiet" label="Dismiss" onPress={rec.clearError} style={{ minHeight: 44 }} />
-                  </View>
-                </Card>
-              ) : rec.notice ? (
-                <Card><T tone="muted">{rec.notice}</T></Card>
-              ) : (
-                <Card style={{ gap: 12, backgroundColor: 'transparent' }}>
-                  <T size={14} tone="muted">Your phone writes the lecture down by itself. The sound never leaves it.</T>
-                  <T size={14} tone="muted">You can lock your phone. Demist keeps listening.</T>
-                </Card>
-              )}
-            </View>
           </ScrollView>
-
-          {/* Where "I'm lost" and Stop sit once recording, so the screen
-              does not jump between two layouts. */}
-          <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: 1, borderTopColor: c.border }}>
-            <Button
-              label={rec.status === 'starting' ? 'Getting ready…' : 'Start recording'}
-              icon={rec.status === 'starting' ? undefined : <MicIcon color={c.onAccent} size={20} />}
-              onPress={() => { void pressStart() }}
-              disabled={rec.status === 'starting' || checking}
-              style={{ minHeight: 60 }}
-            />
-          </View>
         </SafeAreaView>
       </KeyboardAvoidingView>
     )
@@ -225,11 +233,11 @@ export default function Record() {
       <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
         {/* Status row */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Level level={rec.level} />
-            <T weight={600} tone="calm">{rec.status === 'stopping' ? 'Saving…' : 'Listening'}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 40, borderRadius: 999, backgroundColor: c.calmSoft }}>
+            <Mark size={20} level={rec.level} />
+            <T weight={700} tone="calm">{rec.status === 'stopping' ? 'Saving…' : 'Listening'}</T>
           </View>
-          <T weight={600} tone="muted" style={{ fontVariant: ['tabular-nums'] }} >{clockFromMs(rec.elapsedMs)}</T>
+          <T size={20} weight={700} tone="muted" style={{ fontVariant: ['tabular-nums'] }} >{clockFromMs(rec.elapsedMs)}</T>
         </View>
         {rec.subject || profile?.course || wordCount ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, marginTop: -6, marginBottom: 6, minHeight: 32 }}>
@@ -287,9 +295,9 @@ export default function Record() {
           ) : (
             <View style={{ gap: 14 }}>
               {liveParas.map((p, i) => (
-                <T key={i} size={17} selectable>
+                <T key={i} size={19} selectable>
                   {p}
-                  {i === liveParas.length - 1 && rec.interim ? <T size={17} tone="faint">{p ? ' ' : ''}{rec.interim}</T> : null}
+                  {i === liveParas.length - 1 && rec.interim ? <T size={19} tone="faint">{p ? ' ' : ''}{rec.interim}</T> : null}
                 </T>
               ))}
             </View>
@@ -302,9 +310,9 @@ export default function Record() {
           // three cards, so the transcript always keeps most of the screen.
           <View style={{ paddingHorizontal: 16, gap: 6, paddingBottom: 6 }} accessibilityLiveRegion="polite">
             {rec.cards.map(card => (
-              <Card key={card.id} onPress={() => rec.pinCard(card.id)}
+              <Card key={card.id} onPress={() => { haptic.tap(); rec.pinCard(card.id) }}
                 accessibilityLabel={`${card.term}. ${card.definition}. ${card.pinned ? 'Tap to shorten' : 'Tap to read all and keep it here'}`}
-                style={{ borderColor: c.accentBorder, paddingVertical: 10, paddingHorizontal: 14 }}>
+                style={{ paddingVertical: 12, paddingHorizontal: 14, borderLeftWidth: 4, borderLeftColor: c.accent, borderWidth: 0 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
                   <View style={{ flex: 1 }}>
                     <T size={15} weight={700} tone="accent" numberOfLines={1}>{card.term}</T>
@@ -324,14 +332,14 @@ export default function Record() {
         {rec.notice ? <T size={13} tone="muted" style={{ paddingHorizontal: 20, paddingBottom: 6 }}>{rec.notice}</T> : null}
 
         {/* Controls */}
-        <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, borderTopWidth: 1, borderTopColor: c.border }}>
+        <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 }}>
           <Button
             kind="secondary"
             style={{ flex: 1, minHeight: 60 }}
             label={rec.lostCount ? `I'm lost (${rec.lostCount})` : "I'm lost"}
             accessibilityHint="Marks this moment so you can come back to it after the lecture"
             icon={<FlagIcon color={c.accent} />}
-            onPress={rec.markLost}
+            onPress={() => { haptic.press(); rec.markLost() }}
             disabled={rec.status !== 'recording'}
           />
           <Button
@@ -339,7 +347,7 @@ export default function Record() {
             label="Stop"
             icon={<StopIcon color="#fff" size={14} />}
             loading={rec.status === 'stopping'}
-            onPress={rec.stop}
+            onPress={() => { haptic.success(); rec.stop() }}
           />
         </View>
       </View>

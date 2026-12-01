@@ -79,5 +79,7 @@ export const TINTS = {
 } as const
 export type Tint = keyof typeof TINTS
 
-export const radius = { sm: 10, md: 14, lg: 18, xl: 24 }
+// Softer, larger corners (2026-12-01 redesign): iOS cards and sheets sit
+// around 20-28pt, and the old 18 read as web.
+export const radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 }
 export const space = (n: number) => n * 4

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Alert, FlatList, Pressable, RefreshControl, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -7,7 +7,7 @@ import { useAccount } from '../../lib/account'
 import { usePrefs } from '../../lib/prefs'
 import { reportWriteFailure } from '../../lib/analytics'
 import { radius } from '../../lib/theme'
-import { Card, Chip, Empty, Loading, ReadAloud, T, Input } from '../../components/ui'
+import { Card, Chip, Empty, Loading, ReadAloud, T, Input } from '../ui'
 
 interface Term {
   id: string
@@ -20,7 +20,8 @@ interface Term {
 
 type Filter = 'all' | 'learning' | 'known'
 
-export default function Glossary() {
+// Shown inside the Study tab, which passes its title and switch as `header`.
+export default function Glossary({ header }: { header?: ReactNode }) {
   const { session } = useAccount()
   const { c, font, size } = usePrefs()
   const [terms, setTerms] = useState<Term[] | null>(null)
@@ -79,14 +80,12 @@ export default function Glossary() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View style={{ gap: 14, marginBottom: 6 }}>
-            <View style={{ paddingTop: 16 }}>
-              <T size={28} weight={700}>Glossary</T>
-              <T tone="muted">{terms.length} {terms.length === 1 ? 'word' : 'words'} from your lectures</T>
-            </View>
+            {header ?? <T size={34} weight={700} style={{ paddingTop: 12 }}>Glossary</T>}
+            <T size={13} weight={600} tone="muted" style={{ marginLeft: 4, marginTop: -6 }}>{terms.length} {terms.length === 1 ? 'word' : 'words'} from your lectures</T>
             <Input
               value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={c.fgFaint}
               clearButtonMode="while-editing" accessibilityLabel="Search your glossary"
-              style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, color: c.fg, fontFamily: font(400), fontSize: size(15) }}
+              style={{ backgroundColor: c.dark ? c.surface2 : 'rgba(30,20,51,0.06)', borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 11, color: c.fg, fontFamily: font(400), fontSize: size(16) }}
             />
             <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="radiogroup">
               <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />

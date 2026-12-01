@@ -55,6 +55,8 @@ function Gate() {
           <Stack.Screen name="session/[id]" />
           <Stack.Screen name="consents" options={{ presentation: 'modal' }} />
           <Stack.Screen name="pro" options={{ presentation: 'modal' }} />
+          {/* Opened from the profile button on every tab (it was a tab). */}
+          <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
         </Stack.Protected>
       </Stack>
     </>

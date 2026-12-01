@@ -2,7 +2,7 @@
 // cards that are due, then up to 15 new ones a day, graded Again/Hard/Good/
 // Easy with the same SM-2 update, so a card reviewed on the phone comes up at
 // the right time on the laptop and the other way round.
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { supabase } from '../../lib/supabase'
@@ -10,7 +10,7 @@ import { useAccount } from '../../lib/account'
 import { usePrefs } from '../../lib/prefs'
 import { capture, reportWriteFailure } from '../../lib/analytics'
 import { radius } from '../../lib/theme'
-import { Button, Empty, Loading, ReadAloud, Screen, T, Title } from '../../components/ui'
+import { Button, Empty, Loading, ReadAloud, Screen, T, Title } from '../ui'
 
 const NEW_CARDS_PER_DAY = 15
 
@@ -44,7 +44,8 @@ const GRADES: { grade: Grade; label: string; hint: string }[] = [
 
 const COLS = 'id, term, definition, sm2_interval, sm2_ease, sm2_review_count'
 
-export default function Flashcards() {
+// Shown inside the Study tab, which passes its title and switch as `header`.
+export default function Flashcards({ header }: { header?: ReactNode }) {
   const { session } = useAccount()
   const { c } = usePrefs()
   const [queue, setQueue] = useState<FlashCard[] | null>(null)
@@ -100,7 +101,7 @@ export default function Flashcards() {
   if (!card) {
     return (
       <Screen>
-        <Title>Flashcards</Title>
+        {header ?? <Title>Flashcards</Title>}
         <Empty
           title={done ? 'All done for now' : 'Nothing to review'}
           body={done ? `You went through ${done} ${done === 1 ? 'card' : 'cards'}. New ones will be ready tomorrow.` : 'Words from your lectures turn into flashcards here.'}
@@ -112,14 +113,16 @@ export default function Flashcards() {
 
   return (
     <Screen scroll={false}>
-      <Title sub={`${queue.length} left today`}>Flashcards</Title>
+      {header ?? <Title>Flashcards</Title>}
+      <T size={13} weight={600} tone="muted" style={{ marginBottom: 12, marginLeft: 4 }}>{`${queue.length} left today`}</T>
       <Pressable
         onPress={() => setFlipped(f => !f)}
         accessibilityRole="button"
         accessibilityLabel={flipped ? `${card.term}. ${card.definition}` : `${card.term}. Tap to see the explanation`}
         style={{
-          flex: 1, maxHeight: 340, backgroundColor: c.surface, borderRadius: radius.xl, borderWidth: 1,
-          borderColor: flipped ? c.accentBorder : c.border, padding: 24, justifyContent: 'center',
+          flex: 1, maxHeight: 360, backgroundColor: c.surface, borderRadius: radius.xl,
+          borderWidth: flipped || c.dark ? 1 : 0, borderColor: flipped ? c.accentBorder : c.border, padding: 28, justifyContent: 'center',
+          shadowColor: '#1E1433', shadowOpacity: c.dark ? 0 : 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 8 },
         }}
       >
         <T size={26} weight={700} center tone={flipped ? 'accent' : 'fg'}>{card.term}</T>

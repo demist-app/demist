@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Alert, Image, Linking, Pressable, Switch, View } from 'react-native'
 import { router } from 'expo-router'
-import { supabase } from '../../lib/supabase'
-import { useAccount } from '../../lib/account'
-import { usePrefs, FAMILIES, FONT_OPTIONS, TINT_OPTIONS, TEXT_SIZES, type Appearance } from '../../lib/prefs'
-import { capture, reportWriteFailure, resetAnalytics } from '../../lib/analytics'
-import { useRecording } from '../../lib/recording'
-import { radius, TINTS } from '../../lib/theme'
-import { Button, Card, Chip, Screen, SectionLabel, T, Title, Input } from '../../components/ui'
-import { CheckIcon, ChevronIcon } from '../../components/icons'
+import { supabase } from '../lib/supabase'
+import { useAccount } from '../lib/account'
+import { usePrefs, FAMILIES, FONT_OPTIONS, TINT_OPTIONS, TEXT_SIZES, type Appearance } from '../lib/prefs'
+import { capture, reportWriteFailure, resetAnalytics } from '../lib/analytics'
+import { useRecording } from '../lib/recording'
+import { radius, TINTS } from '../lib/theme'
+import { Button, Card, Chip, Screen, SectionLabel, T, Title, Input } from '../components/ui'
+import { CheckIcon, ChevronIcon } from '../components/icons'
 
 const SUPPORT_NEEDS = [
   { value: 'hearing', label: 'Hearing' },
@@ -80,7 +80,12 @@ export default function Settings() {
 
   return (
     <Screen>
-      <Title>Settings</Title>
+      <Title right={
+        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Done"
+          style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, opacity: pressed ? 0.6 : 1 })}>
+          <T weight={600} tone="accent">Done</T>
+        </Pressable>
+      }>Settings</Title>
 
       <SectionLabel>Reading comfort</SectionLabel>
       <Card style={{ gap: 14 }}>
@@ -199,7 +204,7 @@ export default function Settings() {
 
       <Pressable onPress={() => Linking.openURL('https://www.graceful-minds.org')} accessibilityRole="link" accessibilityLabel="Graceful Minds website"
         style={{ alignItems: 'center', marginTop: 40, gap: 6 }}>
-        <Image source={c.dark ? require('../../assets/graceful-minds-logo-dark.png') : require('../../assets/graceful-minds-logo.png')}
+        <Image source={c.dark ? require('../assets/graceful-minds-logo-dark.png') : require('../assets/graceful-minds-logo.png')}
           style={{ width: 96, height: 96 }} resizeMode="contain" />
         <T size={12} tone="faint">Demist by Graceful Minds</T>
       </Pressable>
