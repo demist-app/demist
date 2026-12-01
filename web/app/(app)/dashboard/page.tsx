@@ -507,7 +507,7 @@ export default function Dashboard() {
                 <span ref={ring3Ref} className="absolute w-[88px] h-[88px] rounded-full bg-brand-500/[0.05]" style={{ willChange: 'transform' }} />
                 <button
                   ref={btnRef}
-                  onClick={stopRecording}
+                  onClick={() => stopRecording('user_stop')}
                   aria-label="Stop recording"
                   className="relative z-10 w-[88px] h-[88px] rounded-full bg-brand-600 hover:brightness-110 active:scale-[0.97] flex items-center justify-center transition-colors duration-200 select-none"
                 >

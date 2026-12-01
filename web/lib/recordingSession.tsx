@@ -39,6 +39,12 @@ import { SURVEY_ID, SURVEY_DONE_KEY } from '@/lib/survey'
 import { LectureAudioRecorder } from '@/lib/lectureAudio'
 import { autoNotes, setRecordingProbe } from '@/lib/makeNotes'
 
+// Why a recording ended (recording_stopped.end_reason). One value per stop
+// path, so a closed tab or an expired sign-in never reads as a student
+// choosing to stop. Added 2026-11-30 for the first-lecture report.
+export const STOP_REASONS = ['user_stop', 'extension_stop', 'page_unload', 'auth_expired', 'mic_lost', 'share_ended', 'max_length', 'native_fatal'] as const
+export type StopReason = typeof STOP_REASONS[number]
+
 export type CaptureMode = 'microphone' | 'tab'
 
 // How long into a desktop session to hold back the first term-detection call,
@@ -296,7 +302,7 @@ interface RecordingSessionValue {
   vizAnalyserRef: React.RefObject<AnalyserNode | null>
   chunkPeakRef: React.RefObject<number>
   startRecording: (mode?: CaptureMode) => Promise<void>
-  stopRecording: () => Promise<void>
+  stopRecording: (reason?: StopReason) => Promise<void>
   dismissTerm: (id: string) => void
   pinTerm: (id: string) => void
   markKnown: (liveTerm: LiveTerm) => Promise<void>
@@ -483,7 +489,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   const transcriptRef = useRef<string>('')
   const chunkIndexRef = useRef(0)
   const startRecordingRef = useRef<(mode?: CaptureMode) => Promise<void>>(() => Promise.resolve())
-  const stopRecordingRef = useRef<() => Promise<void>>(() => Promise.resolve())
+  const stopRecordingRef = useRef<(reason?: StopReason) => Promise<void>>(() => Promise.resolve())
   const startingRef = useRef(false)
   // Guards against a second stop click doing the work twice while the first is
   // still draining the native session.
@@ -607,7 +613,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       if (e.source !== window || (e.data as Record<string, unknown>)?.source !== 'demist-ext') return
       const cmd = (e.data as Record<string, unknown>).command
       if (cmd === 'start-recording' && !isActiveRef.current) startRecordingRef.current()
-      else if (cmd === 'stop-recording' && isActiveRef.current) stopRecordingRef.current()
+      else if (cmd === 'stop-recording' && isActiveRef.current) stopRecordingRef.current('extension_stop')
       else if (cmd === 'mark-known') {
         const termId = (e.data as Record<string, unknown>).termId as string | undefined
         if (termId) {
@@ -667,7 +673,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       // here, which is precisely why the interval above exists rather than
       // this being the safety net.
       persistTranscript(sessionIdRef.current)
-      stopRecordingRef.current()
+      stopRecordingRef.current('page_unload')
     }
     window.addEventListener('beforeunload', handleUnload)
     return () => {
@@ -1189,7 +1195,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
           setRecordingWarning('Term detection rate limit reached for this hour. Recording and transcription continue normally.')
         } else if (dtRes.status === 401) {
           setRecordingError('Session expired. Sign in again to continue recording.')
-          stopRecordingRef.current()
+          stopRecordingRef.current('auth_expired')
         } else {
           // Anything else means the definition service is down, not that the
           // lecture is jargon-free. Without this branch the failure is
@@ -1572,7 +1578,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
           setRecordingWarning('Transcription rate limit reached. Recording continues but text won\'t display until the next hour.')
         } else if (txRes.status === 401) {
           setRecordingError('Session expired. Sign in again to continue recording.')
-          stopRecordingRef.current()
+          stopRecordingRef.current('auth_expired')
         } else {
           // Any other status (5xx, 403, ...) used to return here with zero
           // logging and zero user-visible feedback: recording would just go
@@ -1708,7 +1714,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     } catch (e) {
       console.error('recoverMicStream failed:', e)
       setRecordingWarning('Microphone disconnected and could not be reconnected. Please start a new session.')
-      stopRecordingRef.current()
+      stopRecordingRef.current('mic_lost')
     }
   }
 
@@ -1867,7 +1873,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       audioTrack?.addEventListener('ended', () => {
         if (!isActiveRef.current) return
         setRecordingError('The shared tab was closed or sharing was stopped.')
-        stopRecordingRef.current()
+        stopRecordingRef.current('share_ended')
       })
     } else {
       const baseAudioConstraints = { echoCancellation: false, noiseSuppression: true, autoGainControl: true }
@@ -2007,7 +2013,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       if (next >= RECORDING_MAX_SECONDS) {
         capture('recording_auto_stopped', { hours: RECORDING_MAX_SECONDS / 3600 })
         setRecordingWarning('Demist stopped this recording after four hours and saved it. Start a new one if your lecture is still going.')
-        stopRecordingRef.current()
+        stopRecordingRef.current('max_length')
       }
       return next
     }), 1000)
@@ -2258,7 +2264,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
           // message could record a whole lecture into nothing: that is the
           // likeliest reading of a 59-minute desktop session on 2026-09-29 that
           // ended with no transcript at all.
-          void stopRecordingRef.current()
+          void stopRecordingRef.current('native_fatal')
         }
       }
     } else {
@@ -2526,7 +2532,11 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     return (answered ?? 0) === 0 && (lectures ?? 0) >= 3
   }
 
-  const stopRecording = async () => {
+  const stopRecording = async (reason?: StopReason) => {
+    // Why this recording ended, for the first-lecture report. Validated because
+    // the dashboard's stop button can hand over its click event instead.
+    const endReason: StopReason = typeof reason === 'string' && STOP_REASONS.includes(reason) ? reason : 'user_stop'
+    const visibilityAtStop = typeof document !== 'undefined' ? document.visibilityState : 'unknown'
     // Read BEFORE clearing it: the recovery below must only run for a
     // recording that was genuinely live, not for the unmount-time and
     // beforeunload calls that also land here.
@@ -2697,7 +2707,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     // is allowed again. Everything after this point is bookkeeping.
     stoppingRef.current = false
     window.postMessage({ source: 'demist', type: 'recording-stopped' }, window.location.origin)
-    capture('recording_stopped', { duration_seconds: elapsed, late_native_flush: !!lateNativeFlush })
+    capture('recording_stopped', { duration_seconds: elapsed, late_native_flush: !!lateNativeFlush, end_reason: endReason, visibility_at_stop: visibilityAtStop })
     if (wasRecording) void summariseSession(sid).finally(() => setIsFinishing(false))
     else setIsFinishing(false)
     // The last segments of a slow stop: save the transcript again once they
