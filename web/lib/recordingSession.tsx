@@ -38,6 +38,7 @@ import { classifySession, type SessionOutcome } from '@/lib/sessionOutcome'
 import { SURVEY_ID, SURVEY_DONE_KEY } from '@/lib/survey'
 import { LectureAudioRecorder } from '@/lib/lectureAudio'
 import { autoNotes, setRecordingProbe } from '@/lib/makeNotes'
+import { runEngineCheck, engineCheckSupported } from '@/lib/engineCheck'
 
 // Why a recording ended (recording_stopped.end_reason). One value per stop
 // path, so a closed tab or an expired sign-in never reads as a student
@@ -300,6 +301,9 @@ interface RecordingSessionValue {
   liveTranslateAvailable: boolean
   translationReady: boolean
   nativeModelsReady: boolean
+  // An on-device transcription check is running (lib/engineCheck.ts), and
+  // since when. The dashboard locks the record button while it is slow.
+  engineCheckSince: number | null
   nativeModelProgress: { label: string; pct: number; downloading: boolean } | null
   nativeModelsError: string | null
   retryNativeModelPreload: () => void
@@ -438,6 +442,31 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   // own loads), but the first minute of a lecture would be silently lost to
   // a multi-hundred-MB download instead of being transcribed.
   const [nativeModelsReady, setNativeModelsReady] = useState<boolean>(() => !isElectronNative())
+  const [engineCheckSince, setEngineCheckSince] = useState<number | null>(null)
+  const engineCheckRef = useRef<Promise<void> | null>(null)
+  const lastEngineCheckRef = useRef(0)
+  // Never during a recording: the check would sit in front of live audio on
+  // the same single-threaded worker. A second caller (a second preload, a
+  // focus event) waits for the check already running instead of returning at
+  // once, which would unlock the button while the engine is still cold.
+  const checkEngine = (reason: 'unlock' | 'return'): Promise<void> => {
+    if (engineCheckRef.current) return engineCheckRef.current
+    if (!engineCheckSupported() || isActiveRef.current) return Promise.resolve()
+    setEngineCheckSince(Date.now())
+    engineCheckRef.current = (async () => {
+      try {
+        const r = await runEngineCheck()
+        if (r) capture('engine_check', { reason, ms: r.ms, ok: r.ok, ...nativeFailureContext() })
+      } catch (err) {
+        capture('engine_check', { reason, failed: true, detail: String((err as Error)?.message ?? err).slice(0, 120) })
+      } finally {
+        lastEngineCheckRef.current = Date.now()
+        engineCheckRef.current = null
+        setEngineCheckSince(null)
+      }
+    })()
+    return engineCheckRef.current
+  }
   const [nativeModelProgress, setNativeModelProgress] = useState<{ label: string; pct: number; downloading: boolean } | null>(null)
   // Which models have reported a percentage strictly between 0 and 100, i.e.
   // arrived in pieces over time. The transcription models ship inside the app
@@ -830,6 +859,11 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       // every task has either succeeded or given up, and a permanent failure
       // still degrades gracefully rather than locking recording out entirely.
       await Promise.all([termsTask, translationTask])
+      // One real transcription before unlocking, so the first lecture does not
+      // pay the model's warm-up while the student watches an empty screen.
+      // Bounded: past a minute the button unlocks into the dashboard's
+      // "Record anyway" state rather than leaving a student with no way in.
+      await Promise.race([checkEngine('unlock'), new Promise(r => setTimeout(r, 60_000))])
       dlog(`[demist] preload: ALL models ready after ${Date.now() - tPre} ms - record button unlocked`)
       setNativeModelsReady(true)
       setNativeModelProgress(null)
@@ -3048,6 +3082,21 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     else unsavedMarksRef.current.push(mark)
   }
 
+  // Coming back to Demist after a while: check the engine again before the
+  // student records. Windows trims and throttles a hidden app's model, which
+  // is when most slow starts happened (window_visible false on the events).
+  useEffect(() => {
+    if (!nativeModelsReady || !engineCheckSupported()) return
+    const onReturn = () => {
+      if (document.visibilityState !== 'visible') return
+      if (Date.now() - lastEngineCheckRef.current < 45_000) return
+      void checkEngine('return')
+    }
+    window.addEventListener('focus', onReturn)
+    document.addEventListener('visibilitychange', onReturn)
+    return () => { window.removeEventListener('focus', onReturn); document.removeEventListener('visibilitychange', onReturn) }
+  }, [nativeModelsReady])
+
   startRecordingRef.current = startRecording
   stopRecordingRef.current = stopRecording
 
@@ -3067,7 +3116,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     sentences, translatedSentences, liveSessionId, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
     sessionSubjectRef, recentSubjects, addRecentSubject, paywall, setPaywall,
     webTrialBlocked, setWebTrialBlocked, webTrialRemaining, localTranslate, localTranslateUsable, liveTranslateAvailable, translationReady,
-    nativeModelsReady, nativeModelProgress, nativeModelsError, retryNativeModelPreload,
+    nativeModelsReady, engineCheckSince, nativeModelProgress, nativeModelsError, retryNativeModelPreload,
     vizAnalyserRef, chunkPeakRef, startRecording, stopRecording, dismissTerm, pinTerm, markKnown,
     maybeGenerateOnDashboard, retrySessionSummarize, toggleExpandSession, lostMarks, markLost,
   }

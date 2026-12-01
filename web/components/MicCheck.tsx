@@ -30,6 +30,13 @@ import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { capture, reportWriteFailure } from '@/lib/analytics'
 import { ConsentModal } from '@/components/ConsentUnlock'
+import { GUIDE_SENTENCE } from '@/components/FirstRecordingGuide'
+import { engineCheckSupported, transcribeTestRecording, SETUP_TEST_KEY } from '@/lib/engineCheck'
+
+// First recording only (decided 2026-12-01): ask where the lecture is, then
+// have the student say one sentence and, in the desktop app, show what Demist
+// heard. Skippable at every step. 13 students had picked System audio in a
+// lecture room, and most first recordings were short tests that looked broken.
 
 type CheckState = 'sampling' | 'good' | 'quiet' | 'error'
 
@@ -42,11 +49,27 @@ interface Props {
   onSubject: (subject: string) => void
   onStart: () => void
   onCancel: () => void
+  // First recording: show the setup steps. onUseSystemAudio starts the
+  // lecture with System audio (desktop) or tab capture (browser) instead.
+  firstTime?: boolean
+  onUseSystemAudio?: () => void
 }
 
 const SAMPLE_MS = 3000
+// Long enough to say the guide sentence at a normal pace.
+const SETUP_SAMPLE_MS = 7000
 
-export function MicCheck({ subject, course, supportNeed, onSubject, onStart, onCancel }: Props) {
+export function MicCheck({ subject, course, supportNeed, onSubject, onStart, onCancel, firstTime = false, onUseSystemAudio }: Props) {
+  const [step, setStep] = useState<'where' | 'test'>(firstTime ? 'where' : 'test')
+  const hearTest = firstTime && engineCheckSupported()
+  // What Demist transcribed from the test: null not run, 'checking', or text.
+  const [heard, setHeard] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const markSetupDone = (how: string) => {
+    if (!firstTime) return
+    localStorage.setItem(SETUP_TEST_KEY, '1')
+    capture('setup_test_done', { how, heard_words: !!(heard && heard !== 'checking') })
+  }
   // ── Permission to keep the lecture (2026-11-24) ──
   // The RULE is unchanged: without a declared support need, a microphone
   // lecture is kept only for a module the student has recorded permission
@@ -149,11 +172,16 @@ export function MicCheck({ subject, course, supportNeed, onSubject, onStart, onC
           })
       })
     }
+    markSetupDone('started')
     onStart()
   }
 
   useEffect(() => {
+    if (step !== 'test') return
     let cancelled = false
+    const sampleMs = firstTime ? SETUP_SAMPLE_MS : SAMPLE_MS
+    let recorder: MediaRecorder | null = null
+    const chunks: Blob[] = []
 
     const run = async () => {
       let stream: MediaStream
@@ -173,6 +201,18 @@ export function MicCheck({ subject, course, supportNeed, onSubject, onStart, onC
       analyser.fftSize = 256
       analyser.smoothingTimeConstant = 0.7
       src.connect(analyser)
+      if (hearTest && typeof MediaRecorder !== 'undefined') {
+        recorder = new MediaRecorder(stream)
+        recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }
+        recorder.onstop = () => {
+          if (cancelled || !chunks.length) return
+          setHeard('checking')
+          transcribeTestRecording(new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' }))
+            .then(text => { if (!cancelled) { setHeard(text ?? ''); capture('setup_test_heard', { words: (text ?? '').split(/\s+/).filter(Boolean).length }) } })
+            .catch(() => { if (!cancelled) setHeard('') })
+        }
+        recorder.start()
+      }
 
       const data = new Uint8Array(analyser.frequencyBinCount)
       const samples: number[] = []
@@ -193,13 +233,14 @@ export function MicCheck({ subject, course, supportNeed, onSubject, onStart, onC
         setBars(Array.from({ length: 7 }, (_, i) => data[i * step] / 255))
 
         const elapsed = Date.now() - started
-        if (elapsed < SAMPLE_MS) {
+        if (elapsed < sampleMs) {
           rafRef.current = requestAnimationFrame(tick)
         } else {
           const avg = samples.reduce((a, b) => a + b, 0) / samples.length
           if (!cancelled) {
             setCheckState(avg < 0.003 ? 'quiet' : 'good')
           }
+          if (recorder && recorder.state !== 'inactive') recorder.stop()
           ctx.close()
           stream.getTracks().forEach(t => t.stop())
           ctxRef.current = null
@@ -214,12 +255,48 @@ export function MicCheck({ subject, course, supportNeed, onSubject, onStart, onC
     return () => {
       cancelled = true
       cancelAnimationFrame(rafRef.current)
+      if (recorder && recorder.state !== 'inactive') recorder.stop()
       ctxRef.current?.close()
       streamRef.current?.getTracks().forEach(t => t.stop())
     }
-  }, [])
+  }, [step, attempt])
 
   const done = checkState !== 'sampling'
+  const retryTest = () => { setHeard(null); setCheckState('sampling'); setAttempt(a => a + 1) }
+
+  if (step === 'where') {
+    const choice = 'w-full text-left rounded-2xl border dark:border-white/[0.10] border-black/[0.12] dark:bg-white/[0.03] bg-[#F8F6FB] px-4 py-3.5 hover:border-brand-500/50 transition-colors'
+    return (
+      <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:px-4 bg-black/30" style={{ backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}>
+        <div className="w-full max-w-sm dark:bg-[#181121] bg-[#FFFFFF] border dark:border-white/[0.08] border-black/[0.10] rounded-t-[24px] sm:rounded-[24px] shadow-2xl px-6 py-7 max-h-[94dvh] overflow-y-auto animate-step opacity-0" style={{ animationFillMode: 'forwards' }}>
+          <p className="text-[10px] font-bold tracking-[0.18em] uppercase dark:text-brand-400/70 text-brand-700/80 mb-1.5">{'Before your first lecture'}</p>
+          <p className="text-[18px] font-bold dark:text-white text-gray-900 mb-4">{'Where is your lecture?'}</p>
+          <div className="space-y-2.5">
+            <button className={choice} onClick={() => { capture('setup_test_where', { where: 'room' }); setStep('test') }}>
+              <p className="text-[14px] font-semibold dark:text-white text-gray-900">{'In this room'}</p>
+              <p className="text-[12px] dark:text-white/60 text-gray-600 mt-0.5">{'Your lecturer is speaking where you are. Demist listens through your microphone.'}</p>
+            </button>
+            {onUseSystemAudio && (
+              <button className={choice} onClick={() => { capture('setup_test_where', { where: 'computer' }); markSetupDone('system_audio'); onUseSystemAudio() }}>
+                <p className="text-[14px] font-semibold dark:text-white text-gray-900">{'Playing on this computer'}</p>
+                <p className="text-[12px] dark:text-white/60 text-gray-600 mt-0.5">{'An online lecture or a recording, for example on Teams, Zoom or Panopto.'}</p>
+              </button>
+            )}
+          </div>
+          <div className="flex gap-2 mt-5">
+            <button onClick={onCancel} className="flex-1 py-3 rounded-2xl dark:bg-white/[0.04] bg-[#F1EEF7] border dark:border-white/[0.07] border-black/[0.12] text-[14px] font-medium dark:text-gray-300 text-gray-700 active:scale-[0.97] transition-all">Cancel</button>
+            <button onClick={() => { markSetupDone('skipped'); onStart() }} className="flex-1 py-3 rounded-2xl dark:bg-white/[0.04] bg-[#F1EEF7] border dark:border-white/[0.07] border-black/[0.12] text-[14px] font-medium dark:text-gray-300 text-gray-700 active:scale-[0.97] transition-all">{'Skip, my lecture is starting'}</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // First recording: the result of the hear test decides the heading.
+  const heardWords = !!heard && heard !== 'checking'
+  const title = firstTime && hearTest && done && checkState !== 'error'
+    ? heard === 'checking' || heard === null ? 'Checking what Demist heard…' : heardWords ? 'It works' : "Demist didn't catch that"
+    : checkState === 'sampling' ? (firstTime ? 'Say this out loud' : 'Checking your mic…') : checkState === 'good' ? "You're good to go" : checkState === 'quiet' ? 'Mic seems very quiet' : 'Mic access needed'
 
   return (
     <div
@@ -228,12 +305,21 @@ export function MicCheck({ subject, course, supportNeed, onSubject, onStart, onC
     >
       <div className="w-full max-w-sm dark:bg-[#181121] bg-[#FFFFFF] border dark:border-white/[0.08] border-black/[0.10] rounded-t-[24px] sm:rounded-[24px] shadow-2xl px-6 py-7 max-h-[94dvh] overflow-y-auto animate-step opacity-0" style={{ animationFillMode: 'forwards' }}>
 
-        <p className="text-[10px] font-bold tracking-[0.18em] uppercase dark:text-brand-400/70 text-brand-700/80 mb-1.5">Mic check</p>
+        <p className="text-[10px] font-bold tracking-[0.18em] uppercase dark:text-brand-400/70 text-brand-700/80 mb-1.5">{firstTime ? 'Before your first lecture' : 'Mic check'}</p>
         <p className="text-[18px] font-bold dark:text-white text-gray-900 mb-1">
-          {checkState === 'sampling' ? 'Checking your mic…' : checkState === 'good' ? "You're good to go" : checkState === 'quiet' ? 'Mic seems very quiet' : 'Mic access needed'}
+          {title}
         </p>
+        {firstTime && checkState === 'sampling' && (
+          <p className="text-[15px] font-semibold dark:text-white text-gray-900 mb-3 leading-snug">&ldquo;{GUIDE_SENTENCE}&rdquo;</p>
+        )}
+        {firstTime && heardWords && (
+          <p className="text-[13px] dark:text-white/70 text-gray-700 mb-3 leading-relaxed">{`Demist heard: "${heard}"`}</p>
+        )}
+        {firstTime && hearTest && done && heard === '' && (
+          <button onClick={retryTest} className="text-[12px] font-medium text-brand-600 dark:text-brand-400 underline underline-offset-2 mb-3">{'Try again'}</button>
+        )}
         <p className="text-[13px] dark:text-white/60 text-gray-600 mb-6 leading-relaxed">
-          {checkState === 'sampling' ? 'Make some noise, clap or say something.' : checkState === 'good' ? 'Audio detected. Start recording when ready.' : checkState === 'quiet' ? 'Check your mic settings or move closer. You can still start recording.' : 'Allow microphone access in your browser to use Demist.'}
+          {checkState === 'sampling' ? (firstTime ? 'Read it at your normal speed, the way a lecturer would say it.' : 'Make some noise, clap or say something.') : checkState === 'good' ? 'Audio detected. Start recording when ready.' : checkState === 'quiet' ? 'Check your mic settings or move closer. You can still start recording.' : 'Allow microphone access in your browser to use Demist.'}
         </p>
 
         <div className="flex items-end justify-center gap-1.5 mb-6" style={{ height: '48px' }}>

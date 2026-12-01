@@ -69,7 +69,7 @@ export function nativeImportSupported(): boolean {
 // Chromium decodes mp3, m4a/aac, wav, ogg and webm natively, so importing an
 // audio file needs no ffmpeg, no extra dependency and no upload - just the
 // AudioContext the page can already create.
-async function decodeToMono16k(file: File, onProgress?: (pct: number) => void): Promise<Float32Array> {
+export async function decodeToMono16k(file: Blob, onProgress?: (pct: number) => void): Promise<Float32Array> {
   const bytes = await file.arrayBuffer()
   onProgress?.(6)
   // An OfflineAudioContext lets us ask for 16kHz directly instead of decoding

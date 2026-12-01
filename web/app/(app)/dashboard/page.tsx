@@ -34,6 +34,7 @@ import { FirstRecordingGuide, firstGuideEligible } from '@/components/FirstRecor
 import { LaunchProCard } from '@/components/LaunchProCard'
 import { FirstWeekOffer } from '@/components/FirstWeekOffer'
 import { useHoldInstallPrompt } from '@/lib/installPromptGate'
+import { SETUP_TEST_KEY } from '@/lib/engineCheck'
 
 function fmtTime(s: number) {
   return `${String(Math.floor(s / 60)).padStart(2,'0')}:${String(s % 60).padStart(2,'0')}`
@@ -77,7 +78,7 @@ export default function Dashboard() {
     sentences, translatedSentences, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
     sessionSubjectRef, recentSubjects, addRecentSubject, paywall, setPaywall,
     webTrialBlocked, setWebTrialBlocked, webTrialRemaining, localTranslate, liveTranslateAvailable, translationReady,
-    nativeModelsReady, nativeModelProgress, nativeModelsError, retryNativeModelPreload,
+    nativeModelsReady, engineCheckSince, nativeModelProgress, nativeModelsError, retryNativeModelPreload,
     vizAnalyserRef, chunkPeakRef, startRecording, stopRecording, dismissTerm, pinTerm, markKnown,
     retrySessionSummarize, toggleExpandSession, lostMarks, markLost,
   } = useRecordingSession()
@@ -150,6 +151,19 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRecording])
   const withAudio = useLectureAudioIds(recentSessions.map(s => s.id))
+  // Locked while an on-device transcription check is slow (lib/engineCheck.ts):
+  // under 1.5s it never shows, so a warm engine never makes the button flicker.
+  // Past a minute the student can record anyway; words catch up when ready.
+  const [engineOverride, setEngineOverride] = useState(false)
+  const [, setEngineTick] = useState(0)
+  useEffect(() => {
+    if (engineCheckSince == null) { setEngineOverride(false); return }
+    const id = setInterval(() => setEngineTick(t => t + 1), 500)
+    return () => clearInterval(id)
+  }, [engineCheckSince])
+  const engineWaitMs = engineCheckSince == null ? 0 : Date.now() - engineCheckSince
+  const engineLocked = nativeModelsReady && engineCheckSince != null && engineWaitMs > 1500 && !engineOverride
+  const recordReady = nativeModelsReady && !engineLocked
   // The corner Windows-app prompt would cover the first-run guide below.
   useHoldInstallPrompt(!isRecording && recentSessions.length === 0)
   const beginRecordingFlow = () => {
@@ -701,12 +715,12 @@ export default function Dashboard() {
                 <button
                   ref={btnRef}
                   onClick={() => {
-                    if (!nativeModelsReady) return
+                    if (!recordReady) return
                     if (isWindowsWeb) { setShowDesktopPush(true); return }
                     beginRecordingFlow()
                   }}
-                  disabled={!nativeModelsReady}
-                  aria-label={nativeModelsReady ? 'Start recording' : nativeModelsError ? 'Demist could not get ready' : 'Getting ready'}
+                  disabled={!recordReady}
+                  aria-label={recordReady ? 'Start recording' : nativeModelsError ? 'Demist could not get ready' : 'Getting ready'}
                   className="relative z-10 w-[96px] h-[96px] rounded-full dark:bg-white/[0.08] bg-[#FFFFFF] border border-brand-500/40 hover:bg-brand-500/10 hover:border-brand-500/60 hover:shadow-[0_0_48px_rgba(91,63,143,0.30)] dark:hover:shadow-[0_0_48px_rgba(195,178,234,0.30)] active:scale-[0.97] flex items-center justify-center transition-all duration-200 select-none shadow-sm disabled:opacity-40 disabled:pointer-events-none disabled:hover:shadow-none"
                 >
                   <MicIcon />
@@ -714,11 +728,11 @@ export default function Dashboard() {
               </div>
               <div className="flex items-center gap-1.5">
                 <p className="dark:text-white/90 text-gray-900 font-semibold text-[17px]">
-                  {nativeModelsReady
+                  {recordReady
                     ? sessionSubject ? `Ready for ${sessionSubject}` : 'Start recording'
                     : nativeModelsError ? 'Couldn\'t get ready' : 'Getting ready…'}
                 </p>
-                {nativeModelsReady && (
+                {recordReady && (
                   <button
                     onClick={() => setShowSubjectInput(true)}
                     aria-label="Change subject"
@@ -728,7 +742,22 @@ export default function Dashboard() {
                   </button>
                 )}
               </div>
-              {nativeModelsReady ? (
+              {engineLocked ? (
+                <div className="w-full max-w-[240px] mt-2.5 flex flex-col items-center gap-2" role="status">
+                  <p className="text-gray-600 text-[12px] text-center">{'Getting transcription ready on this computer. This usually takes a few seconds.'}</p>
+                  <div className="w-full h-1 rounded-full dark:bg-white/[0.08] bg-black/[0.08] overflow-hidden">
+                    <div className="h-full w-1/3 rounded-full bg-brand-500 animate-pulse" />
+                  </div>
+                  {engineWaitMs > 60_000 && (
+                    <button
+                      onClick={() => { capture('engine_check_record_anyway', { waited_s: Math.round(engineWaitMs / 1000) }); setEngineOverride(true) }}
+                      className="text-[12px] font-medium text-brand-600 dark:text-brand-400 hover:opacity-80 transition-opacity px-3 py-1 rounded-full border dark:border-brand-500/30 border-brand-600/30"
+                    >
+                      {'Record anyway, words will catch up'}
+                    </button>
+                  )}
+                </div>
+              ) : recordReady ? (
                 <>
                   <p className="text-gray-600 text-[13px] mt-1.5">Tap the mic before your next lecture</p>
                   {/* Quiet, shown before the wall rather than as an ambush -
@@ -1043,7 +1072,7 @@ export default function Dashboard() {
         <SampleLecture
           source={showSample ? 'empty_dashboard' : 'short_recording'}
           onClose={() => { setShowSample(false); setSampleDue(false) }}
-          onRecord={() => { setShowSample(false); setSampleDue(false); if (nativeModelsReady) beginRecordingFlow() }}
+          onRecord={() => { setShowSample(false); setSampleDue(false); if (recordReady) beginRecordingFlow() }}
         />
       )}
 
@@ -1055,6 +1084,8 @@ export default function Dashboard() {
           onSubject={s => { sessionSubjectRef.current = s; setSessionSubject(s); addRecentSubject(s) }}
           onStart={() => { setShowMicCheck(false); startRecording('microphone') }}
           onCancel={() => setShowMicCheck(false)}
+          firstTime={recentSessions.length === 0 && typeof window !== 'undefined' && !localStorage.getItem(SETUP_TEST_KEY)}
+          onUseSystemAudio={tabCaptureSupportedState ? () => { setShowMicCheck(false); setCaptureMode('tab'); startRecording('tab') } : undefined}
         />
       )}
 
