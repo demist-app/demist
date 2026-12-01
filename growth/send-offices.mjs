@@ -7,6 +7,14 @@
 // Sends through Resend from the demist.app domain the app already uses.
 // Needs RESEND_API_KEY in growth/.env; Supabase keys come from web/.env.local.
 // Never emails an address twice (out/sent.csv) or anyone in out/do-not-contact.txt.
+//
+// Follow-up (one per office, only to offices already emailed):
+//   node growth/send-offices.mjs --followup              (dry run: out/outbox/<date>-followup.md)
+//   node growth/send-offices.mjs --followup --send
+// Skips do-not-contact, anyone listed in out/replied.txt (an address or a
+// domain per line), anyone already in out/followups.csv, and anyone first
+// emailed fewer than --min-days ago (default 7). Text: growth/templates/office-followup.md
+// (UK) and office-followup-us.md (everyone else).
 import fs from 'node:fs';
 import path from 'node:path';
 import { OUT, ROOT, args, loadEnv, toCsv, today, sleep } from './lib.mjs';
@@ -100,7 +108,113 @@ async function sb(pathname, init = {}) {
   return res;
 }
 
+const PACK_URL = a.pack || 'https://demist.app/for-offices';
+const MIN_DAYS = Number(a['min-days'] ?? 7);
+
+function listFile(name) {
+  const f = path.join(OUT, name);
+  return new Set(fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split(/\r?\n/).map((s) => s.trim().toLowerCase()).filter((s) => s && !s.startsWith('#')) : []);
+}
+
+// UK offices get the UK wording; everyone else gets the US wording, matching
+// the first email (emailFor). Country comes from offices-best.csv by domain.
+function followupFor(row, templates, countryOf) {
+  const uk = (countryOf.get(row.domain) || (/\.uk$/i.test(row.domain) ? 'United Kingdom' : '')) === 'United Kingdom';
+  const until = new Date(PRO_UNTIL).toLocaleDateString(uk ? 'en-GB' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const filled = (uk ? templates.uk : templates.us)
+    .replaceAll('{{university}}', row.university)
+    .replaceAll('{{link}}', `https://demist.app/uni/${row.code}`)
+    .replaceAll('{{pack}}', PACK_URL)
+    .replaceAll('{{until}}', until);
+  const [first, ...rest] = filled.split(/\r?\n/);
+  const subject = first.replace(/^Subject:\s*/, '');
+  return { subject, text: rest.join('\n').replace(/^\s+/, '') };
+}
+
+// Pure selection so a dry run and a real send pick exactly the same offices.
+function pickFollowups(sentRows, { dnc, replied, followedUp, now = Date.now(), minDays = MIN_DAYS, limit = Infinity }) {
+  const seen = new Set();
+  const out = [];
+  for (const r of sentRows) {
+    const to = (r.to || '').toLowerCase();
+    const domain = (r.domain || '').toLowerCase();
+    if (r.status !== 'sent' || !to || seen.has(to)) continue;
+    seen.add(to);
+    if (dnc.has(to) || dnc.has(domain) || replied.has(to) || replied.has(domain) || followedUp.has(to)) continue;
+    const ageDays = (now - Date.parse(r.date)) / 86_400_000;
+    if (!(ageDays >= minDays)) continue;
+    out.push(r);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+async function followups() {
+  const sentFile = path.join(OUT, 'sent.csv');
+  const fuFile = path.join(OUT, 'followups.csv');
+  const sent = fs.existsSync(sentFile) ? parseCsv(fs.readFileSync(sentFile, 'utf8')) : [];
+  const followedUp = new Set((fs.existsSync(fuFile) ? parseCsv(fs.readFileSync(fuFile, 'utf8')) : []).map((r) => r.to.toLowerCase()));
+  const templates = {
+    uk: fs.readFileSync(path.join(ROOT, 'templates', 'office-followup.md'), 'utf8'),
+    us: fs.readFileSync(path.join(ROOT, 'templates', 'office-followup-us.md'), 'utf8'),
+  };
+  const officesFile = path.join(OUT, 'offices-best.csv');
+  const countryOf = new Map((fs.existsSync(officesFile) ? parseCsv(fs.readFileSync(officesFile, 'utf8')) : []).map((o) => [o.domain, o.country]));
+  const batch = pickFollowups(sent, {
+    dnc: listFile('do-not-contact.txt'), replied: listFile('replied.txt'), followedUp,
+    limit: a.limit ? Number(a.limit) : Infinity,
+  });
+
+  let md = `# Follow-up outbox ${today()} (${SEND ? 'SENT' : 'dry run'})\n\nFrom: ${FROM}\n\n`;
+  for (const r of batch) {
+    const { subject, text } = followupFor(r, templates, countryOf);
+    md += `## ${r.university} -> ${r.to}\nSubject: ${subject}\n\n${text}\n---\n\n`;
+    if (!SEND) continue;
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: FROM, to: [r.to], reply_to: REPLY_TO, subject, text }),
+    });
+    const body = await res.text();
+    const row = { date: new Date().toISOString(), domain: r.domain, university: r.university, to: r.to, code: r.code, status: res.ok ? 'sent' : `error ${res.status}`, id: res.ok ? JSON.parse(body).id : body.slice(0, 200) };
+    fs.appendFileSync(fuFile, (fs.existsSync(fuFile) ? '' : 'date,domain,university,to,code,status,id\n') + toCsv([row], Object.keys(row)).split('\n')[1] + '\n');
+    console.log(`${row.status}: ${r.university} -> ${r.to}`);
+    await sleep(1500);
+  }
+  fs.mkdirSync(path.join(OUT, 'outbox'), { recursive: true });
+  const file = path.join(OUT, 'outbox', `${today()}-followup${SEND ? '-sent' : ''}.md`);
+  fs.writeFileSync(file, md);
+  console.log(`${batch.length} follow-ups ${SEND ? 'processed' : 'drafted (dry run)'} -> ${file}`);
+}
+
+// node growth/send-offices.mjs --self-test  (checks the follow-up selection rules, sends nothing)
+function selfTest() {
+  const now = Date.parse('2026-12-04T12:00:00Z');
+  const row = (to, domain, date, status = 'sent') => ({ to, domain, date, status, university: domain, code: domain.split('.')[0] });
+  const sent = [
+    row('a@one.ac.uk', 'one.ac.uk', '2026-11-27T10:00:00Z'),
+    row('a@one.ac.uk', 'one.ac.uk', '2026-11-27T10:00:00Z'),            // duplicate row
+    row('b@two.ac.uk', 'two.ac.uk', '2026-11-27T10:00:00Z'),            // replied (by address)
+    row('c@three.ac.uk', 'three.ac.uk', '2026-11-27T10:00:00Z'),        // replied (by domain)
+    row('d@four.ac.uk', 'four.ac.uk', '2026-11-27T10:00:00Z'),          // do-not-contact
+    row('e@five.ac.uk', 'five.ac.uk', '2026-11-27T10:00:00Z'),          // already followed up
+    row('f@six.ac.uk', 'six.ac.uk', '2026-12-01T10:00:00Z'),            // too recent
+    row('g@seven.ac.uk', 'seven.ac.uk', '2026-11-27T10:00:00Z', 'error 422'), // first send failed
+  ];
+  const picked = pickFollowups(sent, {
+    dnc: new Set(['d@four.ac.uk']), replied: new Set(['b@two.ac.uk', 'three.ac.uk']), followedUp: new Set(['e@five.ac.uk']), now, minDays: 7,
+  }).map((r) => r.to);
+  const ok = JSON.stringify(picked) === JSON.stringify(['a@one.ac.uk']);
+  const second = pickFollowups(sent, { dnc: new Set(), replied: new Set(), followedUp: new Set(['a@one.ac.uk', 'b@two.ac.uk', 'c@three.ac.uk', 'd@four.ac.uk', 'e@five.ac.uk']), now, minDays: 7 }).map((r) => r.to);
+  const ok2 = JSON.stringify(second) === JSON.stringify([]);
+  console.log(`${ok ? 'PASS' : 'FAIL'} follow-up picks only eligible offices: ${JSON.stringify(picked)}`);
+  console.log(`${ok2 ? 'PASS' : 'FAIL'} nobody is followed up twice: ${JSON.stringify(second)}`);
+  if (!ok || !ok2) process.exit(1);
+}
+
 async function main() {
+  if (a['self-test']) return selfTest();
+  if (a.followup) return followups();
   const offices = parseCsv(fs.readFileSync(path.join(OUT, 'offices-best.csv'), 'utf8'));
   // Inboxes checked by hand (domain,inbox) replace what the scan picked.
   const ovFile = path.join(OUT, 'inbox-overrides.csv');
