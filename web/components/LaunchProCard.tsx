@@ -30,7 +30,7 @@ export function LaunchProCard({ onOpen, trigger, lastLectureAt }: {
   /** started_at of the most recent lecture, or null for none. */
   lastLectureAt: string | null
 }) {
-  const { loaded, source, lapsedAt } = useEntitlements()
+  const { loaded, source, lapsedAt, freeHistoryDays } = useEntitlements()
   const [show, setShow] = useState(false)
 
   useEffect(() => {
@@ -54,8 +54,8 @@ export function LaunchProCard({ onOpen, trigger, lastLectureAt }: {
     ? 'Keep this lecture, with full notes'
     : 'Keep every lecture, with notes for each one'
   const body = trigger === 'after_lecture'
-    ? 'Free keeps it for 7 days and writes notes for 3 lectures a month. Pro keeps it for good and writes notes for every lecture.'
-    : 'Free keeps the last 7 days and writes notes for 3 lectures a month. Pro keeps them all.'
+    ? `Free keeps it for ${freeHistoryDays} days and writes notes for 3 lectures a month. Pro keeps it for good and writes notes for every lecture.`
+    : `Free keeps the last ${freeHistoryDays} days and writes notes for 3 lectures a month. Pro keeps them all.`
 
   return (
     <div className="mx-4 sm:mx-6 mt-4 flex justify-center">

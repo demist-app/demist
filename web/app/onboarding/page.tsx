@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { capture, identify, reportWriteFailure } from '@/lib/analytics'
 import { recordFirstTouch } from '@/lib/firstTouch'
 import { MINIMUM_AGE, meetsMinimumAge } from '@/lib/age'
-import { LIMITS, useEntitlements } from '@/lib/entitlements'
+import { LIMITS, useEntitlements, freeHistoryDaysFor } from '@/lib/entitlements'
 import { BrandMark } from '@/components/BrandMark'
 import { DateOfBirthInput } from '@/components/DateOfBirthInput'
 
@@ -70,7 +70,8 @@ const HEARD_FROM: { value: string; label: string }[] = [
   { value: 'other', label: 'Somewhere else' },
 ]
 
-const FREE_HISTORY_DAYS = LIMITS.free.historyDays
+// Someone onboarding now has a new account: 3 days from 2026-12-02.
+const FREE_HISTORY_DAYS = freeHistoryDaysFor(new Date().toISOString())
 
 export default function Onboarding() {
   const router = useRouter()

@@ -95,6 +95,27 @@ const ORIGINAL_TRIAL_DAYS = 30
 export const TRIAL_DAYS_MAX = ORIGINAL_TRIAL_DAYS
 export const TRIAL_DAYS_MIN = REVERSE_TRIAL_DAYS
 
+// ── Free history ────────────────────────────────────────────────────────────
+//
+// Free keeps 3 days of lectures for accounts created from 2026-12-02, 7 for
+// everyone before (owner decision 2026-12-01, alongside the 7-day trial). With
+// 7 days of history a 7-day trial locked nothing when it ended; with 3, the
+// end of the trial locks the lectures from its first four days. Existing free
+// accounts keep 7 so nobody loses lectures they could already see.
+// LIMITS.free.historyDays stays the older 7; use limitsFor / freeHistoryDaysFor.
+export const SHORT_HISTORY_START = '2026-12-02T00:00:00Z'
+export const NEW_FREE_HISTORY_DAYS = 3
+
+export function freeHistoryDaysFor(userCreatedAt: string | null): number {
+  return userCreatedAt && new Date(userCreatedAt) >= new Date(SHORT_HISTORY_START)
+    ? NEW_FREE_HISTORY_DAYS
+    : (LIMITS.free.historyDays ?? 7)
+}
+
+export function limitsFor(plan: Plan, userCreatedAt: string | null): typeof LIMITS[Plan] {
+  return plan === 'pro' ? LIMITS.pro : { ...LIMITS.free, historyDays: freeHistoryDaysFor(userCreatedAt) }
+}
+
 export function trialDaysFor(userCreatedAt: string): number {
   const created = new Date(userCreatedAt)
   if (created >= new Date(WEEK_TRIAL_START)) return REVERSE_TRIAL_DAYS

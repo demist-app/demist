@@ -22,7 +22,7 @@ import { startTabCapture } from '@/lib/tabCapture'
 import { checkRecordingLimit } from '@/lib/subscription'
 import { checkWebTrialLimit, trialRemaining, type TrialGateResult } from '@/lib/webTrial'
 import { detectDesktopPlatform, isMobileUA } from '@/lib/platform'
-import { useEntitlements, fetchEntitlement, LIMITS } from '@/lib/entitlements'
+import { useEntitlements, fetchEntitlement, LIMITS, limitsFor } from '@/lib/entitlements'
 import { useNativeTranslate } from '@/lib/useNativeTranslate'
 import { extractCandidates } from '@/lib/extractTerms'
 import { retryWrite } from '@/lib/retryWrite'
@@ -974,7 +974,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       // Resolved here, not read from useEntitlements' `limits`: this runs on
       // mount, before the hook has loaded, when `limits` is still the free
       // default, so Pro users' recent lectures were cut to 7 days as well.
-      const mountHistoryDays = LIMITS[(await fetchEntitlement(supabase, user.id)).plan].historyDays
+      const mountHistoryDays = limitsFor((await fetchEntitlement(supabase, user.id)).plan, user.created_at ?? null).historyDays
 
       const [
         { data: prof },

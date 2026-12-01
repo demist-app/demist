@@ -29,7 +29,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabaseAdmin'
 import { sendEmail, proExpiryEmail, type ExpiryStage } from '@/lib/email'
 import { stageFor } from '@/lib/proExpiryStage'
-import { REVERSE_TRIAL_START, TRIAL_DAYS_MAX, TRIAL_DAYS_MIN, LIMITS, type SubscriptionRow } from '@/lib/entitlementRules'
+import { REVERSE_TRIAL_START, TRIAL_DAYS_MAX, TRIAL_DAYS_MIN, freeHistoryDaysFor, type SubscriptionRow } from '@/lib/entitlementRules'
 import { ageFromDob, MINIMUM_AGE } from '@/lib/age'
 import { studyEmailsOn, unsubscribeUrl, unsubscribeHeaders } from '@/lib/emailPrefs'
 import { captureServer } from '@/lib/serverCapture'
@@ -38,7 +38,6 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const DAY_MS = 86_400_000
-const HISTORY_DAYS = LIMITS.free.historyDays ?? 7
 const MIN_TERMS = 3
 const REAL_LECTURE_MS = 5 * 60_000
 
@@ -132,9 +131,10 @@ export async function GET(req: Request) {
   const skipped: Record<string, number> = {}
   const skip = (why: string) => { skipped[why] = (skipped[why] ?? 0) + 1 }
   const planned: Planned[] = []
-  const lockBefore = new Date(now.getTime() - HISTORY_DAYS * DAY_MS).toISOString()
-
   for (const c of users.values()) {
+    // What free keeps for this account: 3 days from 2026-12-02, 7 before.
+    const historyDays = freeHistoryDaysFor(c.createdAt)
+    const lockBefore = new Date(now.getTime() - historyDays * DAY_MS).toISOString()
     const st = stageFor(c.sub, c.createdAt, now)
     if (!st) { skip('no_stage_today'); continue }
     if (!stagesOn.has(st.stage)) { skip(`stage_off_${st.stage}`); continue }
@@ -178,7 +178,7 @@ export async function GET(req: Request) {
     const endDate = new Date(p.periodEnd).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' })
     const londonDay = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
     const endsToday = londonDay(new Date(p.periodEnd)) === londonDay(now)
-    const mail = proExpiryEmail({ stage: p.stage, source: p.source, endDate, endsToday, unsubUrl: unsubscribeUrl(p.userId), sessions: p.sessions, terms: p.terms, locked: p.locked, historyDays: HISTORY_DAYS })
+    const mail = proExpiryEmail({ stage: p.stage, source: p.source, endDate, endsToday, unsubUrl: unsubscribeUrl(p.userId), sessions: p.sessions, terms: p.terms, locked: p.locked, historyDays: freeHistoryDaysFor(users.get(p.userId)!.createdAt) })
     const email = users.get(p.userId)!.email!
     const sent = await sendEmail({ to: email, subject: mail.subject, html: mail.html, text: mail.text, tag: `pro_expiry_${p.stage}`, headers: unsubscribeHeaders(p.userId) })
     if (!sent.ok) {

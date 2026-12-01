@@ -158,7 +158,7 @@ export default async function SubjectLanding(props: PageProps<'/for/[subject]'>)
               Live explanations, translation, your glossary and your flashcards are free, with no
               advertising, and so are full lecture notes for three lectures a month. Recording is free and
               unlimited in the Windows and iPhone apps; in the browser, free accounts get three recordings. Free
-              accounts keep lecture history for seven days. Demist Pro writes notes for every lecture, keeps your
+              accounts keep lecture history for three days. Demist Pro writes notes for every lecture, keeps your
               whole term, records in the browser with no limit and adds Anki export for {PRO_PRICE_TEXT.monthly} a month. New accounts get Pro
               free for their first 7 days, with no card.
             </p>

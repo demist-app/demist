@@ -29,7 +29,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
-import { useEntitlements, LIMITS } from '@/lib/entitlements'
+import { useEntitlements } from '@/lib/entitlements'
 import { isElectronNative } from '@/lib/electronNative'
 
 const DISMISS_KEY = 'demist_pro_expiry_dismissed'
@@ -39,12 +39,13 @@ const WARN_DAYS = 7
 const TRIAL_WARN_DAYS = 3
 const AFTER_DAYS = 14
 const DAY_MS = 86_400_000
-const FREE_HISTORY_DAYS = LIMITS.free.historyDays ?? 7
 
 type NoticeState = 'ending' | 'ended'
 
 export function ProExpiryNotice({ onUpgrade }: { onUpgrade: () => void }) {
-  const { loaded, source, daysLeft, lapsedAt, periodEnd } = useEntitlements()
+  const { loaded, source, daysLeft, lapsedAt, periodEnd, freeHistoryDays } = useEntitlements()
+  // 3 days for accounts from 2026-12-02, 7 before (freeHistoryDaysFor).
+  const FREE_HISTORY_DAYS = freeHistoryDays
   const [counts, setCounts] = useState<{ sessions: number; terms: number; locked: number } | null>(null)
   const [dismissed, setDismissed] = useState(true)
 
@@ -79,7 +80,7 @@ export function ProExpiryNotice({ onUpgrade }: { onUpgrade: () => void }) {
       if (!cancelled) setCounts({ sessions: s ?? 0, terms: t ?? 0, locked: l ?? 0 })
     })()
     return () => { cancelled = true }
-  }, [loaded, state])
+  }, [loaded, state, FREE_HISTORY_DAYS])
 
   const visible = !!state && !!counts && !dismissed && counts.sessions > 0 && (state === 'ending' || counts.locked > 0)
 

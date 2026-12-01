@@ -302,7 +302,7 @@ export default function LandingClient() {
                 <p className="flex-1 min-w-0 text-[13px] truncate">
                   <span className="font-semibold">Demist Pro is here.</span>
                   <span className="hidden sm:inline" style={{ color: 'var(--fg-muted)' }}>
-                    {' '}Your whole term, not just last week{proPriceText ? ` · ${proPriceText}/mo` : ''}. New accounts get their first 7 days free.
+                    {' '}Your whole term, not just the last few days{proPriceText ? ` · ${proPriceText}/mo` : ''}. New accounts get their first 7 days free.
                   </span>
                 </p>
                 <button

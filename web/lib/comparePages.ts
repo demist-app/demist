@@ -49,7 +49,7 @@ export const COMPARE_PAGES: ComparePage[] = [
       'Otter is a general transcription and meeting-notes tool: strong at recording, transcribing and sharing conversations. Demist is built for one situation, a student in a lecture who meets vocabulary they do not know yet, and explains those terms while the lecture is happening, then turns them into flashcards. If you want a transcript of everything, Otter suits you. If you want to understand the lecture as it happens, Demist does.',
     rows: [
       { label: 'Price for students', demist: DEMIST_PRICE, them: 'Free Basic plan. Pro is $16.99 a month, or $8.33 a month billed annually. 20% off Pro for students with a .edu email address' },
-      { label: 'Free plan limits', demist: 'Unlimited recording in the Windows and iPhone apps; 3 recordings in the browser. 7 days of lecture history', them: '300 transcription minutes a month, 30 minutes per conversation, 3 lifetime file imports' },
+      { label: 'Free plan limits', demist: 'Unlimited recording in the Windows and iPhone apps; 3 recordings in the browser. 3 days of lecture history', them: '300 transcription minutes a month, 30 minutes per conversation, 3 lifetime file imports' },
       { label: 'Live transcription', demist: 'Yes', them: 'Yes' },
       { label: 'Explains terms during the lecture', demist: DEMIST_LIVE, them: 'Not listed' },
       { label: 'Translation', demist: DEMIST_TRANSLATION, them: 'Not listed on its pricing page' },
@@ -115,7 +115,7 @@ export const COMPARE_PAGES: ComparePage[] = [
       'NotebookLM, now called Gemini Notebook, is a free study tool that works from sources you give it, such as PDFs, websites, YouTube videos and audio, including lectures recorded with its mobile app. It turns them into audio and video overviews, quizzes and flashcards. Demist works while the lecture is happening: it listens live and explains unfamiliar terms as they are said. They fit together: Demist to follow the lecture, Gemini Notebook to study from it and your readings afterwards.',
     rows: [
       { label: 'Price for students', demist: DEMIST_PRICE, them: 'Free, with daily limits. Some students can claim a free Google subscription for higher limits, until 31 December 2026' },
-      { label: 'Free plan limits', demist: 'Unlimited recording in the Windows and iPhone apps; 3 recordings in the browser. 7 days of lecture history', them: 'Up to 100 notebooks of up to 50 sources each, 50 chat queries a day, and up to 10 quizzes or flashcard sets a day' },
+      { label: 'Free plan limits', demist: 'Unlimited recording in the Windows and iPhone apps; 3 recordings in the browser. 3 days of lecture history', them: 'Up to 100 notebooks of up to 50 sources each, 50 chat queries a day, and up to 10 quizzes or flashcard sets a day' },
       { label: 'Explains terms during the lecture', demist: DEMIST_LIVE, them: 'Not described. Its mobile app can record a lecture to use as a source afterwards' },
       { label: 'What it works from', demist: 'A live lecture (microphone, a browser tab, or system audio in the Windows app), or an uploaded recording, slides or transcript', them: 'PDFs, websites, YouTube videos, audio files, Google Docs and Google Slides' },
       { label: 'Flashcards and quizzes', demist: DEMIST_FLASHCARDS, them: 'Yes, generated from your sources, with adjustable topic, difficulty and number' },

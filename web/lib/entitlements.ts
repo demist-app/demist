@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase'
-import { resolveEntitlement, LIMITS, type Entitlement, type SubscriptionRow } from '@/lib/entitlementRules'
+import { resolveEntitlement, limitsFor, freeHistoryDaysFor, type Entitlement, type SubscriptionRow } from '@/lib/entitlementRules'
 
 export * from '@/lib/entitlementRules'
 
@@ -30,6 +30,7 @@ export function useEntitlements() {
   const [ent, setEnt] = useState<Entitlement>({ plan: 'free', source: 'free', periodEnd: null, daysLeft: null, lapsedAt: null })
   const [hasStripeCustomer, setHasStripeCustomer] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [createdAt, setCreatedAt] = useState<string | null>(null)
 
   useEffect(() => {
     const sb = createClient()
@@ -39,6 +40,7 @@ export function useEntitlements() {
     ]).then(([{ data }, { data: { session } }]) => {
       const sub = data as SubscriptionRow | null
       setEnt(resolveEntitlement(sub, session?.user?.created_at ?? null))
+      setCreatedAt(session?.user?.created_at ?? null)
       // The manage-subscription button needs a Stripe customer to open the
       // portal against; comped months and trials have none.
       setHasStripeCustomer(!!sub?.stripe_customer_id)
@@ -49,7 +51,10 @@ export function useEntitlements() {
   return {
     plan: ent.plan,
     source: ent.source,
-    limits: LIMITS[ent.plan],
+    limits: limitsFor(ent.plan, createdAt),
+    // What free keeps for THIS account (3 or 7 days), also while on Pro: the
+    // trial-ending notice says what will lock.
+    freeHistoryDays: freeHistoryDaysFor(createdAt),
     loaded,
     isPro: ent.plan === 'pro',
     isTrial: ent.source === 'trial',
