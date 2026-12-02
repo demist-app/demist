@@ -7,8 +7,8 @@ import { usePrefs, FAMILIES, FONT_OPTIONS, TINT_OPTIONS, TEXT_SIZES, type Appear
 import { capture, reportWriteFailure, resetAnalytics } from '../lib/analytics'
 import { useRecording } from '../lib/recording'
 import { radius, TINTS } from '../lib/theme'
-import { Button, Card, Chip, Screen, SectionLabel, T, Title, Input, ListGroup, ListRow, Segmented, haptic } from '../components/ui'
-import { CheckIcon } from '../components/icons'
+import { Button, Card, Chip, Screen, SectionLabel, T, Title, Input, ListGroup, ListRow, Segmented, haptic, ModalBar } from '../components/ui'
+import { CheckIcon, ChevronIcon } from '../components/icons'
 
 const SUPPORT_NEEDS = [
   { value: 'hearing', label: 'Hearing' },
@@ -72,12 +72,8 @@ export default function Settings() {
   // inset grouped lists with plain-language footers. Same settings as before.
   return (
     <Screen>
-      <Title right={
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Done"
-          style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, opacity: pressed ? 0.6 : 1 })}>
-          <T weight={600} tone="accent">Done</T>
-        </Pressable>
-      }>Settings</Title>
+      <ModalBar label="Done" />
+      <Title>Settings</Title>
 
       <Card onPress={() => router.push('/pro')} accessibilityLabel={`Account, ${email ?? 'Guest'}. Demist Pro`}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -87,9 +83,10 @@ export default function Settings() {
           <View style={{ flex: 1 }}>
             <T size={17} weight={700} numberOfLines={1}>{profile?.display_name || email || 'Guest'}</T>
             <T size={13} tone={entitlement.plan === 'pro' ? 'calm' : 'muted'} style={{ marginTop: 1 }}>
-              {entitlement.plan === 'pro' ? 'Demist Pro is active' : 'Demist Pro'}
+              {entitlement.plan === 'pro' ? 'Demist Pro is active' : 'Free plan. See what Pro adds'}
             </T>
           </View>
+          <ChevronIcon color={c.fgFaint} size={16} />
         </View>
       </Card>
 
@@ -100,7 +97,7 @@ export default function Settings() {
           const selected = prefs.font === f.value
           return (
             <Pressable key={f.value} onPress={() => { haptic.tap(); setPrefs({ font: f.value }) }} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={f.label}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, backgroundColor: pressed ? c.surface2 : 'transparent' })}>
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, backgroundColor: pressed ? c.fill : 'transparent' })}>
               <T style={{ flex: 1, fontFamily: FAMILIES[f.value][selected ? 600 : 400] }} tone={selected ? 'accent' : 'fg'}>{f.label}</T>
               {selected ? <CheckIcon color={c.accent} /> : null}
             </Pressable>
@@ -143,7 +140,8 @@ export default function Settings() {
       <ListGroup style={{ marginTop: 16 }} footer="Shows Demist in shades of grey, for when colour is distracting or too much.">
         <ListRow title="Greyscale" right={
           <Switch value={prefs.greyscale} onValueChange={v => setPrefs({ greyscale: v })} accessibilityLabel="Greyscale"
-            trackColor={{ true: c.accentSolid, false: c.surface2 }} ios_backgroundColor={c.surface2} />
+            // Off track left to iOS: surface2 vanished against the white card.
+            trackColor={{ true: c.accentSolid }} />
         } />
       </ListGroup>
       <T size={15} style={{ marginTop: 14, marginLeft: 4 }}>This is how your lecture notes will read.</T>

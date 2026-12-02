@@ -19,7 +19,9 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'mic', selected: 'mic.fill' }} md="mic" />
         <NativeTabs.Trigger.Label>Record</NativeTabs.Trigger.Label>
         {/* Obvious from anywhere in the app that a lecture is being recorded. */}
-        <NativeTabs.Trigger.Badge hidden={status !== 'recording'}>Live</NativeTabs.Trigger.Badge>
+        {/* Rendered only while recording, rather than via `hidden`: the web
+            preview showed the badge with hidden set, so do not rely on it. */}
+        {status === 'recording' ? <NativeTabs.Trigger.Badge>Live</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="history">
         <NativeTabs.Trigger.Icon sf={{ default: 'doc.text', selected: 'doc.text.fill' }} md="description" />

@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Share, View } from 'react-native'
 import { router } from 'expo-router'
 import { usePrefs } from '../lib/prefs'
+import { radius } from '../lib/theme'
 import { capture } from '../lib/analytics'
 import { freeNotesLeft, makeNotes, notesState, subscribeNotes, type NotesFailure } from '../lib/notes'
 import { groundedNotes, notesAsText, parseNotes, reminders, NOTES_MIN_CHARS } from '../lib/shared/lectureNotes'
@@ -49,9 +50,14 @@ export function LectureNotes({ sessionId, title, transcript, saved, language }: 
   if (!notes && chars < NOTES_MIN_CHARS) return null
 
   const reminderBox = remind.length > 0 ? (
-    <View style={{ marginTop: 14, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.accentBorder, backgroundColor: c.accentSoft, gap: 4 }}>
-      <T size={13} weight={600} tone="accent">Dates and reminders, in the lecturer’s words</T>
-      {remind.map((r, i) => <T key={i} size={14}>•  {r}</T>)}
+    <View style={{ marginTop: 18, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: c.accentBorder, backgroundColor: c.accentSoft, gap: 8 }}>
+      <View accessibilityRole="header"><T size={13} weight={600} tone="accent">Dates and reminders, in the lecturer’s words</T></View>
+      {remind.map((r, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
+          <T size={16} tone="accent">•</T>
+          <T size={16} selectable style={{ flex: 1 }}>{r}</T>
+        </View>
+      ))}
     </View>
   ) : null
 
@@ -65,27 +71,31 @@ export function LectureNotes({ sessionId, title, transcript, saved, language }: 
     }
     return (
       <>
-        <SectionLabel>Notes</SectionLabel>
-        <Card>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14, marginBottom: 4 }}>
-            <ReadAloud text={text} label="Read these notes aloud" />
-            <Button kind="quiet" label="Share" onPress={share} style={{ minHeight: 36, paddingHorizontal: 8 }} />
-          </View>
-          <View style={{ gap: 16 }}>
+        {/* The section label carries the actions, so the notes start at
+            the top of the card. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20, marginBottom: 2, marginLeft: 4 }}>
+          <View style={{ flex: 1 }} accessibilityRole="header"><T size={13} weight={600} tone="muted">Notes</T></View>
+          <ReadAloud text={text} label="Read these notes aloud" />
+          <Button kind="quiet" label="Share" onPress={share} style={{ minHeight: 44, paddingHorizontal: 12 }} />
+        </View>
+        <Card style={{ padding: 20 }}>
+          {/* Reading size, like the transcript: these are what a student
+              revises from, so they are set for reading, not scanning. */}
+          <View style={{ gap: 22 }}>
             {sections.map((s, i) => (
-              <View key={i} style={{ gap: 6 }}>
-                {s.heading ? <T weight={700}>{s.heading}</T> : null}
+              <View key={i} style={{ gap: 10 }}>
+                {s.heading ? <View accessibilityRole="header"><T size={20} weight={700} style={{ letterSpacing: -0.3 }}>{s.heading}</T></View> : null}
                 {s.points.map((p, j) => (
-                  <View key={j} style={{ flexDirection: 'row', gap: 8 }}>
-                    <T tone="accent">•</T>
-                    <T size={15} selectable style={{ flex: 1 }}>{p}</T>
+                  <View key={j} style={{ flexDirection: 'row', gap: 10 }}>
+                    <T size={18} tone="accent">•</T>
+                    <T size={18} selectable style={{ flex: 1 }}>{p}</T>
                   </View>
                 ))}
               </View>
             ))}
           </View>
           {reminderBox}
-          <T size={12} tone="faint" style={{ marginTop: 12 }}>Made automatically from the transcript. Check anything important against your lecture.</T>
+          <T size={13} tone="faint" style={{ marginTop: 16 }}>Made automatically from the transcript. Check anything important against your lecture.</T>
         </Card>
       </>
     )
@@ -103,11 +113,10 @@ export function LectureNotes({ sessionId, title, transcript, saved, language }: 
   return (
     <>
       <SectionLabel>Notes</SectionLabel>
-      <Card>
-        <T weight={600}>
-          Full lecture notes{typeof left === 'number' && left > 0 ? <T tone="muted"> · {left} of {limit} free left this month</T> : null}
-        </T>
-        <T size={14} tone="muted" style={{ marginTop: 4 }}>{note}</T>
+      <Card style={{ padding: 20 }}>
+        <View accessibilityRole="header"><T size={17} weight={700}>Full lecture notes</T></View>
+        {typeof left === 'number' && left > 0 ? <T size={13} weight={600} tone="accent" style={{ marginTop: 2 }}>{left} of {limit} free left this month</T> : null}
+        <T size={15} tone="muted" style={{ marginTop: 6 }}>{note}</T>
         {!outOfFree && (
           <Button label={working ? 'Making notes…' : 'Make notes'} loading={working} disabled={left === undefined}
             onPress={() => { void makeNotes({ sessionId, transcriptChars: chars, language }) }} style={{ marginTop: 12, minHeight: 48 }} />

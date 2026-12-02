@@ -179,7 +179,7 @@ export default function Record() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                   <T size={22} weight={700} style={{ flex: 1 }}>Lecture language</T>
                   <Pressable onPress={() => setLangOpen(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close"
-                    style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface2 }}>
+                    style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fill }}>
                     <CloseIcon color={c.fgMuted} />
                   </Pressable>
                 </View>
@@ -190,7 +190,7 @@ export default function Record() {
                     return (
                       <Pressable key={l.value} onPress={() => { haptic.tap(); setPrefs({ lectureLanguage: l.value }); setLangOpen(false) }}
                         accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={l.label}
-                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, backgroundColor: pressed ? c.surface2 : 'transparent' })}>
+                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16, backgroundColor: pressed ? c.fill : 'transparent' })}>
                         <T weight={selected ? 600 : 400} tone={selected ? 'accent' : 'fg'} style={{ flex: 1 }}>{l.label}</T>
                         {selected ? <CheckIcon color={c.accent} /> : null}
                       </Pressable>
@@ -205,7 +205,7 @@ export default function Record() {
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
                   <T size={22} weight={700} style={{ flex: 1 }}>Do you have permission to record this lecture?</T>
                   <Pressable onPress={() => setAskPermission(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cancel"
-                    style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface2 }}>
+                    style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fill }}>
                     <CloseIcon color={c.fgMuted} />
                   </Pressable>
                 </View>
@@ -262,7 +262,7 @@ export default function Record() {
             <View style={{ flexDirection: 'row', alignItems: 'center', padding: 20, paddingBottom: 4 }}>
               <T size={22} weight={700} style={{ flex: 1 }}>New words so far</T>
               <Pressable onPress={() => setWordsOpen(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close"
-                style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface2 }}>
+                style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fill }}>
                 <CloseIcon color={c.fgMuted} />
               </Pressable>
             </View>
@@ -291,7 +291,7 @@ export default function Record() {
           accessibilityLabel="Live transcript"
         >
           {!text && !rec.interim ? (
-            <T tone="faint" style={{ marginTop: 24 }}>Words will appear here as the lecturer speaks.</T>
+            <T tone="muted" style={{ marginTop: 24 }}>Words will appear here as the lecturer speaks.</T>
           ) : (
             <View style={{ gap: 14 }}>
               {liveParas.map((p, i) => (

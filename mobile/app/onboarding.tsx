@@ -1,14 +1,19 @@
 // Same questions, order and rules as web/app/onboarding/page.tsx, including
 // the 16+ check (web/lib/age.ts, shared copy). Accounts created before the age
 // check existed skip straight to the birthday question.
-import { useMemo, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Platform, View, type TextInput } from 'react-native'
+//
+// 2026-12-02 redesign: a progress bar and a back button at the top, the
+// answer button pinned within thumb reach, and choices as full-width iOS
+// rows (52pt) instead of small chips. Questions, rules and saves unchanged.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AccessibilityInfo, KeyboardAvoidingView, Platform, Pressable, ScrollView, View, type TextInput } from 'react-native'
 import { supabase } from '../lib/supabase'
 import { useAccount } from '../lib/account'
 import { usePrefs } from '../lib/prefs'
 import { capture, reportWriteFailure } from '../lib/analytics'
 import { MINIMUM_AGE, meetsMinimumAge } from '../lib/shared/age'
-import { Button, Chip, Screen, T, Input } from '../components/ui'
+import { Button, Input, ListGroup, Mark, Screen, T, haptic } from '../components/ui'
+import { BackIcon, CheckIcon, ChevronIcon } from '../components/icons'
 import { radius } from '../lib/theme'
 
 const YEARS = [
@@ -37,6 +42,33 @@ const HEARD_FROM = [
 ]
 
 type Step = 'course' | 'year' | 'need' | 'birthday' | 'heard'
+const STEPS: Step[] = ['course', 'year', 'need', 'birthday', 'heard']
+// Back goes one question earlier. Not from 'heard': the answers are saved by then.
+const PREVIOUS: Partial<Record<Step, Step>> = { year: 'course', need: 'year', birthday: 'need' }
+
+// One choice in an inset grouped list: a radio with a tick, or (`go`) an
+// answer that moves straight on, shown with a chevron.
+function ChoiceRow({ label, selected, onPress, go }: { label: string; selected?: boolean; onPress: () => void; go?: boolean }) {
+  const { c } = usePrefs()
+  return (
+    <Pressable onPress={() => { haptic.tap(); onPress() }}
+      accessibilityRole={go ? 'button' : 'radio'} accessibilityState={go ? undefined : { selected: !!selected }} accessibilityLabel={label}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: pressed ? c.fill : 'transparent' })}>
+      <T weight={selected ? 600 : 500} tone={selected ? 'accent' : 'fg'} style={{ flex: 1 }}>{label}</T>
+      {go ? <ChevronIcon color={c.fgFaint} size={16} /> : selected ? <CheckIcon color={c.accent} /> : null}
+    </Pressable>
+  )
+}
+
+function Question({ title, lead, children }: { title: string; lead?: ReactNode; children?: ReactNode }) {
+  return (
+    <View style={{ marginBottom: 24 }}>
+      <T size={30} weight={700} accessibilityRole="header" style={{ letterSpacing: -0.6 }}>{title}</T>
+      {lead ? <T tone="muted" style={{ marginTop: 8 }}>{lead}</T> : null}
+      {children}
+    </View>
+  )
+}
 
 export default function Onboarding() {
   const { session, profile, refreshProfile, signOut } = useAccount()
@@ -54,6 +86,7 @@ export default function Onboarding() {
   const [tooYoung, setTooYoung] = useState(false)
   const monthRef = useRef<TextInput>(null)
   const yearRef = useRef<TextInput>(null)
+  const scrollRef = useRef<ScrollView>(null)
 
   const dob = useMemo(() => {
     const d = Number(day), m = Number(month), y = Number(yr)
@@ -63,9 +96,13 @@ export default function Onboarding() {
     return `${yr}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
   }, [day, month, yr])
 
+  const index = STEPS.indexOf(step)
+  useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }) }, [step])
+  useEffect(() => { if (error) AccessibilityInfo.announceForAccessibility(error) }, [error])
+
   const input = {
-    backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.lg,
-    paddingHorizontal: 16, paddingVertical: 16, color: c.fg, fontSize: size(17), fontFamily: font(500),
+    backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md + 2,
+    paddingHorizontal: 16, minHeight: 54, color: c.fg, fontSize: size(17), fontFamily: font(500),
   }
 
   const saveProfile = async () => {
@@ -102,86 +139,137 @@ export default function Onboarding() {
 
   if (tooYoung) {
     return (
-      <Screen scroll={false} edges={['top', 'bottom']} style={{ justifyContent: 'center' }}>
-        <T size={28} weight={700} style={{ marginBottom: 10 }}>Demist is for people aged {MINIMUM_AGE} and over</T>
-        <T tone="muted" style={{ marginBottom: 28 }}>
-          Recording a lecture records your lecturer too, and that needs permission we can only ask someone {MINIMUM_AGE} or over to get. Thank you for understanding.
-        </T>
-        <Button label="Sign out" kind="secondary" onPress={signOut} />
+      <Screen scroll={false} edges={['top', 'bottom']} style={{ maxWidth: 480 }}>
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <Mark size={36} />
+          <T size={30} weight={700} accessibilityRole="header" style={{ marginTop: 20, marginBottom: 10, letterSpacing: -0.6 }}>
+            Demist is for people aged {MINIMUM_AGE} and over
+          </T>
+          <T tone="muted">
+            Recording a lecture records your lecturer too, and that needs permission we can only ask someone {MINIMUM_AGE} or over to get. Thank you for understanding.
+          </T>
+        </View>
+        <Button label="Sign out" kind="secondary" onPress={signOut} style={{ marginBottom: 8 }} />
       </Screen>
     )
   }
 
+  const back = PREVIOUS[step]
+  const birthdayBox = (value: string, placeholder: string, label: string, onChange: (t: string) => void, maxLength: number, ref?: React.Ref<TextInput>) => (
+    <View style={{ flex: maxLength === 4 ? 1.6 : 1 }}>
+      <T size={13} weight={600} tone="muted" style={{ marginBottom: 6, marginLeft: 4 }}>{label}</T>
+      <Input ref={ref} style={[input, { textAlign: 'center' }]} value={value} placeholder={placeholder}
+        keyboardType="number-pad" maxLength={maxLength} accessibilityLabel={`${label} of birth`} onChangeText={onChange}
+        returnKeyType={maxLength === 4 ? 'done' : 'next'} onSubmitEditing={maxLength === 4 ? saveProfile : undefined} />
+    </View>
+  )
+
+  // The one action for the step, pinned at the bottom.
+  const action = {
+    course: <Button label={course.trim() ? 'Continue' : 'Skip for now'} kind={course.trim() ? 'primary' : 'secondary'} onPress={() => setStep('year')} />,
+    year: <Button label="Continue" disabled={!year} onPress={() => setStep('need')} />,
+    need: <Button label="Continue" disabled={!need} onPress={() => setStep('birthday')} />,
+    birthday: <Button label="Continue" disabled={!dob} loading={saving} onPress={saveProfile} />,
+    heard: <Button kind="quiet" label="Skip" onPress={refreshProfile} />,
+  }[step]
+
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen edges={['top', 'bottom']} style={{ paddingTop: 48, maxWidth: 480 }}>
-        {step === 'course' && (
-          <>
-            <T size={30} weight={700} style={{ marginBottom: 8 }}>What are you studying?</T>
-            <T tone="muted" style={{ marginBottom: 24 }}>We use this to get explanations at the right level.</T>
-            <Input style={input} value={course} onChangeText={setCourse} placeholder="e.g. Molecular Biology"
-              placeholderTextColor={c.fgFaint} returnKeyType="next" onSubmitEditing={() => setStep('year')} accessibilityLabel="Your course" />
-            <Button style={{ marginTop: 16 }} label={course.trim() ? 'Continue' : 'Skip for now'} onPress={() => setStep('year')} />
-          </>
-        )}
-
-        {step === 'year' && (
-          <>
-            <T size={30} weight={700} style={{ marginBottom: 8 }}>What year are you in?</T>
-            <T tone="muted" style={{ marginBottom: 24 }}>So we get the depth just right.</T>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }} accessibilityRole="radiogroup">
-              {YEARS.map(y => <Chip key={y.value} label={y.label} selected={year === y.value} onPress={() => setYear(y.value)} />)}
+      <Screen scroll={false} edges={['top', 'bottom']} style={{ maxWidth: 480, paddingBottom: 8 }}>
+        {/* Back, then how far through. Hidden when only the birthday is asked. */}
+        {!onlyBirthday ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, marginTop: 4 }}>
+            {back ? (
+              <Pressable onPress={() => { haptic.tap(); setError(null); setStep(back) }} accessibilityRole="button" accessibilityLabel="Back"
+                style={({ pressed }) => ({ width: 44, height: 44, marginLeft: -10, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.fill : 'transparent' })}>
+                <BackIcon color={c.fg} />
+              </Pressable>
+            ) : <View style={{ width: 34 }} />}
+            <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: c.dark ? c.surface2 : 'rgba(30,20,51,0.08)', overflow: 'hidden' }}
+              accessible accessibilityRole="progressbar" accessibilityLabel={`Question ${index + 1} of ${STEPS.length}`}
+              accessibilityValue={{ min: 1, max: STEPS.length, now: index + 1 }}>
+              <View style={{ width: `${((index + 1) / STEPS.length) * 100}%`, height: '100%', borderRadius: 3, backgroundColor: c.accent }} />
             </View>
-            <Button style={{ marginTop: 28 }} label="Continue" disabled={!year} onPress={() => setStep('need')} />
-          </>
-        )}
+            <T size={13} weight={600} tone="muted" style={{ minWidth: 34, textAlign: 'right' }}>{index + 1} of {STEPS.length}</T>
+          </View>
+        ) : null}
 
-        {step === 'need' && (
-          <>
-            <T size={30} weight={700} style={{ marginBottom: 8 }}>Does anything make lectures harder to follow?</T>
-            <T tone="muted" style={{ marginBottom: 24 }}>This tailors Demist to you. You can change it anytime in Settings.</T>
-            <View style={{ gap: 10 }} accessibilityRole="radiogroup">
-              {SUPPORT_NEEDS.map(n => <Chip key={n.value} label={n.label} selected={need === n.value} onPress={() => setNeed(n.value)} />)}
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 28, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+          {step === 'course' && (
+            <>
+              <Question title="What are you studying?" lead="We use this to get explanations at the right level." />
+              <Input style={input} value={course} onChangeText={setCourse} placeholder="e.g. Molecular Biology"
+                returnKeyType="next" onSubmitEditing={() => setStep('year')} accessibilityLabel="Your course" autoFocus={Platform.OS !== 'web'} />
+            </>
+          )}
+
+          {step === 'year' && (
+            <>
+              <Question title="What year are you in?" lead="So we get the depth just right." />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }} accessibilityRole="radiogroup">
+                {YEARS.map(y => {
+                  const selected = year === y.value
+                  return (
+                    <Pressable key={y.value} onPress={() => { haptic.tap(); setYear(y.value) }}
+                      accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={y.label}
+                      style={({ pressed }) => ({
+                        flexBasis: '47%', flexGrow: 1, minHeight: 56, borderRadius: radius.md + 2, alignItems: 'center', justifyContent: 'center',
+                        backgroundColor: selected ? c.accentSolid : c.surface,
+                        borderWidth: c.dark && !selected ? 1 : 0, borderColor: c.border,
+                        transform: [{ scale: pressed ? 0.97 : 1 }],
+                        ...(!c.dark && !selected ? { shadowColor: '#1E1433', shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } } : null),
+                      })}>
+                      <T weight={600} tone={selected ? 'onAccent' : 'fg'}>{y.label}</T>
+                    </Pressable>
+                  )
+                })}
+              </View>
+            </>
+          )}
+
+          {step === 'need' && (
+            <>
+              <Question title="Does anything make lectures harder to follow?" lead="This tailors Demist to you. You can change it anytime in Settings." />
+              <View accessibilityRole="radiogroup">
+                <ListGroup>
+                  {SUPPORT_NEEDS.map(n => <ChoiceRow key={n.value} label={n.label} selected={need === n.value} onPress={() => setNeed(n.value)} />)}
+                </ListGroup>
+              </View>
+            </>
+          )}
+
+          {step === 'birthday' && (
+            <>
+              <Question title="When’s your birthday?" lead={`Demist is for people aged ${MINIMUM_AGE} and over, so we need to check. We never share this.`} />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {birthdayBox(day, 'DD', 'Day', t => { const v = t.replace(/\D/g, ''); setDay(v); if (v.length === 2) monthRef.current?.focus() }, 2)}
+                {birthdayBox(month, 'MM', 'Month', t => { const v = t.replace(/\D/g, ''); setMonth(v); if (v.length === 2) yearRef.current?.focus() }, 2, monthRef)}
+                {birthdayBox(yr, 'YYYY', 'Year', t => setYr(t.replace(/\D/g, '')), 4, yearRef)}
+              </View>
+              <T size={13} tone="muted" style={{ marginTop: 20 }}>Recording a lecture captures your lecturer too, and our Terms make that your responsibility.</T>
+              <T size={13} tone="muted" style={{ marginTop: 10 }}>
+                Demist’s explanations are written automatically and are occasionally imperfect. Always check anything important against your course materials.
+              </T>
+            </>
+          )}
+
+          {step === 'heard' && (
+            <>
+              <Question title="One last thing. How did you find us?" lead="One tap. It tells us where to put our effort." />
+              <ListGroup>
+                {HEARD_FROM.map(h => <ChoiceRow key={h.value} go label={h.label} onPress={() => finishHeard(h.value)} />)}
+              </ListGroup>
+            </>
+          )}
+
+          {!!error && (
+            <View accessibilityRole="alert" style={{ marginTop: 16, padding: 12, borderRadius: radius.md, backgroundColor: c.dangerSoft }}>
+              <T size={14} weight={500} tone="danger">{error}</T>
             </View>
-            <Button style={{ marginTop: 28 }} label="Continue" disabled={!need} onPress={() => setStep('birthday')} />
-          </>
-        )}
+          )}
+        </ScrollView>
 
-        {step === 'birthday' && (
-          <>
-            <T size={30} weight={700} style={{ marginBottom: 8 }}>When’s your birthday?</T>
-            <T tone="muted" style={{ marginBottom: 4 }}>Demist is for people aged {MINIMUM_AGE} and over, so we need to check. We never share this.</T>
-            <T size={13} tone="faint" style={{ marginBottom: 20 }}>Recording a lecture captures your lecturer too, and our Terms make that your responsibility.</T>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Input style={[input, { flex: 1, textAlign: 'center' }]} value={day} placeholder="DD" placeholderTextColor={c.fgFaint}
-                keyboardType="number-pad" maxLength={2} accessibilityLabel="Day of birth"
-                onChangeText={t => { const v = t.replace(/\D/g, ''); setDay(v); if (v.length === 2) monthRef.current?.focus() }} />
-              <Input ref={monthRef} style={[input, { flex: 1, textAlign: 'center' }]} value={month} placeholder="MM" placeholderTextColor={c.fgFaint}
-                keyboardType="number-pad" maxLength={2} accessibilityLabel="Month of birth"
-                onChangeText={t => { const v = t.replace(/\D/g, ''); setMonth(v); if (v.length === 2) yearRef.current?.focus() }} />
-              <Input ref={yearRef} style={[input, { flex: 1.6, textAlign: 'center' }]} value={yr} placeholder="YYYY" placeholderTextColor={c.fgFaint}
-                keyboardType="number-pad" maxLength={4} accessibilityLabel="Year of birth"
-                onChangeText={t => setYr(t.replace(/\D/g, ''))} />
-            </View>
-            <T size={12} tone="faint" style={{ marginTop: 16 }}>
-              Demist’s explanations are written automatically and are occasionally imperfect. Always check anything important against your course materials.
-            </T>
-            <Button style={{ marginTop: 24 }} label="Continue" disabled={!dob} loading={saving} onPress={saveProfile} />
-          </>
-        )}
-
-        {step === 'heard' && (
-          <>
-            <T size={30} weight={700} style={{ marginBottom: 8 }}>One last thing. How did you find us?</T>
-            <T tone="muted" style={{ marginBottom: 24 }}>One tap. It tells us where to put our effort.</T>
-            <View style={{ gap: 10 }}>
-              {HEARD_FROM.map(h => <Chip key={h.value} label={h.label} selected={false} onPress={() => finishHeard(h.value)} />)}
-            </View>
-            <Button style={{ marginTop: 20 }} kind="quiet" label="Skip" onPress={refreshProfile} />
-          </>
-        )}
-
-        {!!error && <T size={14} tone="danger" style={{ marginTop: 14 }}>{error}</T>}
+        <View style={{ paddingTop: 8 }}>{action}</View>
       </Screen>
     </KeyboardAvoidingView>
   )

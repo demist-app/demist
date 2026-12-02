@@ -38,9 +38,10 @@ export function useReducedMotion(): boolean {
 type Weight = 400 | 500 | 600 | 700
 type Tone = 'fg' | 'muted' | 'faint' | 'accent' | 'calm' | 'danger' | 'onAccent'
 
-export function T({ children, size = 15, weight = 400, tone = 'fg', style, center, numberOfLines, selectable }: {
+export function T({ children, size = 15, weight = 400, tone = 'fg', style, center, numberOfLines, selectable, accessibilityRole }: {
   children: ReactNode; size?: number; weight?: Weight; tone?: Tone
   style?: StyleProp<TextStyle>; center?: boolean; numberOfLines?: number; selectable?: boolean
+  accessibilityRole?: 'header' | 'text'
 }) {
   const { c, font, size: sz, lh, letterSpacing } = usePrefs()
   const color = { fg: c.fg, muted: c.fgMuted, faint: c.fgFaint, accent: c.accent, calm: c.calm, danger: c.danger, onAccent: c.onAccent }[tone]
@@ -48,6 +49,7 @@ export function T({ children, size = 15, weight = 400, tone = 'fg', style, cente
     <Text
       numberOfLines={numberOfLines}
       selectable={selectable}
+      accessibilityRole={accessibilityRole}
       maxFontSizeMultiplier={1.6}
       style={[{ fontFamily: font(weight), fontSize: sz(size), lineHeight: lh(size), color, letterSpacing }, center && { textAlign: 'center' }, style]}
     >
@@ -83,12 +85,27 @@ export function Screen({ children, scroll = true, edges = ['top'], style }: {
 // The iOS large title: 34pt, tight, with room above it. `right` holds one
 // quiet accessory (the profile button); `eyebrow` a small line above, such
 // as today's date.
+// Shared by every modal (Settings, Pro, Lecturer permission) so they dismiss
+// the same way, from the same place.
+export function ModalBar({ label }: { label: string }) {
+  // The iOS sheet's navigation bar: the dismiss action alone at the top
+  // right, so the large title below has the full width and never wraps.
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', minHeight: 44, marginTop: 4, marginRight: -4 }}>
+      <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel={label}
+        style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, opacity: pressed ? 0.6 : 1 })}>
+        <T weight={600} tone="accent">{label}</T>
+      </Pressable>
+    </View>
+  )
+}
+
 export function Title({ children, sub, right, eyebrow }: { children: ReactNode; sub?: ReactNode; right?: ReactNode; eyebrow?: ReactNode }) {
   return (
     <View style={{ paddingTop: 12, paddingBottom: 20 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
         <View style={{ flex: 1 }} accessibilityRole="header">
-          {eyebrow ? <T size={13} weight={600} tone="faint" style={{ marginBottom: 2 }}>{eyebrow}</T> : null}
+          {eyebrow ? <T size={13} weight={600} tone="muted" style={{ marginBottom: 2 }}>{eyebrow}</T> : null}
           <T size={34} weight={700} style={{ letterSpacing: -0.8 }}>{children}</T>
         </View>
         {right}
@@ -175,7 +192,9 @@ export function Button({ label, onPress, kind = 'primary', loading, disabled, ic
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const { c } = usePrefs()
   return (
-    <Pressable onPress={() => { haptic.tap(); onPress() }} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={label}
+    // 36pt chip + 4pt slop each way = the 44pt minimum target, without
+    // making a wrapped row of chips look loose.
+    <Pressable onPress={() => { haptic.tap(); onPress() }} hitSlop={4} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={label}
       style={{
         paddingHorizontal: 14, minHeight: 36, justifyContent: 'center', borderRadius: 999,
         backgroundColor: selected ? c.accentSolid : c.surface2,
@@ -213,12 +232,15 @@ export function Mark({ size = 28, level }: { size?: number; level?: number }) {
   )
 }
 
-export function Empty({ title, body }: { title: string; body?: string }) {
+// An empty screen always says what goes here and, where there is one, the
+// one thing to do next (2026-12-02 audit: empty lists were dead ends).
+export function Empty({ title, body, action }: { title: string; body?: string; action?: { label: string; onPress: () => void } }) {
   return (
     <View style={{ paddingVertical: 56, alignItems: 'center', gap: 8 }}>
       <View style={{ marginBottom: 10, opacity: 0.9 }}><Mark size={34} /></View>
-      <T size={19} weight={700} center>{title}</T>
+      <T size={19} weight={700} center accessibilityRole="header">{title}</T>
       {body ? <T tone="muted" center style={{ maxWidth: 320 }}>{body}</T> : null}
+      {action ? <View style={{ marginTop: 16, alignSelf: 'stretch', paddingHorizontal: 32 }}><Button label={action.label} onPress={action.onPress} /></View> : null}
     </View>
   )
 }
@@ -289,7 +311,7 @@ export function ListRow({ title, detail, sub, icon, onPress, right, chevron, ton
   if (!onPress) return inner
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={detail ? `${title}, ${detail}` : title} accessibilityHint={accessibilityHint}
-      style={({ pressed }) => ({ backgroundColor: pressed ? c.surface2 : 'transparent' })}>
+      style={({ pressed }) => ({ backgroundColor: pressed ? c.fill : 'transparent' })}>
       {inner}
     </Pressable>
   )

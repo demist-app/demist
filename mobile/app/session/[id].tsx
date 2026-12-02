@@ -172,7 +172,7 @@ export default function LectureScreen() {
             <T style={{ flex: 1 }}>{lecture.synopsis}</T>
             <ReadAloud text={lecture.synopsis} label="Read the summary aloud" />
           </View>
-          <T size={12} tone="faint" style={{ marginTop: 10 }}>Written automatically. Check anything important against your course materials.</T>
+          <T size={13} tone="muted" style={{ marginTop: 10 }}>Written automatically. Check anything important against your course materials.</T>
         </Card>
       ) : (
         <T tone="muted">
@@ -240,7 +240,7 @@ export default function LectureScreen() {
                 {withExplainedWords(p, matcher, byWord, setExplain, { fontFamily: font(700), color: c.accent, backgroundColor: c.accentSoft })}
               </T>
             ))}
-            {matcher ? <T size={12} tone="faint">Words in purple were explained during the lecture. Tap one to see it again.</T> : null}
+            {matcher ? <T size={13} tone="muted">Words in purple were explained during the lecture. Tap one to see it again.</T> : null}
           </Card>
           {paras.length > 2 ? (
             <Button kind="quiet" label={showTranscript ? 'Show less' : 'Show the whole transcript'} onPress={() => setShowTranscript(s => !s)} />
@@ -262,14 +262,14 @@ export default function LectureScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <T size={26} weight={700} tone="accent" style={{ flex: 1 }}>{explain.term}</T>
               <Pressable onPress={() => setExplain(null)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close"
-                style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface2 }}>
+                style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fill }}>
                 <CloseIcon color={c.fgMuted} />
               </Pressable>
             </View>
             <T size={18}>{explain.definition}</T>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
               <ReadAloud text={`${explain.term}. ${explain.definition}`} />
-              <T size={13} tone="faint">Explained automatically, so it can be wrong. Check anything important.</T>
+              <T size={13} tone="muted">Explained automatically, so it can be wrong. Check anything important.</T>
             </View>
           </View>
         ) : null}

@@ -8,6 +8,9 @@ export interface Palette {
   fgFaint: string
   surface: string
   surface2: string
+  // Pressed rows and quiet fills: light surface2 is white, so a pressed row on
+  // a white card showed nothing (2026-12-02 audit).
+  fill: string
   border: string
   borderStrong: string
   accent: string
@@ -28,9 +31,12 @@ export const light: Palette = {
   bgSubtle: '#ECE8F4',
   fg: '#1E1433',
   fgMuted: 'rgba(30,20,51,0.68)',
-  fgFaint: 'rgba(30,20,51,0.45)',
+  // Faint was 2.8:1 (fails WCAG); 0.55 / 0.45 give about 3.8:1 / 4:1. Text
+  // that carries meaning (warnings, hints) uses fgMuted, which passes AA.
+  fgFaint: 'rgba(30,20,51,0.55)',
   surface: '#FFFFFF',
   surface2: '#FFFFFF',
+  fill: 'rgba(30,20,51,0.06)',
   border: 'rgba(30,20,51,0.10)',
   borderStrong: 'rgba(30,20,51,0.20)',
   accent: '#5B3F8F',
@@ -51,9 +57,10 @@ export const dark: Palette = {
   bgSubtle: '#171024',
   fg: '#EEEAF6',
   fgMuted: 'rgba(238,234,246,0.60)',
-  fgFaint: 'rgba(238,234,246,0.34)',
+  fgFaint: 'rgba(238,234,246,0.45)',
   surface: 'rgba(255,255,255,0.045)',
   surface2: 'rgba(255,255,255,0.08)',
+  fill: 'rgba(255,255,255,0.10)',
   border: 'rgba(255,255,255,0.08)',
   borderStrong: 'rgba(255,255,255,0.15)',
   accent: '#C3B2EA',

@@ -3,7 +3,7 @@
 // Easy with the same SM-2 update, so a card reviewed on the phone comes up at
 // the right time on the laptop and the other way round.
 import { useCallback, useRef, useState, type ReactNode } from 'react'
-import { Animated, Pressable, View } from 'react-native'
+import { Animated, Pressable, ScrollView, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { supabase } from '../../lib/supabase'
 import { useAccount } from '../../lib/account'
@@ -11,6 +11,7 @@ import { usePrefs } from '../../lib/prefs'
 import { capture, reportWriteFailure } from '../../lib/analytics'
 import { radius } from '../../lib/theme'
 import { Button, Empty, Loading, ReadAloud, Screen, T, Title, haptic, useReducedMotion } from '../ui'
+import { CheckIcon } from '../icons'
 
 const NEW_CARDS_PER_DAY = 15
 
@@ -31,7 +32,9 @@ function sm2Update(ease: number, interval: number, grade: Grade) {
   if (grade === 0) newInterval = 1
   else if (grade === 1) newInterval = Math.max(1, Math.round(interval * 1.2))
   else if (grade === 2) newInterval = Math.max(1, Math.round(interval * ease))
-  else newInterval = Math.max(1, Math.round(interval * ease * 1.3))
+  // At least a day past Good: for a new card both rounded to 3 days, so Easy
+  // did nothing (2026-12-02). Same rule in web/app/(app)/flashcards/page.tsx.
+  else newInterval = Math.max(Math.round(interval * ease) + 1, Math.round(interval * ease * 1.3))
   return { interval: newInterval, ease: newEase }
 }
 
@@ -41,6 +44,15 @@ const GRADES: { grade: Grade; label: string; hint: string }[] = [
   { grade: 2, label: 'Good', hint: 'Remembered' },
   { grade: 3, label: 'Easy', hint: 'Remembered without effort' },
 ]
+
+// When a grade would bring the card back, shown under each grade so the
+// choice means something ("Good: 3 days").
+function days(n: number): string {
+  if (n <= 1) return 'Tomorrow'
+  if (n < 30) return `${n} days`
+  const m = Math.round(n / 30)
+  return m <= 1 ? '1 month' : `${m} months`
+}
 
 const COLS = 'id, term, definition, sm2_interval, sm2_ease, sm2_review_count'
 
@@ -105,6 +117,7 @@ export default function Flashcards({ header }: { header?: ReactNode }) {
     })
     setFlipped(false)
     setDone(d => d + 1)
+    if (g !== 0 && queue.length === 1) haptic.success()
   }
 
   if (!queue) return <Loading />
@@ -114,48 +127,96 @@ export default function Flashcards({ header }: { header?: ReactNode }) {
     return (
       <Screen>
         {header ?? <Title>Flashcards</Title>}
-        <Empty
-          title={done ? 'All done for now' : 'Nothing to review'}
-          body={done ? `You went through ${done} ${done === 1 ? 'card' : 'cards'}. New ones will be ready tomorrow.` : 'Words from your lectures turn into flashcards here.'}
-        />
-        {done ? <Button kind="secondary" label="Check again" onPress={load} /> : null}
+        {done ? (
+          // Finished: a quiet check, the count, and nothing pulling at them.
+          <View style={{ paddingVertical: 56, alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: c.calmSoft, marginBottom: 12 }}>
+              <CheckIcon color={c.calm} size={34} />
+            </View>
+            <View accessibilityRole="header"><T size={22} weight={700} center>All done for today</T></View>
+            <T tone="muted" center style={{ maxWidth: 300 }}>
+              {`You went through ${done} ${done === 1 ? 'card' : 'cards'}. New ones will be ready tomorrow.`}
+            </T>
+            <Button kind="quiet" label="Check again" onPress={load} style={{ marginTop: 12 }} />
+          </View>
+        ) : (
+          <Empty title="Nothing to review" body="Words from your lectures turn into flashcards here, and come back when they are due." />
+        )}
       </Screen>
     )
   }
 
+  const total = done + queue.length
+  const flipLabel = card.term
+
   return (
     <Screen scroll={false}>
       {header ?? <Title>Flashcards</Title>}
-      <T size={13} weight={600} tone="muted" style={{ marginBottom: 12, marginLeft: 4 }}>{`${queue.length} left today`}</T>
-      <Animated.View style={{ flex: 1, maxHeight: 360, transform: [{ scale: pop }] }}>
-      <Pressable
-        onPress={() => flip()}
-        accessibilityRole="button"
-        accessibilityLabel={flipped ? `${card.term}. ${card.definition}` : `${card.term}. Tap to see the explanation`}
-        style={{
-          flex: 1, maxHeight: 360, backgroundColor: c.surface, borderRadius: radius.xl,
-          borderWidth: flipped || c.dark ? 1 : 0, borderColor: flipped ? c.accentBorder : c.border, padding: 28, justifyContent: 'center',
-          shadowColor: '#1E1433', shadowOpacity: c.dark ? 0 : 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 8 },
-        }}
-      >
-        <T size={26} weight={700} center tone={flipped ? 'accent' : 'fg'}>{card.term}</T>
-        {flipped ? (
-          <>
-            <T size={17} center style={{ marginTop: 16 }}>{card.definition}</T>
-            <View style={{ alignItems: 'center', marginTop: 18 }}><ReadAloud text={`${card.term}. ${card.definition}`} /></View>
-          </>
-        ) : null}
-      </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, marginHorizontal: 4 }}>
+        <T size={13} weight={600} tone="muted">{`${queue.length} left today`}</T>
+        {done ? <T size={13} weight={600} tone="calm">{`${done} done`}</T> : null}
+      </View>
+      <View accessibilityRole="progressbar" accessibilityLabel="Today's cards" accessibilityValue={{ min: 0, max: total, now: done }}
+        style={{ height: 4, borderRadius: 2, backgroundColor: c.dark ? c.surface2 : 'rgba(30,20,51,0.08)', marginBottom: 16, overflow: 'hidden' }}>
+        <View style={{ width: `${Math.round((done / Math.max(1, total)) * 100)}%`, height: '100%', borderRadius: 2, backgroundColor: c.calm }} />
+      </View>
+
+      <Animated.View style={{ flex: 1, maxHeight: 380, transform: [{ scale: pop }] }}>
+        {/* Turned over, the card is plain content (it holds the read-aloud
+            button, and a button inside a button is two targets in one). */}
+        <Pressable
+          onPress={() => flip()}
+          disabled={flipped}
+          accessible={!flipped}
+          accessibilityRole={flipped ? undefined : 'button'}
+          accessibilityLabel={flipped ? undefined : flipLabel}
+          accessibilityHint={flipped ? undefined : 'Shows the explanation'}
+          style={{
+            flex: 1, backgroundColor: c.surface, borderRadius: radius.xl, overflow: 'hidden',
+            borderWidth: flipped || c.dark ? 1 : 0, borderColor: flipped ? c.accentBorder : c.border,
+            shadowColor: '#1E1433', shadowOpacity: c.dark ? 0 : 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 8 },
+          }}
+        >
+          {/* Scrolls when a long explanation meets large text, instead of
+              running off the card. */}
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 28 }} showsVerticalScrollIndicator={false}>
+            <T size={28} weight={700} center tone={flipped ? 'accent' : 'fg'} style={{ letterSpacing: -0.4 }}>{card.term}</T>
+            {flipped ? (
+              <>
+                <T size={19} center style={{ marginTop: 16 }}>{card.definition}</T>
+                <View style={{ alignItems: 'center', marginTop: 20 }}><ReadAloud text={`${card.term}. ${card.definition}`} /></View>
+              </>
+            ) : (
+              <T size={13} weight={500} tone="faint" center style={{ marginTop: 14 }}>Tap to turn over</T>
+            )}
+          </ScrollView>
+        </Pressable>
       </Animated.View>
 
-      <View style={{ marginTop: 20, minHeight: 60 }}>
+      <View style={{ marginTop: 20, minHeight: 68 }}>
         {flipped ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {GRADES.map(g => (
-              <Button key={g.grade} kind={g.grade === 2 ? 'primary' : 'secondary'} label={g.label} accessibilityHint={g.hint}
-                onPress={() => grade(g.grade)} disabled={saving} style={{ flex: 1, paddingHorizontal: 6 }} />
-            ))}
-          </View>
+          <>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {GRADES.map(g => {
+                const next = g.grade === 0 ? 'Soon' : days(sm2Update(card.sm2_ease ?? 2.5, card.sm2_interval ?? 1, g.grade).interval)
+                const primary = g.grade === 2
+                return (
+                  <Pressable key={g.grade} onPress={() => { haptic.press(); void grade(g.grade) }} disabled={saving}
+                    accessibilityRole="button" accessibilityLabel={`${g.label}. ${g.grade === 0 ? 'Shown again soon' : next === 'Tomorrow' ? 'Back tomorrow' : `Back in ${next}`}`} accessibilityHint={g.hint}
+                    accessibilityState={{ disabled: saving }}
+                    style={({ pressed }) => ({
+                      flex: 1, minHeight: 60, borderRadius: radius.md + 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4,
+                      backgroundColor: primary ? c.accentSolid : c.surface2, borderWidth: !primary && c.dark ? 1 : 0, borderColor: c.border,
+                      opacity: saving ? 0.5 : pressed ? 0.88 : 1, transform: [{ scale: pressed ? 0.97 : 1 }],
+                      ...(!c.dark ? { shadowColor: primary ? c.accentSolid : '#1E1433', shadowOpacity: primary ? 0.22 : 0.05, shadowRadius: primary ? 12 : 8, shadowOffset: { width: 0, height: primary ? 6 : 2 } } : null),
+                    })}>
+                    <T weight={600} tone={primary ? 'onAccent' : 'fg'}>{g.label}</T>
+                    <T size={12} weight={500} tone={primary ? 'onAccent' : 'muted'} style={{ opacity: primary ? 0.85 : 1 }}>{next}</T>
+                  </Pressable>
+                )
+              })}
+            </View>
+          </>
         ) : (
           <Button kind="secondary" label="Show explanation" onPress={() => flip(true)} />
         )}

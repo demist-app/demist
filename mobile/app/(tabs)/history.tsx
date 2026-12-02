@@ -74,7 +74,7 @@ export default function History() {
             <Title right={<ProfileButton />} sub={limits.historyDays != null ? `Showing the last ${limits.historyDays} days.` : undefined}>Lectures</Title>
           </View>
         }
-        ListEmptyComponent={<Empty title="No lectures yet" body="Your recordings will be listed here, with their words and summaries." />}
+        ListEmptyComponent={<Empty title="No lectures yet" body="Your recordings will be listed here, with their words and summaries." action={{ label: 'Record a lecture', onPress: () => router.navigate('/') }} />}
         renderItem={({ item }) => {
           if (item.kind === 'head') return <View accessibilityRole="header" style={{ marginTop: 14, marginLeft: 4 }}><T size={13} weight={600} tone="muted">{item.label}</T></View>
           const s = item.s

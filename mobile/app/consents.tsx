@@ -4,14 +4,22 @@
 // shown as a saved one.
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Pressable, Share, View } from 'react-native'
-import { router } from 'expo-router'
 import { supabase } from '../lib/supabase'
 import { useAccount } from '../lib/account'
 import { useRecording } from '../lib/recording'
 import { usePrefs } from '../lib/prefs'
 import { capture, reportWriteFailure } from '../lib/analytics'
-import { radius } from '../lib/theme'
-import { Button, Card, Screen, SectionLabel, T, Input } from '../components/ui'
+import { Button, ListGroup, ListRow, Screen, SectionLabel, T, Title, Input, ModalBar } from '../components/ui'
+import Svg, { Path } from 'react-native-svg'
+
+// The iOS share glyph (box with an arrow up), drawn like components/icons.
+function ShareIcon({ color, size = 18 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+    </Svg>
+  )
+}
 
 interface Consent { id: string; module_name: string; granted_at: string; notes: string | null }
 
@@ -70,52 +78,50 @@ export default function Consents() {
     ])
   }
 
-  const input = {
-    backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.md,
-    paddingHorizontal: 14, paddingVertical: 12, color: c.fg, fontFamily: font(400), fontSize: size(15),
-  }
+  // Inputs sit inside an inset grouped list, as iOS forms do (2026-12-02).
+  const field = { minHeight: 52, paddingHorizontal: 16, paddingVertical: 14, color: c.fg, fontFamily: font(400), fontSize: size(16) }
+  const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 16 }}>
-        <T size={24} weight={700}>Lecturer permission</T>
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button"><T weight={600} tone="accent">Done</T></Pressable>
-      </View>
-      <T tone="muted" style={{ marginTop: 10 }}>
-        Your lecturer owns the rights to their live lecture. Once they have said yes in writing, add the module here and Demist will keep transcripts and summaries for it.
-      </T>
+      <ModalBar label="Done" />
+      <Title
+        sub="Your lecturer owns the rights to their live lecture. Once they have said yes in writing, add the module here and Demist will keep transcripts and summaries for it.">Lecturer permission</Title>
 
       <SectionLabel>Ask your lecturer</SectionLabel>
-      <Button kind="secondary" label="Share an email you can send" onPress={() => {
-        capture('consent_template_copied', { platform: 'ios' })
-        void Share.share({ message: emailTemplate(module.trim() || 'my module') })
-      }} />
+      <ListGroup footer="A short, polite email you can edit and send from your own account.">
+        <ListRow title="Share an email you can send" icon={<ShareIcon color={c.accent} />} onPress={() => {
+          capture('consent_template_copied', { platform: 'ios' })
+          void Share.share({ message: emailTemplate(module.trim() || 'my module') })
+        }} />
+      </ListGroup>
 
       <SectionLabel>Add a module</SectionLabel>
-      <View style={{ gap: 10 }}>
-        <Input style={input} value={module} onChangeText={setModule} placeholder="Module name, as you type it when recording"
-          placeholderTextColor={c.fgFaint} accessibilityLabel="Module name" />
-        <Input style={input} value={notes} onChangeText={setNotes} placeholder="Notes (optional), e.g. email reply received 30 June"
-          placeholderTextColor={c.fgFaint} maxLength={300} accessibilityLabel="Notes" />
-        <Button label="My lecturer has said yes" onPress={save} loading={saving} disabled={!module.trim()} />
-      </View>
+      <ListGroup footer="Use the module name exactly as you type it when recording. Notes are for you, for example the date your lecturer replied.">
+        <Input style={field} value={module} onChangeText={setModule} placeholder="Module name"
+          returnKeyType="next" accessibilityLabel="Module name" />
+        <Input style={field} value={notes} onChangeText={setNotes} placeholder="Notes (optional)"
+          maxLength={300} returnKeyType="done" accessibilityLabel="Notes, optional" />
+      </ListGroup>
+      <Button label="My lecturer has said yes" onPress={save} loading={saving} disabled={!module.trim()} style={{ marginTop: 16 }} />
 
       <SectionLabel>Modules with permission</SectionLabel>
-      {list.length === 0 ? <T tone="muted">None yet.</T> : (
-        <View style={{ gap: 8 }}>
-          {list.map(cn => (
-            <Card key={cn.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 }}>
-              <View style={{ flex: 1 }}>
-                <T weight={600}>{cn.module_name}</T>
-                <T size={12} tone="faint">Added {new Date(cn.granted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}{cn.notes ? ` · ${cn.notes}` : ''}</T>
-              </View>
-              <Pressable onPress={() => remove(cn)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${cn.module_name}`}>
-                <T size={14} weight={600} tone="danger">Remove</T>
-              </Pressable>
-            </Card>
-          ))}
-        </View>
-      )}
+      <ListGroup>
+        {list.length === 0 ? (
+          <View style={{ minHeight: 52, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 }}><T tone="muted">None yet. Add a module above once your lecturer has said yes.</T></View>
+        ) : list.map(cn => (
+          <View key={cn.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingLeft: 16, paddingRight: 6, paddingVertical: 10 }}>
+            <View style={{ flex: 1 }}>
+              <T weight={600}>{cn.module_name}</T>
+              <T size={13} tone="muted" style={{ marginTop: 1 }}>Added {dateOf(cn.granted_at)}{cn.notes ? `. ${cn.notes}` : ''}</T>
+            </View>
+            <Pressable onPress={() => remove(cn)} accessibilityRole="button" accessibilityLabel={`Remove ${cn.module_name}`}
+              style={({ pressed }) => ({ minHeight: 44, minWidth: 44, paddingHorizontal: 10, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+              <T size={15} weight={600} tone="danger">Remove</T>
+            </Pressable>
+          </View>
+        ))}
+      </ListGroup>
     </Screen>
   )
 }
