@@ -15,7 +15,10 @@ interface Subscription { remove(): void }
 interface DemistSpeechNative {
   isAvailable(locale: string): Promise<boolean>
   prepare(locale: string): Promise<boolean>
-  start(locale: string): Promise<void>
+  /** micMode: iOS audio session mode; autoGain: boost quiet speech (DemistAutoGain.swift). */
+  start(locale: string, micMode?: string, autoGain?: boolean): Promise<void>
+  /** Average boost applied while someone was speaking; 1 when none. */
+  gainReport?(): number
   stop(): Promise<void>
   addListener(event: 'onResult', listener: (e: { text: string; isFinal: boolean }) => void): Subscription
   addListener(event: 'onVolume', listener: (e: { level: number }) => void): Subscription

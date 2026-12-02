@@ -47,10 +47,13 @@ public class DemistSpeechModule: Module {
       return false
     }
 
-    AsyncFunction("start") { (locale: String) async throws in
+    // micMode: "default", "measurement" (raw, no system gain) or
+    // "videoRecording" (tuned for sound further away). autoGain: DemistAutoGain.
+    // Both optional, so older JS calling start(locale) still works.
+    AsyncFunction("start") { (locale: String, micMode: String?, autoGain: Bool?) async throws in
       guard #available(iOS 26.0, *) else { throw SpeechFailure(code: "unavailable") }
       if let old = self.live as? LiveTranscriber { await old.stop() }
-      let transcriber = LiveTranscriber { [weak self] name, body in self?.sendEvent(name, body) }
+      let transcriber = LiveTranscriber(micMode: micMode ?? "default", autoGain: autoGain ?? true) { [weak self] name, body in self?.sendEvent(name, body) }
       self.live = transcriber
       do {
         try await transcriber.start(localeId: locale)
@@ -61,6 +64,15 @@ public class DemistSpeechModule: Module {
         await transcriber.abandon()
         throw error
       }
+    }
+
+    // The average boost applied while someone was speaking, for the
+    // recording's report. 1 when nothing was boosted.
+    Function("gainReport") { () -> Double in
+      if #available(iOS 26.0, *) {
+        return (self.live as? LiveTranscriber)?.averageGain ?? 1
+      }
+      return 1
     }
 
     AsyncFunction("stop") { () async in
@@ -86,9 +98,19 @@ final class LiveTranscriber {
   private var stopped = false
   private var endSent = false
   private var muted = false
+  private let micMode: AVAudioSession.Mode
+  private let gain: DemistAutoGain?
 
-  init(emit: @escaping (String, [String: Any?]) -> Void) {
+  var averageGain: Double { gain?.averageGain ?? 1 }
+
+  init(micMode: String, autoGain: Bool, emit: @escaping (String, [String: Any?]) -> Void) {
     self.emit = emit
+    switch micMode {
+    case "measurement": self.micMode = .measurement
+    case "videoRecording": self.micMode = .videoRecording
+    default: self.micMode = .default
+    }
+    self.gain = autoGain ? DemistAutoGain() : nil
   }
 
   private func send(_ name: String, _ body: [String: Any?]) {
@@ -145,7 +167,7 @@ final class LiveTranscriber {
     analyzerFormat = format
 
     let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+    try session.setCategory(.playAndRecord, mode: micMode, options: [.defaultToSpeaker, .allowBluetooth])
     try session.setActive(true, options: .notifyOthersOnDeactivation)
 
     let (stream, builder) = AsyncStream<AnalyzerInput>.makeStream()
@@ -215,7 +237,9 @@ final class LiveTranscriber {
     input.removeTap(onBus: 0)
     input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
       guard let self else { return }
+      // The level is measured before the boost, so reports show the room.
       self.reportLevel(buffer)
+      self.gain?.process(buffer)
       if let converted = self.convert(buffer) {
         self.inputBuilder?.yield(AnalyzerInput(buffer: converted))
       }

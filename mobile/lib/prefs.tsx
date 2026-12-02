@@ -27,7 +27,15 @@ export interface Prefs {
   lectureLanguage: LectureLanguage
   /** The tap-through introduction has been seen on this phone. */
   introSeen: boolean
+  /** Hidden microphone test (Settings, tap the footer 7 times), 2026-12-02:
+   *  iOS audio mode and auto gain, so one TestFlight build can compare them
+   *  from the back of a room. Defaults are what every student gets. */
+  micMode: MicMode
+  autoGain: boolean
+  micTestUnlocked: boolean
 }
+
+export type MicMode = 'default' | 'measurement' | 'videoRecording'
 
 // Each language named in itself, so a student who does not read English can
 // still find theirs.
@@ -46,6 +54,7 @@ export const DEFAULT_PREFS: Prefs = {
   font: 'standard', spacing: 'normal', tint: 'none', appearance: 'system', textSize: 'default', showProgress: false, greyscale: false,
   lectureLanguage: deviceLectureLanguage(),
   introSeen: false,
+  micMode: 'default', autoGain: true, micTestUnlocked: false,
 }
 
 export const FONT_OPTIONS: { value: ReadingFont; label: string }[] = [

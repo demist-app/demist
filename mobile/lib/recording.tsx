@@ -27,6 +27,7 @@ import { capture, reportWriteFailure, reportError } from './analytics'
 import { detectTerms, splitSentences, type DetectState, type DetectedTerm } from './detect'
 import { analyzer, analyzerReady, type SpeechEngine } from './speech'
 import { autoNotes } from './notes'
+import { MicMeter, type MicReport } from './micMeter'
 
 export type RecStatus = 'idle' | 'starting' | 'recording' | 'stopping'
 
@@ -48,6 +49,8 @@ interface Ctx {
   error: string | null      // blocking, recording did not start or stopped
   /** Set when a recording has just finished, so the screen can open it. */
   finishedSessionId: string | null
+  /** The last recording's microphone report, for the hidden mic test. */
+  lastMicReport: LastMicReport | null
   start: () => Promise<void>
   stop: () => Promise<void>
   markLost: () => void
@@ -56,6 +59,12 @@ interface Ctx {
   clearFinished: () => void
   clearError: () => void
 }
+
+export interface LastMicReport extends MicReport {
+  seconds: number; words: number; wpm: number; engine: SpeechEngine; micMode: string; autoGain: boolean; gain: number | null
+}
+
+const FAR_AWAY_TIP = 'The lecturer sounds far away, so some words may be missed. If you can, put your phone flat on the desk with the screen up, or sit a little closer.'
 
 const RecordingContext = createContext<Ctx | null>(null)
 
@@ -81,9 +90,14 @@ function speechLocale(lang: LectureLanguage): string {
 
 export function RecordingProvider({ children }: { children: ReactNode }) {
   const { session, profile } = useAccount()
-  const { lectureLanguage } = usePrefs()
+  const { lectureLanguage, prefs } = usePrefs()
   const langRef = useRef<LectureLanguage>(lectureLanguage)
   langRef.current = lectureLanguage
+  const micRef = useRef({ mode: prefs.micMode, gain: prefs.autoGain })
+  micRef.current = { mode: prefs.micMode, gain: prefs.autoGain }
+  const meterRef = useRef(new MicMeter())
+  const farTipShownRef = useRef(false)
+  const [lastMicReport, setLastMicReport] = useState<LastMicReport | null>(null)
 
   // Fetch the new engine's language model in the background as soon as the
   // app knows the lecture language, so the first recording does not wait.
@@ -148,7 +162,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     if (engineRef.current === 'analyzer' && analyzer) {
       // A start that fails (model missing, microphone busy) hands this
       // lecture to the old engine instead of stopping it.
-      analyzer.start(speechLocale(langRef.current)).catch((e: unknown) => {
+      analyzer.start(speechLocale(langRef.current), micRef.current.mode, micRef.current.gain).catch((e: unknown) => {
         capture('ios_analyzer_start_failed', { message: String((e as Error)?.message ?? e).slice(0, 120) })
         engineRef.current = 'legacy'
         if (wantRef.current) startRecognizer()
@@ -171,9 +185,11 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       iosCategory: {
         category: 'playAndRecord',
         categoryOptions: ['defaultToSpeaker', 'allowBluetooth'],
-        mode: 'default',
+        mode: micRef.current.mode,
       },
       volumeChangeEventOptions: { enabled: true, intervalMillis: 250 },
+      // Our patch (patches/expo-speech-recognition): boost quiet speech.
+      ...({ demistAutoGain: micRef.current.gain } as object),
     })
   }, [])
 
@@ -216,13 +232,20 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
         if (engineRef.current === 'legacy') onResult(e.results[0]?.transcript ?? '', e.isFinal, 'legacy')
       }),
       ExpoSpeechRecognitionModule.addListener('volumechange', e => {
-        setLevel(Math.max(0, Math.min(1, (e.value + 2) / 12)))
+        if (engineRef.current !== 'legacy') return
+        const l = Math.max(0, Math.min(1, (e.value + 2) / 12))
+        setLevel(l)
+        if (statusRef.current === 'recording') meterRef.current.addLevel(l, Date.now())
       }),
       ...(analyzer ? [
         analyzer.addListener('onResult', e => {
           if (engineRef.current === 'analyzer') onResult(e.text ?? '', e.isFinal, 'analyzer')
         }),
-        analyzer.addListener('onVolume', e => setLevel(e.level)),
+        analyzer.addListener('onVolume', e => {
+          if (engineRef.current !== 'analyzer') return
+          setLevel(e.level)
+          if (statusRef.current === 'recording') meterRef.current.addLevel(e.level, Date.now())
+        }),
         analyzer.addListener('onError', e => {
           statsRef.current.lastFailure = `analyzer_${e.code}`
           capture('ios_speech_error', { code: e.code, engine: 'analyzer' })
@@ -350,7 +373,17 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     const detect = setInterval(() => { void runDetection() }, DETECT_EVERY_MS)
     const save = setInterval(() => { void persistTranscript() }, AUTOSAVE_MS)
     const tick = setInterval(() => setElapsedMs(Date.now() - startedAtRef.current), 1000)
-    return () => { clearInterval(detect); clearInterval(save); clearInterval(tick) }
+    // Every 10 s: words so far, and whether the lecturer sounds far away.
+    const meter = setInterval(() => {
+      const now = Date.now()
+      meterRef.current.addWords(fullText().split(/\s+/).filter(Boolean).length, now)
+      if (!farTipShownRef.current && meterRef.current.soundsFarAway(now, startedAtRef.current)) {
+        farTipShownRef.current = true
+        setNotice(FAR_AWAY_TIP)
+        capture('far_away_tip_shown', { platform: 'ios', engine: engineRef.current, mic_mode: micRef.current.mode, auto_gain: micRef.current.gain })
+      }
+    }, 10_000)
+    return () => { clearInterval(detect); clearInterval(save); clearInterval(tick); clearInterval(meter) }
   }, [status, runDetection])
 
   // ---- persistence -------------------------------------------------------
@@ -436,6 +469,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     segSentencesSentRef.current = 0; termsRef.current = []; marksRef.current = []; unsavedMarksRef.current = []
     eligibleRef.current = null; lastSavedRef.current = ''; restartsRef.current = []
     statsRef.current = { detectOk: 0, detectFailed: 0, lastFailure: null, restarts: 0, termsSaved: 0 }
+    meterRef.current = new MicMeter(); farTipShownRef.current = false
     setTranscript(''); setInterim(''); setCardsBoth([]); cardQueueRef.current = []; setSessionTerms([]); setLostCount(0); setElapsedMs(0)
 
     // Words already in the glossary are never carded again.
@@ -458,7 +492,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       return
     }
     setStatusBoth('recording')
-    capture('recording_started', { mode: 'microphone', platform: 'ios', engine: engineRef.current })
+    capture('recording_started', { mode: 'microphone', platform: 'ios', engine: engineRef.current, mic_mode: micRef.current.mode, auto_gain: micRef.current.gain })
     sessionIdRef.current = await createSessionRow()
     if (!sessionIdRef.current) setNotice('Your lecture is being written down, but could not be saved to your account yet. We will try again when you stop.')
   }, [userId, startRecognizer])
@@ -497,6 +531,9 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       }
     }
     const durationSec = Math.round((Date.now() - startedAtRef.current) / 1000)
+    // Read before the engine is released below.
+    let gainAvg: number | null = null
+    if (engineRef.current === 'analyzer' && analyzer?.gainReport) { try { gainAvg = Math.round(analyzer.gainReport() * 10) / 10 } catch { /* older binary */ } }
     if (sid) {
       const { error } = await supabase.from('sessions').update({ ended_at: new Date().toISOString() }).eq('id', sid)
       reportWriteFailure('session.ended_at', error)
@@ -513,12 +550,19 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       }
     }
     const words = fullText().split(/\s+/).filter(Boolean).length
+    const mic = meterRef.current.report()
+    const wpm = durationSec > 0 ? Math.round(words / durationSec * 60) : 0
     capture('recording_stopped', {
       duration_seconds: durationSec, platform: 'ios', words, terms: termsRef.current.length,
       lost_marks: marksRef.current.length, restarts: statsRef.current.restarts,
       detect_ok: statsRef.current.detectOk, detect_failed: statsRef.current.detectFailed,
       last_failure: statsRef.current.lastFailure, saved: !!sid, engine: engineRef.current,
+      // Far-field diagnosis (2026-12-02): the room before any boost, in dBFS.
+      wpm, level_p10: mic.p10, level_p50: mic.p50, level_p90: mic.p90,
+      mic_mode: micRef.current.mode, auto_gain: micRef.current.gain, gain_avg: gainAvg,
+      far_away_tip: farTipShownRef.current,
     })
+    setLastMicReport({ ...mic, seconds: durationSec, words, wpm, engine: engineRef.current, micMode: micRef.current.mode, autoGain: micRef.current.gain, gain: gainAvg })
     setStatusBoth('idle')
     setLevel(0)
     setCardsBoth([]); cardQueueRef.current = []
@@ -609,7 +653,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   return (
     <RecordingContext.Provider value={{
       status, subject, setSubject, transcript, interim, cards, sessionTerms, lostCount, elapsedMs, level,
-      notice, error, finishedSessionId, start, stop, markLost, pinCard, dismissCard,
+      notice, error, finishedSessionId, lastMicReport, start, stop, markLost, pinCard, dismissCard,
       clearFinished: () => setFinishedSessionId(null),
       clearError: () => setError(null),
     }}>

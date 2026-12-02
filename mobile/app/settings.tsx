@@ -3,7 +3,7 @@ import { Alert, Image, Linking, Pressable, Switch, View } from 'react-native'
 import { router } from 'expo-router'
 import { supabase } from '../lib/supabase'
 import { useAccount } from '../lib/account'
-import { usePrefs, FAMILIES, FONT_OPTIONS, TINT_OPTIONS, TEXT_SIZES, type Appearance, type Spacing, type TextSize } from '../lib/prefs'
+import { usePrefs, FAMILIES, FONT_OPTIONS, TINT_OPTIONS, TEXT_SIZES, type Appearance, type MicMode, type Spacing, type TextSize } from '../lib/prefs'
 import { capture, reportWriteFailure, resetAnalytics } from '../lib/analytics'
 import { useRecording } from '../lib/recording'
 import { radius, TINTS } from '../lib/theme'
@@ -186,12 +186,52 @@ export default function Settings() {
         </Card>
       ) : null}
 
-      <Pressable onPress={() => Linking.openURL('https://www.graceful-minds.org')} accessibilityRole="link" accessibilityLabel="Graceful Minds website"
+      {prefs.micTestUnlocked ? <MicTest /> : null}
+
+      {/* A 2 second press on the footer opens the hidden microphone test. */}
+      <Pressable onPress={() => Linking.openURL('https://www.graceful-minds.org')}
+        onLongPress={() => { haptic.firm(); setPrefs({ micTestUnlocked: !prefs.micTestUnlocked }) }} delayLongPress={2000}
+        accessibilityRole="link" accessibilityLabel="Graceful Minds website"
         style={{ alignItems: 'center', marginTop: 40, gap: 6 }}>
         <Image source={c.dark ? require('../assets/graceful-minds-logo-dark.png') : require('../assets/graceful-minds-logo.png')}
           style={{ width: 96, height: 96 }} resizeMode="contain" />
         <T size={12} tone="faint">Demist by Graceful Minds</T>
       </Pressable>
     </Screen>
+  )
+}
+
+// Hidden microphone test (2026-12-02), for comparing iOS audio modes and the
+// quiet-speech boost from the back of a room on one TestFlight build. Every
+// recording also reports these settings and its levels to analytics
+// (recording_stopped), so results can be read there too.
+const MIC_MODES: { value: MicMode; label: string }[] = [
+  { value: 'default', label: 'Normal' }, { value: 'measurement', label: 'Raw' }, { value: 'videoRecording', label: 'Distance' },
+]
+function MicTest() {
+  const { prefs, setPrefs, c } = usePrefs()
+  const { lastMicReport: r } = useRecording()
+  const fmt = (db: number | null) => (db == null ? 'none' : `${db} dB`)
+  return (
+    <>
+      <SectionLabel>Microphone test</SectionLabel>
+      <T size={13} weight={600} tone="muted" style={{ marginBottom: 8, marginLeft: 4 }}>Microphone mode</T>
+      <Segmented<MicMode> value={prefs.micMode} onChange={v => setPrefs({ micMode: v })} options={MIC_MODES} />
+      <ListGroup style={{ marginTop: 16 }} footer="Applies from the next recording. Press the footer for 2 seconds to hide this.">
+        <ListRow title="Boost quiet speech" chevron={false} right={
+          <Switch value={prefs.autoGain} onValueChange={v => setPrefs({ autoGain: v })} accessibilityLabel="Boost quiet speech" trackColor={{ true: c.accentSolid }} />
+        } />
+      </ListGroup>
+      <Card style={{ marginTop: 12, gap: 4 }}>
+        <T size={13} weight={600} tone="muted">Last recording</T>
+        {r ? (
+          <>
+            <T>{r.words} words in {Math.floor(r.seconds / 60)}:{String(r.seconds % 60).padStart(2, '0')}, so {r.wpm} a minute</T>
+            <T size={13} tone="muted">Room level: quiet end {fmt(r.p10)}, middle {fmt(r.p50)}, loud end {fmt(r.p90)}</T>
+            <T size={13} tone="muted">{r.engine === 'analyzer' ? 'New engine' : 'Older engine'}, {MIC_MODES.find(m => m.value === r.micMode)?.label ?? r.micMode} mode, boost {r.autoGain ? 'on' : 'off'}{r.gain != null ? ` (average ${r.gain}x)` : ''}</T>
+          </>
+        ) : <T tone="muted">Record something, then come back here.</T>}
+      </Card>
+    </>
   )
 }
