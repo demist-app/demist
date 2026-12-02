@@ -40,7 +40,9 @@ function sm2Update(ease: number, interval: number, grade: 0 | 1 | 2 | 3): { inte
   } else if (grade === 2) {
     newInterval = Math.max(1, Math.round(interval * ease))
   } else {
-    newInterval = Math.max(1, Math.round(interval * ease * 1.3))
+    // At least a day past Good: for a new card both rounded to 3 days, so
+    // Easy did nothing (found 2026-12-02 when iOS started showing the gaps).
+    newInterval = Math.max(Math.round(interval * ease) + 1, Math.round(interval * ease * 1.3))
   }
   return { interval: newInterval, ease: newEase }
 }
