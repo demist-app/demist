@@ -716,7 +716,12 @@ export default function Dashboard() {
                   ref={btnRef}
                   onClick={() => {
                     if (!recordReady) return
-                    if (isWindowsWeb) { setShowDesktopPush(true); return }
+                    // With no free browser recordings left, go straight to the
+                    // trial wall, which leads with the same Windows app. Before
+                    // (2026-12-03) a blocked student saw the app pitch, pressed
+                    // "continue in the browser", and hit the wall: two dialogs per
+                    // click, four times in a row for one heavy user.
+                    if (isWindowsWeb && webTrialRemaining !== 0) { setShowDesktopPush(true); return }
                     beginRecordingFlow()
                   }}
                   disabled={!recordReady}
