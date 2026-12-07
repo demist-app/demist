@@ -14,7 +14,7 @@
 // layout level instead means it survives route navigation the same way
 // NativeTranslateProvider already does.
 
-import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react'
 import { createClient } from '@/lib/supabase'
 import { capture, reportError, identify, reportWriteFailure } from '@/lib/analytics'
 import { requestWakeLock, releaseWakeLock, reacquireWakeLockOnVisibility, wakeLockSupported } from '@/lib/wakeLock'
@@ -518,7 +518,23 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   // until there is enough text to tell; English is assumed until then.
   const lectureLangRef = useRef<LectureLanguage | null>(null)
   const langChecksRef = useRef(0)
+  // Every word already in this student's glossary (lowercased -> rows). Spans
+  // recordings: it is loaded on mount, grows as words are carded, and is
+  // re-read from the database after each stop. It must NOT be cleared when a
+  // recording starts - it once was, which quietly limited the "no word twice"
+  // rule to a single lecture and let 284 repeated rows through.
   const termFrequencyRef = useRef<Map<string, number>>(new Map())
+  const loadGlossaryKeys = useCallback((rows: { term: string; known: boolean | null }[]) => {
+    const known = new Set<string>()
+    const freq = new Map<string, number>()
+    for (const t of rows) {
+      const key = t.term.toLowerCase()
+      if (t.known) known.add(key)
+      freq.set(key, (freq.get(key) ?? 0) + 1)
+    }
+    knownTermsRef.current = known
+    termFrequencyRef.current = freq
+  }, [])
   const sessionSummarizingRef = useRef(new Set<string>())
   const transcriptRef = useRef<string>('')
   const chunkIndexRef = useRef(0)
@@ -1025,15 +1041,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       // native/translate.js).
       resolveTranslateLang((prof as Profile)?.translate_to)
 
-      const known = new Set<string>()
-      const freq = new Map<string, number>()
-      for (const t of allTerms ?? []) {
-        const key = t.term.toLowerCase()
-        if (t.known) known.add(key)
-        freq.set(key, (freq.get(key) ?? 0) + 1)
-      }
-      knownTermsRef.current = known
-      termFrequencyRef.current = freq
+      loadGlossaryKeys(allTerms ?? [])
 
       const termsThisWeek = (allTerms ?? []).filter(t => t.created_at >= weekAgo).length
       const streak = calculateStreak((sessionDays ?? []).map(s => s.started_at))
@@ -1988,7 +1996,6 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     ))
     if (!sessionId) console.error('[demist] could not create the session row; recording locally and will save on stop')
     isActiveRef.current = true
-    termFrequencyRef.current = new Map()
     sentTermsRef.current = new Set()
     lectureLangRef.current = null
     langChecksRef.current = 0
@@ -2788,6 +2795,9 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       supabase.from('terms').select('id', { count: 'exact', head: true }).eq('user_id', userIdRef.current!).eq('known', false).gt('sm2_review_count', 0).lte('sm2_due_at', now.toISOString()),
       supabase.from('terms').select('id', { count: 'exact', head: true }).eq('user_id', userIdRef.current!).eq('known', false).eq('sm2_review_count', 0),
     ])
+    // Fresh from the database, so the next lecture checks against the glossary
+    // as it is now (other devices, deletions, words marked known).
+    if (allTerms) loadGlossaryKeys(allTerms)
     const termsThisWeek = (allTerms ?? []).filter(t => t.created_at >= weekAgo).length
     const streak = calculateStreak((sessionDays ?? []).map((s: { started_at: string }) => s.started_at))
     const dueFlashcards = (dueReviewCount ?? 0) + Math.min(15, newCardCount ?? 0)
