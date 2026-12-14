@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView as TabSafeAreaView } from 'react-native-screens/experimental'
 import { useRecording, openSettings } from '../../lib/recording'
 import { useAccount } from '../../lib/account'
 import { usePrefs, LECTURE_LANGUAGES } from '../../lib/prefs'
@@ -229,7 +230,12 @@ export default function Record() {
   const text = rec.transcript
   const liveParas = text ? paragraphs(text) : ['']
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>
+    // The iOS tab bar floats over the screen. Scroll views are moved clear of
+    // it automatically, but this screen ends in a fixed row (Stop, I'm lost),
+    // which sat under the bar and was hard to press (user report 2026-12-14).
+    // This safe area, unlike react-native-safe-area-context's, counts the tab
+    // bar. Android's native tabs already pad the bottom, so iOS only.
+    <TabSafeAreaView edges={{ top: true, bottom: Platform.OS === 'ios' }} style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
         {/* Status row */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 }}>
@@ -351,6 +357,6 @@ export default function Record() {
           />
         </View>
       </View>
-    </SafeAreaView>
+    </TabSafeAreaView>
   )
 }

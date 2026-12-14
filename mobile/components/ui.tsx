@@ -2,10 +2,11 @@
 // text size and spacing from Settings apply everywhere, as on the web.
 import { useEffect, useState, type ReactNode } from 'react'
 import {
-  AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, Text, TextInput, View,
+  AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native'
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context'
+import { SafeAreaView as TabSafeAreaView } from 'react-native-screens/experimental'
 import { router } from 'expo-router'
 import * as Speech from 'expo-speech'
 import * as Haptics from 'expo-haptics'
@@ -68,11 +69,25 @@ export function Input({ style, ...props }: TextInputProps & { ref?: React.Ref<Te
   return <TextInput placeholderTextColor={c.fgFaint} maxFontSizeMultiplier={1.6} {...props} style={[{ letterSpacing: 0, textAlign: 'left' }, style]} />
 }
 
-export function Screen({ children, scroll = true, edges = ['top'], style }: {
+export function Screen({ children, scroll = true, edges = ['top'], style, inTabs = false }: {
   children: ReactNode; scroll?: boolean; edges?: Edge[]; style?: StyleProp<ViewStyle>
+  // A fixed (non-scrolling) screen shown inside the tabs: keep it clear of the tab bar.
+  inTabs?: boolean
 }) {
   const { c } = usePrefs()
   const inner = [{ paddingHorizontal: 20, paddingBottom: 32, width: '100%' as const, maxWidth: 720, alignSelf: 'center' as const }, style]
+  if (!scroll && inTabs) {
+    // A fixed screen inside the tabs ends in controls (the flashcard grades),
+    // and the iOS tab bar floats over the bottom of the screen. Only scroll
+    // views are moved clear of it automatically, so pad by the tab bar here:
+    // this safe area counts it, react-native-safe-area-context's does not.
+    // Android's native tabs already pad the bottom.
+    return (
+      <TabSafeAreaView edges={{ top: edges.includes('top'), bottom: Platform.OS === 'ios' }} style={{ flex: 1, backgroundColor: c.bg }}>
+        <View style={[{ flex: 1 }, ...inner]}>{children}</View>
+      </TabSafeAreaView>
+    )
+  }
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: c.bg }}>
       {scroll

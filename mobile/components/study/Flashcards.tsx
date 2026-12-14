@@ -150,7 +150,7 @@ export default function Flashcards({ header }: { header?: ReactNode }) {
   const flipLabel = card.term
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} inTabs>
       {header ?? <Title>Flashcards</Title>}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, marginHorizontal: 4 }}>
         <T size={13} weight={600} tone="muted">{`${queue.length} left today`}</T>
