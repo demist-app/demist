@@ -8,6 +8,7 @@ import { nativeImportSupported, nativeImportAudio, nativeImportText } from '@/li
 import { checkWebTrialLimit, type TrialGateResult } from '@/lib/webTrial'
 import { TrialLimitModal } from '@/components/TrialLimitModal'
 import { PaywallModal } from '@/components/PaywallModal'
+import { needsRepack, repackForImport } from '@/lib/importRepack'
 
 const FETCH_TIMEOUT_MS = 300_000 // 5 min: long audio files take time
 
@@ -23,6 +24,8 @@ const AUDIO_UPLOAD_ERRORS: Record<string, string> = {
   storage_download_failed: 'Could not retrieve your file. Please try again.',
   invalid_audio_format: 'File format not recognised. Use MP3, WAV, MP4, M4A, WebM, or OGG.',
   internal_error: 'Processing failed. Please try again.',
+  no_speech: 'We could not hear any speech in that recording, so nothing was saved. If it does have speech, try again in a few minutes.',
+  transcription_failed: 'Transcription is busy right now, so nothing was saved. Please try again in a few minutes.',
 }
 
 function friendlyAudioError(code: string): string {
@@ -31,7 +34,7 @@ function friendlyAudioError(code: string): string {
 
 // ---- Types ----
 
-type AudioStatus = 'idle' | 'uploading' | 'transcribing' | 'processing' | 'done' | 'error'
+type AudioStatus = 'idle' | 'preparing' | 'uploading' | 'transcribing' | 'processing' | 'done' | 'error'
 type TextStatus = 'idle' | 'extracting' | 'processing' | 'done' | 'error'
 type NotionPushStatus = 'idle' | 'pushing' | 'done' | 'error'
 type NotionPullStatus = 'idle' | 'loading_pages' | 'importing' | 'done' | 'error'
@@ -40,6 +43,8 @@ interface UploadResult {
   session_id: string
   term_count: number
   synopsis: string | null
+  // Set by transcribe-audio when part of the recording could not be transcribed.
+  partial?: boolean
 }
 
 interface NotionPage {
@@ -216,8 +221,8 @@ export default function ImportPage() {
       else if (audioStatus === 'done') setAudioProgress(100)
       return
     }
-    if (audioStatus === 'uploading') {
-      // Real progress comes from XHR upload events (0–40%)
+    if (audioStatus === 'preparing' || audioStatus === 'uploading') {
+      // Real progress: repacking (0-25%), then XHR upload events (0-40%)
     } else if (audioStatus === 'transcribing') {
       setAudioProgress(p => Math.max(p, 40))
       interval = setInterval(() => setAudioProgress(p => Math.min(p + 0.4, 75)), 400)
@@ -254,7 +259,8 @@ export default function ImportPage() {
   // ---- Auto-redirect after success ----
 
   useEffect(() => {
-    if (audioStatus !== 'done') return
+    // A partial import stays on this page so the warning can be read.
+    if (audioStatus !== 'done' || audioResult?.partial) return
     setAudioRedirect(3)
     const interval = setInterval(() => {
       setAudioRedirect(c => {
@@ -334,7 +340,18 @@ export default function ImportPage() {
 
     try {
       const supabase = createClient()
-      const ext = audioFile.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? 'mp3'
+      // Large M4A/MP4/WAV: rewrite as WAV pieces the function can cut safely
+      // (lib/importRepack.ts). Before this, those files saved an empty lecture.
+      let upload: Blob = audioFile
+      let ext = audioFile.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? 'mp3'
+      if (needsRepack(audioFile)) {
+        setAudioStatus('preparing')
+        const t = Date.now()
+        upload = await repackForImport(audioFile, setAudioProgress)
+        ext = 'wav'
+        capture('import_audio_repacked', { from_mb: Math.round(audioFile.size / 1048576), to_mb: Math.round(upload.size / 1048576), secs: Math.round((Date.now() - t) / 1000) })
+        setAudioStatus('uploading')
+      }
       const storagePath = `${userId}/${Date.now()}.${ext}`
 
       const { data: { session } } = await supabase.auth.getSession()
@@ -347,7 +364,7 @@ export default function ImportPage() {
         const xhr = new XMLHttpRequest()
         xhr.open('POST', `${base}/storage/v1/object/recordings/${storagePath}`)
         xhr.setRequestHeader('Authorization', `Bearer ${token}`)
-        xhr.setRequestHeader('Content-Type', audioFile.type || 'application/octet-stream')
+        xhr.setRequestHeader('Content-Type', upload.type || 'application/octet-stream')
         xhr.upload.onprogress = e => {
           if (e.lengthComputable) {
             // Upload spans the first 40% of the bar; transcription fills the rest
@@ -364,7 +381,7 @@ export default function ImportPage() {
           else reject(new Error(`Upload failed (${xhr.status})`))
         }
         xhr.onerror = () => { setUploadEta(null); reject(new Error('Upload failed. Check your connection.')) }
-        xhr.send(audioFile)
+        xhr.send(upload)
       })
 
       setAudioStatus('transcribing')
@@ -400,6 +417,7 @@ export default function ImportPage() {
       if (!res.ok || !data.ok) throw new Error(friendlyAudioError(data.error ?? 'internal_error'))
 
       setAudioResult(data)
+      if (data.partial) capture('import_audio_partial', { file_size_mb: Math.round(audioFile.size / 1048576) })
       setAudioStatus('done')
       capture('import_audio_completed', {
         terms_detected: data.terms_detected ?? data.term_count ?? liveImportTerms.length,
@@ -655,6 +673,7 @@ export default function ImportPage() {
 
   const audioLabel: Record<AudioStatus, string> = {
     idle: 'Upload Recording',
+    preparing: 'Preparing your recording...',
     uploading: 'Uploading...',
     transcribing: audioFile && audioFile.size > 20 * 1024 * 1024
       ? 'Transcribing in segments. This may take a few minutes...'
@@ -740,6 +759,11 @@ export default function ImportPage() {
                     {audioResult.term_count} concept{audioResult.term_count !== 1 ? 's' : ''} detected.
                     {audioResult.synopsis ? ' Summary generated.' : ''}
                   </p>
+                  {audioResult.partial && (
+                    <p className="text-xs text-orange-500">
+                      Part of this recording could not be transcribed, so the transcript has gaps. Importing it again in a few minutes may fill them.
+                    </p>
+                  )}
                   <div className="flex items-center justify-between">
                     <div className="flex gap-2">
                       <button

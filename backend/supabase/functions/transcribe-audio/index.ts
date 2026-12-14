@@ -26,8 +26,13 @@ function corsHeaders(origin: string | null) {
 
 // Per-request cost meter. Passed down explicitly, never module-level: one
 // isolate serves concurrent requests, so a shared counter would mix users.
-type Meter = { aiCost: number; aiTokens: number; aiCalls: number; audioCost: number; audioSeconds: number }
-const newMeter = (): Meter => ({ aiCost: 0, aiTokens: 0, aiCalls: 0, audioCost: 0, audioSeconds: 0 })
+type Meter = {
+  aiCost: number; aiTokens: number; aiCalls: number
+  // Audio cost per provider, since one import can use both (Groq, then OpenAI on a 429).
+  groqCost: number; openaiCost: number; audioSeconds: number
+  slices: number; failedSlices: number
+}
+const newMeter = (): Meter => ({ aiCost: 0, aiTokens: 0, aiCalls: 0, groqCost: 0, openaiCost: 0, audioSeconds: 0, slices: 0, failedSlices: 0 })
 // gpt-4o-mini: $0.15 / 1M input, $0.60 / 1M output (same rates as detect-terms)
 // deno-lint-ignore no-explicit-any
 function meterChat(m: Meter, usage: any) {
@@ -43,43 +48,58 @@ function sanitize(s: string) {
 }
 
 // ── Whisper: single slice ──────────────────────────────────────────────────────
-// Uses Groq if GROQ_API_KEY is set (9× cheaper, same quality).
-// Falls back to OpenAI Whisper otherwise.
+// Groq first (about 9x cheaper), OpenAI Whisper when Groq refuses. Groq's free
+// tier allows 1,800 seconds of audio an hour across the WHOLE account, so one
+// 45 minute import used it up and every slice after the first came back empty
+// (seen in the logs 2026-12-14). The live path (transcribe) has always fallen
+// back like this; this function never did.
 
 const GROQ_KEY = Deno.env.get('GROQ_API_KEY')
-const WHISPER_URL = GROQ_KEY
-  ? 'https://api.groq.com/openai/v1/audio/transcriptions'
-  : 'https://api.openai.com/v1/audio/transcriptions'
-const WHISPER_MODEL = GROQ_KEY ? 'whisper-large-v3-turbo' : 'whisper-1'
-const WHISPER_AUTH  = GROQ_KEY ?? Deno.env.get('OPENAI_API_KEY') ?? ''
+const OPENAI_KEY = Deno.env.get('OPENAI_API_KEY')
+const PROVIDERS = {
+  groq: { url: 'https://api.groq.com/openai/v1/audio/transcriptions', model: 'whisper-large-v3-turbo', key: GROQ_KEY },
+  openai: { url: 'https://api.openai.com/v1/audio/transcriptions', model: 'whisper-1', key: OPENAI_KEY },
+} as const
+type Provider = keyof typeof PROVIDERS
 
-async function whisperSlice(buffer: ArrayBuffer, ext: string, contentType: string, meter: Meter): Promise<string> {
-  const file = new File([buffer], `audio.${ext}`, { type: contentType })
+async function callWhisper(provider: Provider, buffer: ArrayBuffer, ext: string, contentType: string): Promise<Response> {
+  const p = PROVIDERS[provider]
   const form = new FormData()
-  form.append('file', file)
-  form.append('model', WHISPER_MODEL)
+  form.append('file', new File([buffer], `audio.${ext}`, { type: contentType }))
+  form.append('model', p.model)
   // verbose_json only for `duration`, so the cost below is billed seconds.
   form.append('response_format', 'verbose_json')
+  return fetch(p.url, { method: 'POST', headers: { Authorization: `Bearer ${p.key}` }, body: form })
+}
 
-  const res = await fetch(WHISPER_URL, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${WHISPER_AUTH}` },
-    body: form,
-  })
+async function whisperSlice(buffer: ArrayBuffer, ext: string, contentType: string, meter: Meter): Promise<string> {
+  meter.slices++
+  let provider: Provider = GROQ_KEY ? 'groq' : 'openai'
+  let res = await callWhisper(provider, buffer, ext, contentType)
+  if (!res.ok && provider === 'groq' && OPENAI_KEY && (res.status === 429 || res.status >= 500)) {
+    console.warn(`Whisper slice: groq ${res.status}, falling back to openai`)
+    provider = 'openai'
+    res = await callWhisper(provider, buffer, ext, contentType)
+  }
   if (!res.ok) {
-    console.error(`Whisper slice error (${GROQ_KEY ? 'Groq' : 'OpenAI'}):`, await res.text())
+    console.error(`Whisper slice error (${provider}):`, await res.text())
+    meter.failedSlices++
     return ''
   }
   const data = await res.json()
   // Groq: $0.04/hour, 10s minimum per request. OpenAI whisper-1: $0.006/min.
   const secs = Number(data.duration) > 0 ? Number(data.duration) : 0
   meter.audioSeconds += secs
-  meter.audioCost += GROQ_KEY ? Math.max(10, secs) * (0.04 / 3600) : secs * (0.006 / 60)
+  if (provider === 'groq') meter.groqCost += Math.max(10, secs) * (0.04 / 3600)
+  else meter.openaiCost += secs * (0.006 / 60)
   return data.text?.trim() ?? ''
 }
 
 // ── Whisper: full file, chunked if needed ─────────────────────────────────────
-// We split at raw byte boundaries. For WebM/opus (the main browser format) Whisper's
+// We split at raw byte boundaries. The web Import page rewrites large M4A/MP4/WAV
+// files so each WHISPER_SLICE-sized piece is a whole WAV (web/lib/importRepack.ts),
+// so WHISPER_SLICE must not change without changing that file too.
+// For WebM/opus (the main browser format) Whisper's
 // ffmpeg decoder re-syncs at the next cluster header, typically losing < 2 seconds
 // at each seam. That's acceptable for a lecture transcript. Slices are sent
 // sequentially to preserve order and stay within Whisper's rate limits.
@@ -295,6 +315,16 @@ serve(async (req) => {
     const meter = newMeter()
     const transcript = await transcribeAudio(audioBuffer, ext, fileBlob.type || 'audio/webm', meter)
 
+    // Never save an empty lecture and report success: that is what an
+    // unreadable M4A did for weeks (2026-12-13). Say what happened instead.
+    if (!transcript) {
+      await serviceClient.storage.from('recordings').remove([storage_path])
+      const allFailed = meter.failedSlices === meter.slices
+      return new Response(JSON.stringify({ error: allFailed ? 'transcription_failed' : 'no_speech' }), {
+        status: allFailed ? 503 : 422, headers: { ...CORS, 'Content-Type': 'application/json' },
+      })
+    }
+
     // Create session
     const now = new Date().toISOString()
     const { data: sessionRow, error: sessionErr } = await userClient
@@ -368,7 +398,8 @@ serve(async (req) => {
     // Usage logging. These imports never logged cost at all, so a busy week
     // of uploads was invisible spend. Fire-and-forget, like the live path.
     const usageRows = [
-      { user_id: user.id, event_type: 'import_transcribe', provider: GROQ_KEY ? 'groq' : 'openai', tokens_used: null, cost_usd: meter.audioCost, session_id: sessionId },
+      ...(meter.groqCost ? [{ user_id: user.id, event_type: 'import_transcribe', provider: 'groq', tokens_used: null, cost_usd: meter.groqCost, session_id: sessionId }] : []),
+      ...(meter.openaiCost ? [{ user_id: user.id, event_type: 'import_transcribe', provider: 'openai', tokens_used: null, cost_usd: meter.openaiCost, session_id: sessionId }] : []),
       ...(meter.aiCalls ? [{ user_id: user.id, event_type: 'import_terms', provider: 'openai', tokens_used: meter.aiTokens, cost_usd: meter.aiCost, session_id: sessionId }] : []),
     ]
     userClient.from('usage_events').insert(usageRows)
@@ -378,7 +409,7 @@ serve(async (req) => {
     await serviceClient.storage.from('recordings').remove([storage_path])
 
     return new Response(
-      JSON.stringify({ ok: true, session_id: sessionId, term_count: allTerms.length, synopsis }),
+      JSON.stringify({ ok: true, session_id: sessionId, term_count: allTerms.length, synopsis, partial: meter.failedSlices > 0 }),
       { headers: { ...CORS, 'Content-Type': 'application/json' } },
     )
   } catch (e) {
