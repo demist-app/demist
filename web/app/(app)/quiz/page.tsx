@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
+import { useHoldInstallPrompt } from '@/lib/installPromptGate'
 
 interface Term {
   id: string
@@ -118,6 +119,8 @@ export default function QuizPage() {
   const searchParams = useSearchParams()
   const fromStudy = searchParams.get('from') === 'study'
   const [phase, setPhase] = useState<Phase>('loading')
+  // Keep the corner Windows-app card off the answer buttons mid-quiz.
+  useHoldInstallPrompt(phase === 'quiz')
   const [allTerms, setAllTerms] = useState<Term[]>([])
   const [scope, setScope] = useState<Scope>('all')
   const [mode, setMode] = useState<Mode>('mc')

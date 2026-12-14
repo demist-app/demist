@@ -77,24 +77,28 @@ export function AppNav() {
 
       {/* ── Desktop top nav ── */}
       <nav
-        className="hidden sm:flex fixed top-0 inset-x-0 h-14 z-40 items-center px-8 gap-8 backdrop-blur-xl"
+        className="hidden sm:flex fixed top-0 inset-x-0 h-14 z-40 items-center px-5 gap-5 lg:px-8 lg:gap-8 backdrop-blur-xl"
         style={{ background: 'var(--nav-bg)', borderBottom: '1px solid var(--border)' }}
       >
         <Link
           href="/dashboard"
           aria-label="Demist by Graceful Minds, home"
-          className="mr-2 active:scale-[0.97] transition-transform duration-150"
+          className="shrink-0 lg:mr-2 active:scale-[0.97] transition-transform duration-150"
         >
           <BrandMark />
         </Link>
 
+        {/* Labels never wrap: in a small desktop window (~900px) "My Space"
+            broke onto two lines. Below that the row scrolls sideways
+            instead of squashing. */}
+        <div className="flex items-center gap-5 lg:gap-8 min-w-0 overflow-x-auto [scrollbar-width:none]">
         {[...NAV, ...DESKTOP_EXTRA].map(({ href, label }) => {
           const active = href === '/study' ? isStudyActive(pathname) : pathname === href
           return (
             <Link
               key={href}
               href={href}
-              className="flex items-center h-14 border-b-[2px] text-[14px] font-medium transition-all"
+              className="flex items-center h-14 shrink-0 whitespace-nowrap border-b-[2px] text-[14px] font-medium transition-all"
               style={active
                 ? { color: 'var(--fg)', borderColor: 'var(--accent)' }
                 : { color: 'var(--fg-muted)', borderColor: 'transparent' }
@@ -104,8 +108,9 @@ export function AppNav() {
             </Link>
           )
         })}
+        </div>
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto shrink-0 flex items-center gap-3">
           {showUpgrade && <UpgradePill onClick={() => setUpgradeOpen(true)} label={pillLabel} />}
           <ThemeToggle />
         </div>

@@ -664,7 +664,7 @@ export default function Profile() {
               onChange={e => setDisplayName(e.target.value)}
               placeholder="Your name"
               maxLength={50}
-              className="w-full dark:bg-white/[0.05] bg-[#F8F6FB] border border-white/[0.1] rounded-2xl px-5 py-3.5 dark:text-white text-gray-900 text-[15px] placeholder-gray-700 focus:outline-none focus:border-brand-500/50 transition-all"
+              className="w-full dark:bg-white/[0.05] bg-[#F8F6FB] border dark:border-white/[0.1] border-black/[0.10] rounded-2xl px-5 py-3.5 dark:text-white text-gray-900 text-[15px] placeholder-gray-700 focus:outline-none focus:border-brand-500/50 transition-all"
             />
           </div>
 
@@ -676,7 +676,7 @@ export default function Profile() {
               onChange={e => setCourse(e.target.value)}
               placeholder="e.g. Molecular Biology"
               maxLength={80}
-              className="w-full dark:bg-white/[0.05] bg-[#F8F6FB] border border-white/[0.1] rounded-2xl px-5 py-3.5 dark:text-white text-gray-900 text-[15px] placeholder-gray-700 focus:outline-none focus:border-brand-500/50 transition-all"
+              className="w-full dark:bg-white/[0.05] bg-[#F8F6FB] border dark:border-white/[0.1] border-black/[0.10] rounded-2xl px-5 py-3.5 dark:text-white text-gray-900 text-[15px] placeholder-gray-700 focus:outline-none focus:border-brand-500/50 transition-all"
             />
           </div>
 

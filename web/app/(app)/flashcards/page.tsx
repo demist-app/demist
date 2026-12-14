@@ -10,6 +10,7 @@ import { capture } from '@/lib/analytics'
 import { TermContext } from '@/components/TermContext'
 import { useComfort } from '@/lib/comfortPrefs'
 import { ReadAloudButton } from '@/components/ReadAloudButton'
+import { useHoldInstallPrompt } from '@/lib/installPromptGate'
 
 const NEW_CARDS_PER_DAY = 15
 
@@ -79,6 +80,9 @@ type Phase = 'loading' | 'empty' | 'review' | 'done'
 
 export default function Flashcards() {
   const router = useRouter()
+  // The corner Windows-app card sat on top of "Show definition" and the
+  // grade buttons on a laptop screen. Keep it away while studying.
+  useHoldInstallPrompt(true)
   const searchParams = useSearchParams()
   const fromStudy = searchParams.get('from') === 'study'
   const fromSessionReview = searchParams.get('from') === 'session_review'

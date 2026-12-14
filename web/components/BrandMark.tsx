@@ -38,7 +38,7 @@ export function BrandMark({ endorsed = true, size = 'md' }: { endorsed?: boolean
           Demist
         </span>
         {endorsed && (
-          <span className={`${lg ? 'text-[11px]' : 'text-[10px]'} font-medium mt-[3px]`} style={{ color: 'var(--fg-muted)' }}>
+          <span className={`${lg ? 'text-[11px]' : 'text-[10px]'} font-medium mt-[3px] whitespace-nowrap`} style={{ color: 'var(--fg-muted)' }}>
             by Graceful Minds
           </span>
         )}

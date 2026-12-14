@@ -255,7 +255,7 @@ export default function Stats() {
                     return (
                       <div key={i} className="flex flex-col items-center gap-1 flex-1">
                         <div
-                          className={`w-full rounded-sm transition-all ${isToday ? 'bg-brand-500' : d.count > 0 ? 'bg-white/[0.18]' : 'dark:bg-white/[0.05] bg-[#F8F6FB]'}`}
+                          className={`w-full rounded-sm transition-all ${isToday ? 'bg-brand-500' : d.count > 0 ? 'dark:bg-white/[0.18] bg-brand-500/35' : 'dark:bg-white/[0.05] bg-[#F8F6FB]'}`}
                           style={{ height: `${h}px` }}
                         />
                         <span className={`text-[9px] ${isToday ? 'dark:text-brand-400 text-brand-700' : 'text-gray-700'}`}>{d.label}</span>
@@ -277,7 +277,7 @@ export default function Stats() {
                     return (
                       <div key={i} className="flex flex-col items-center gap-1 flex-1">
                         <div
-                          className={`w-full rounded-sm transition-all ${isThis ? 'bg-emerald-500' : w.count > 0 ? 'bg-white/[0.15]' : 'dark:bg-white/[0.04] bg-[#FFFFFF]'}`}
+                          className={`w-full rounded-sm transition-all ${isThis ? 'bg-emerald-500' : w.count > 0 ? 'dark:bg-white/[0.15] bg-emerald-500/35' : 'dark:bg-white/[0.04] bg-[#F8F6FB]'}`}
                           style={{ height: `${h}px` }}
                         />
                         <span className={`text-[8px] truncate w-full text-center ${isThis ? 'text-emerald-400' : 'text-gray-700'}`}>{w.label}</span>
