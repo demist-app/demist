@@ -91,7 +91,10 @@ export function Screen({ children, scroll = true, edges = ['top'], style, inTabs
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: c.bg }}>
       {scroll
-        ? <ScrollView contentContainerStyle={inner} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        // automaticallyAdjustKeyboardInsets: the keyboard otherwise covers
+        // fields low on a long page (Settings' "Type DELETE" box and its
+        // button, the lecturer permission form). Space already does this.
+        ? <ScrollView contentContainerStyle={inner} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView>
         : <View style={[{ flex: 1 }, ...inner]}>{children}</View>}
     </SafeAreaView>
   )
