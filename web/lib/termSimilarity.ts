@@ -25,7 +25,9 @@
 // the other.
 
 function normalize(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  // Letters of every alphabet. With a-z only, a Greek or Russian term became
+  // an empty string and nothing was ever recognised as a repeat.
+  return s.toLowerCase().replace(/[^a-z0-9\u00C0-\u1FFF\u3040-\uD7FF]+/g, ' ').trim()
 }
 
 // Bounded edit distance: gives up the moment it provably exceeds `max`, since

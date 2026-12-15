@@ -143,9 +143,13 @@ function looksLikeAcronym(term: string): boolean {
 // separating them needs a dictionary. It catches the shapes that are never
 // words in any language rather than pretending to catch more.
 function isPlausibleTerm(term: string): boolean {
-  if (!/[aeiouy]/i.test(term)) return false          // no vowel at all
+  // Only for words in plain English letters: a Polish or Greek word has vowels
+  // this list does not know.
+  if (!/[aeiouy]/i.test(term) && !/[\u00C0-\uFFFF]/.test(term)) return false
   if (/(.)\1{2,}/.test(term)) return false           // three identical letters running
-  if (/^[^A-Za-z]/.test(term)) return false          // starts with punctuation or a digit
+  // Starts with punctuation or a digit. Accented letters are letters: until
+  // 2026-12-15 this dropped every term like "élasticité" and "État".
+  if (/^[\u0000-\u0040\u005B-\u0060\u007B-\u00BF\u2000-\u206F\u3000-\u303F]/.test(term)) return false
   return true
 }
 
@@ -230,10 +234,12 @@ const UNCONFIDENT = [
 // that stimulates red blood cell production"), so the floor is set well below
 // the shortest real one.
 const MIN_DEFINITION_CHARS = 25
+// Chinese, Japanese and Korean say the same thing in under half the characters.
+const minDefinitionChars = (s: string) => (/[\u3040-\u9FFF\uAC00-\uD7AF]/.test(s) ? 10 : MIN_DEFINITION_CHARS)
 
 // Lowercase, letters and digits only, single spaces: so a quote still matches
 // the transcript it came from despite punctuation and casing differences.
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u00C0-\u1FFF\u3040-\uD7FF\s]/g, ' ').replace(/\s+/g, ' ').trim()
 
 // A "definition" that is really a line of the lecture. Found 2026-09-29:
 // "prohibited" was carded with "For 40 years, my people were prohibited by
@@ -249,12 +255,12 @@ export function isCopiedFromSource(definition: string, sourceText: string): bool
 
 export function isConfidentDefinition(term: string, definition: string, sourceText = ''): boolean {
   const def = (definition ?? '').trim()
-  if (def.length < MIN_DEFINITION_CHARS) return false
+  if (def.length < minDefinitionChars(def)) return false
   if (UNCONFIDENT.some(re => re.test(def))) return false
   if (isCopiedFromSource(def, sourceText)) return false
   // Circular: strip the term out and see whether anything is left.
   const withoutTerm = def.toLowerCase().split(term.toLowerCase()).join(' ').replace(/\s+/g, ' ').trim()
-  if (withoutTerm.length < MIN_DEFINITION_CHARS) return false
+  if (withoutTerm.length < minDefinitionChars(def)) return false
   return true
 }
 

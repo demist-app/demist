@@ -27,7 +27,7 @@ import { useNativeTranslate } from '@/lib/useNativeTranslate'
 import { extractCandidates } from '@/lib/extractTerms'
 import { retryWrite } from '@/lib/retryWrite'
 import { loadVocabLevels, pickLearnerWord, dropCommonAndNames } from '@/lib/vocabulary'
-import { detectLectureLanguage, type LectureLanguage } from '@/lib/lectureLanguage'
+import { addLanguageVote, decideLanguage, extractAnyCandidates, isCoreLanguage, isPlausibleAnyTerm, shouldWaitForLanguage, splitAnySentences } from '@/lib/otherLanguages'
 import { isElectronNative, getDemistNative, missingOnDeviceCapabilities, dlog, type DemistNative } from '@/lib/electronNative'
 import { startNativeSession, type NativeSessionHandle } from '@/lib/nativeSession'
 import { isEligibleForSummary } from '@/lib/summaryEligibility'
@@ -516,7 +516,11 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   const sentTermsRef = useRef<Set<string>>(new Set())  // lowercased candidate terms already sent to detect-terms this session
   // The lecture's language, from its own transcript (lectureLanguage.ts). Null
   // until there is enough text to tell; English is assumed until then.
-  const lectureLangRef = useRef<LectureLanguage | null>(null)
+  const lectureLangRef = useRef<string | null>(null)
+  // What the transcriber called each of the last few chunks (otherLanguages.ts).
+  const langVotesRef = useRef<string[]>([])
+  // Text waiting until the language is known (shouldWaitForLanguage).
+  const langHeldRef = useRef('')
   const langChecksRef = useRef(0)
   // Every word already in this student's glossary (lowercased -> rows). Spans
   // recordings: it is loaded on mount, grows as words are carded, and is
@@ -1184,18 +1188,30 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     } else {
       // Client-side candidate extraction: only isolated terms + one sentence each
       // leave the device, never full transcript windows.
-      const newSentences = transcript.split(/(?<=[.!?])\s+/).filter(s => s.trim())
       // Re-checked every tenth batch rather than once: the first minute of a
       // lecture is often greetings or a different language from the rest.
-      if (!lectureLangRef.current || ++langChecksRef.current % 10 === 0) {
-        const detected = detectLectureLanguage(`${currentTranscriptText()} ${transcript}`.slice(-3000))
+      // Every batch while it is one of the less certain languages, so a wrong
+      // call is undone as soon as the text reads as English.
+      if (!lectureLangRef.current || !isCoreLanguage(lectureLangRef.current) || ++langChecksRef.current % 10 === 0) {
+        const detected = decideLanguage(`${currentTranscriptText()} ${transcript}`.slice(-3000), langVotesRef.current)
         if (detected && detected !== lectureLangRef.current) {
           lectureLangRef.current = detected
           if (detected !== 'en') capture('lecture_language_detected', { lang: detected })
         }
       }
+      if (!lectureLangRef.current && shouldWaitForLanguage(langVotesRef.current)) {
+        langHeldRef.current = `${langHeldRef.current} ${transcript}`.trim()
+        detectionStatsRef.current.ok++
+        return
+      }
+      if (langHeldRef.current) {
+        transcript = `${langHeldRef.current} ${transcript}`
+        langHeldRef.current = ''
+      }
       const lectureLang = lectureLangRef.current ?? 'en'
-      const candidates = newSentences.flatMap(s => extractCandidates(s, knownTermsRef.current, sentTermsRef.current, lectureLang))
+      const candidates = isCoreLanguage(lectureLang)
+        ? transcript.split(/(?<=[.!?])\s+/).filter(s => s.trim()).flatMap(s => extractCandidates(s, knownTermsRef.current, sentTermsRef.current, lectureLang))
+        : splitAnySentences(transcript).flatMap(s => extractAnyCandidates(s, knownTermsRef.current, sentTermsRef.current, lectureLang))
       if (sentTermsRef.current.size > 500) {
         sentTermsRef.current = new Set(Array.from(sentTermsRef.current).slice(-500))
       }
@@ -1277,6 +1293,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     chunkIntervalRef.current = 5_000
 
     const hidden = hiddenWords(userIdRef.current)
+    const otherLanguage = !native && !!lectureLangRef.current && !isCoreLanguage(lectureLangRef.current)
     const filtered = terms.filter(t => {
       // Defensive: a malformed entry here (missing term/definition) used to
       // throw inside this filter, and the caller's blanket promise .catch()
@@ -1284,7 +1301,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       // dark for that window with no way to tell apart from "nothing found".
       if (!t?.term || !t?.definition) return false
       const key = t.term.toLowerCase()
-      if (!isLatinTerm(t.term)) return false
+      if (otherLanguage ? !isPlausibleAnyTerm(t.term) : !isLatinTerm(t.term)) return false
       // The student deleted this word before; it stays gone.
       if (isHidden(hidden, t.term)) {
         captureRejectedTerm(t.term, 'deleted_before')
@@ -1296,7 +1313,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       // and "Tutankhamen" were all live flashcards, alongside fragments like
       // "sy" and "sis". Both prompts already tell the model to drop non-terms
       // and neither model obeys, so the judgement cannot live in the prompt.
-      if (!isLikelyJargon(t.term)) {
+      if (!otherLanguage && !isLikelyJargon(t.term)) {
         dlog(`[demist] dropped "${t.term}": not subject jargon`)
         captureRejectedTerm(t.term, 'not_jargon')
         return false
@@ -1641,6 +1658,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       }
       const tx = await txRes.json()
       if (!tx?.text?.trim()) return
+      addLanguageVote(langVotesRef.current, tx.language, tx.text)
       // Whisper's own confidence in this chunk, as a duration-weighted mean
       // log probability (transcribe returns it; see that function for why).
       // Below the floor the transcript is still shown, because a rough
@@ -2000,6 +2018,8 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     isActiveRef.current = true
     sentTermsRef.current = new Set()
     lectureLangRef.current = null
+    langVotesRef.current = []
+    langHeldRef.current = ''
     langChecksRef.current = 0
     sentenceCountRef.current = 0
     transcriptRef.current = ''

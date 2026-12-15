@@ -4,10 +4,39 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 const ALLOWED_ORIGINS = ['https://demist.app', 'https://www.demist.app', 'http://localhost:3000', 'http://localhost:3001']
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024 // 25 MB
 
-// What Whisper calls each lecture language the client can detect
-// (web/lib/lectureLanguage.ts). Also the allowlist for the `lang` parameter.
+// What Whisper calls every language it can hear, by the code it accepts. Also
+// the allowlist for the `lang` parameter, and how the client learns which
+// language a chunk was in (web/lib/otherLanguages.ts).
 const LANGUAGE_NAMES: Record<string, string> = {
-  en: 'english', fr: 'french', nl: 'dutch', de: 'german', es: 'spanish', it: 'italian', pt: 'portuguese',
+  en: 'english', zh: 'chinese', de: 'german', es: 'spanish', ru: 'russian', ko: 'korean', fr: 'french',
+  ja: 'japanese', pt: 'portuguese', tr: 'turkish', pl: 'polish', ca: 'catalan', nl: 'dutch', ar: 'arabic',
+  sv: 'swedish', it: 'italian', id: 'indonesian', hi: 'hindi', fi: 'finnish', vi: 'vietnamese', he: 'hebrew',
+  uk: 'ukrainian', el: 'greek', ms: 'malay', cs: 'czech', ro: 'romanian', da: 'danish', hu: 'hungarian', ta: 'tamil',
+  no: 'norwegian', th: 'thai', ur: 'urdu', hr: 'croatian', bg: 'bulgarian', lt: 'lithuanian', la: 'latin',
+  mi: 'maori', ml: 'malayalam', cy: 'welsh', sk: 'slovak', te: 'telugu', fa: 'persian', lv: 'latvian', bn: 'bengali',
+  sr: 'serbian', az: 'azerbaijani', sl: 'slovenian', kn: 'kannada', et: 'estonian', mk: 'macedonian', br: 'breton',
+  eu: 'basque', is: 'icelandic', hy: 'armenian', ne: 'nepali', mn: 'mongolian', bs: 'bosnian', kk: 'kazakh',
+  sq: 'albanian', sw: 'swahili', gl: 'galician', mr: 'marathi', pa: 'punjabi', si: 'sinhala', km: 'khmer',
+  sn: 'shona', yo: 'yoruba', so: 'somali', af: 'afrikaans', oc: 'occitan', ka: 'georgian', be: 'belarusian',
+  tg: 'tajik', sd: 'sindhi', gu: 'gujarati', am: 'amharic', yi: 'yiddish', lo: 'lao', uz: 'uzbek', fo: 'faroese',
+  tk: 'turkmen', nn: 'nynorsk', mt: 'maltese', lb: 'luxembourgish', my: 'myanmar', tl: 'tagalog', mg: 'malagasy',
+  as: 'assamese', tt: 'tatar', ln: 'lingala', ha: 'hausa', jw: 'javanese', su: 'sundanese', yue: 'cantonese',
+}
+const LANGUAGE_CODES: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(LANGUAGE_NAMES).map(([code, name]) => [name, code])),
+  mandarin: 'zh', burmese: 'my', panjabi: 'pa', castilian: 'es', flemish: 'nl',
+}
+
+// Providers answer with a code, a plain name or a longer one (Groq's name for
+// Greek matched nothing, so Greek lectures got no terms at all).
+function languageCode(reported: unknown): string | null {
+  const name = String(reported ?? '').trim().toLowerCase()
+  if (!name) return null
+  if (Object.hasOwn(LANGUAGE_NAMES, name)) return name
+  if (Object.hasOwn(LANGUAGE_CODES, name)) return LANGUAGE_CODES[name]
+  const word = name.split(/[^a-z]+/).find(w => w.length > 2 && Object.hasOwn(LANGUAGE_CODES, w))
+  if (!word) console.warn(`transcribe: language name not recognised: ${name.slice(0, 40)}`)
+  return word ? LANGUAGE_CODES[word] : null
 }
 
 // Whisper invents filler phrases on silence
@@ -196,8 +225,8 @@ serve(async (req) => {
     // Not simply forced on every chunk, because in a language class that turns
     // real speech into the wrong language. For the same reason a chunk heard as
     // English is always believed: retrying those rewrote real English as French.
-    const heard = String(data.language ?? '').toLowerCase()
-    if (lectureLang && heard && heard !== 'english' && heard !== LANGUAGE_NAMES[lectureLang] && String(data.text ?? '').trim()) {
+    const heard = languageCode(data.language)
+    if (lectureLang && heard && heard !== 'en' && heard !== lectureLang && String(data.text ?? '').trim()) {
       try {
         const retry = await callWhisper(provider, lectureLang)
         if (retry.ok) {
@@ -218,6 +247,7 @@ serve(async (req) => {
       }
     }
     const text: string = data.text ?? ''
+    const language = languageCode(data.language)
 
     // The confidence gate degrades silently by design: a null means "unknown"
     // and the renderer treats unknown as confident, so term detection is never
@@ -277,7 +307,7 @@ serve(async (req) => {
       if (insertErr) console.error('transcript_chunks insert error:', insertErr.message)
     }
 
-    return new Response(JSON.stringify({ text: cleanText, confidence }), {
+    return new Response(JSON.stringify({ text: cleanText, confidence, language }), {
       headers: { ...CORS, 'Content-Type': 'application/json' },
     })
   } catch (e) {
