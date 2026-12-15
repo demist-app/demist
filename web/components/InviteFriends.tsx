@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import { capture } from '@/lib/analytics'
+import { inviteLink, shareInvite } from '@/lib/invite'
 
 export function InviteFriends() {
   const [link, setLink] = useState<string | null>(null)
@@ -15,9 +15,9 @@ export function InviteFriends() {
 
   useEffect(() => {
     const sb = createClient()
-    sb.rpc('my_referral_code').then(async ({ data, error }) => {
-      if (error || typeof data !== 'string') return
-      setLink(`https://demist.app/r/${data}`)
+    inviteLink().then(async url => {
+      if (!url) return
+      setLink(url)
       const { data: rows } = await sb.from('referrals').select('rewarded_at, reward_note')
       setJoined(rows?.length ?? 0)
       setEarned(rows?.filter(r => r.rewarded_at && !r.reward_note).length ?? 0)
@@ -27,16 +27,9 @@ export function InviteFriends() {
   if (!link) return null
 
   const share = async () => {
-    const text = 'I use Demist for lectures. It shows what the lecturer says and explains hard words as they go. This link gets you Pro free for 30 days:'
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try { await navigator.share({ title: 'Demist', text, url: link }); capture('referral_shared', { how: 'share_sheet' }); return } catch { /* closed: fall back to copy */ }
-    }
-    try {
-      await navigator.clipboard.writeText(`${text} ${link}`)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2500)
-      capture('referral_shared', { how: 'copy' })
-    } catch { /* clipboard blocked: the link is on screen to copy by hand */ }
+    if (await shareInvite(link, 'profile') !== 'copied') return
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2500)
   }
 
   return (

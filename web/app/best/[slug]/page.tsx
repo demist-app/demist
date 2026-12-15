@@ -64,7 +64,7 @@ export default async function BestPageView(props: Props) {
         <p className="text-[17px] leading-relaxed dark:text-gray-300 text-gray-700 mb-4">{page.answer}</p>
         <p className={`text-[13px] ${muted} mb-10`}>
           Demist is made by us, Graceful Minds, so we have said where the other tools are the better choice. Facts about other
-          apps come from their own websites, linked at the bottom. Reviewed {fmt(BEST_PAGES_REVIEWED)}.
+          apps come from their own websites, linked at the bottom. Reviewed {fmt(page.reviewed ?? BEST_PAGES_REVIEWED)}.
         </p>
 
         <section className="mb-12">
@@ -119,6 +119,9 @@ export default async function BestPageView(props: Props) {
             <Link href="/best/lecture-apps-for-dyslexia" className="underline underline-offset-2">dyslexia</Link>,{' '}
             <Link href="/best/lecture-apps-for-deaf-students" className="underline underline-offset-2">deaf and hard of hearing</Link>,{' '}
             <Link href="/best/lecture-apps-for-international-students" className="underline underline-offset-2">international students</Link>,{' '}
+            {BEST_PAGES.filter(b => b.linkText && b.slug !== page.slug).map(b => (
+              <span key={b.slug}><Link href={`/best/${b.slug}`} className="underline underline-offset-2">{b.linkText}</Link>,{' '}</span>
+            ))}
             <Link href="/compare/otter" className="underline underline-offset-2">Demist vs Otter</Link>,{' '}
             <Link href="/compare/genio" className="underline underline-offset-2">Demist vs Genio</Link>.
           </p>

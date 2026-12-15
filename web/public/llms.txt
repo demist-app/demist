@@ -10,7 +10,7 @@ Lecture notes: when a lecture ends, Demist writes notes from its transcript, in 
 
 Where audio goes: in the Windows app, live lecture audio is transcribed and explained by software on the student's own computer. In the iPhone app, speech is turned into text on the phone by Apple's on-device recognition, and only the words being explained, with their sentence, go to Demist's server. The iPhone app records with the screen locked and does not translate yet. The browser version sends audio to Demist's server for transcription, and uploaded recordings are transcribed on the server in every version.
 
-Pricing: the core of Demist is free. Live explanations, translation, the glossary and flashcards are free, and recording is free and unlimited in the Windows and iPhone apps; in the browser, free accounts get 3 recordings. Free accounts keep 3 days of lecture history. Free accounts get full lecture notes for 3 lectures a month. Demist Pro writes notes for every lecture, keeps every lecture, adds listening back in the Windows app, removes the browser limit and adds Anki export, for £4.99 a month or £19.99 a year (the student price, open to everyone). New accounts get Pro free for their first 7 days, with no card.
+Pricing: the core of Demist is free. Live explanations, translation, the glossary and flashcards are free, and recording is free and unlimited in the Windows and iPhone apps; in the browser, free accounts get 3 recordings. Free accounts keep 3 days of lecture history. Free accounts get full lecture notes for 3 lectures a month. Demist Pro writes notes for every lecture, keeps every lecture, adds listening back in the Windows app, removes the browser limit and adds Anki export, for £4.99 a month or £19.99 a year (the student price, open to everyone). New accounts get Pro free for their first 7 days, with no card; in that free week, recording in the browser is limited to 5 hours.
 
 Demist is not a Disabled Students' Allowance (DSA) approved supplier.
 
@@ -45,6 +45,13 @@ Demist is not a Disabled Students' Allowance (DSA) approved supplier.
 - [Demist vs Genio Notes](https://www.demist.app/compare/genio)
 - [Demist vs NotebookLM (Gemini Notebook)](https://www.demist.app/compare/notebooklm)
 - [Demist vs Windows Live Captions](https://www.demist.app/compare/windows-live-captions)
+- [Demist vs Turbolearn (turbo.ai)](https://www.demist.app/compare/turbolearn)
+- [Demist vs Coconote](https://www.demist.app/compare/coconote)
+- [Demist vs Jamworks](https://www.demist.app/compare/jamworks)
+- [Demist vs Clearly](https://www.demist.app/compare/clearly)
+- [Otter alternatives for lectures](https://www.demist.app/best/otter-alternatives-for-lectures)
+- [Genio Notes alternatives for students](https://www.demist.app/best/genio-alternatives-for-students)
+- [Lecture transcription that stays on your own computer](https://www.demist.app/best/private-lecture-transcription)
 
 ## Policies
 

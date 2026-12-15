@@ -131,7 +131,7 @@ export function TrialLimitModal({
           </li>
           <li>
             <span className="dark:text-white text-gray-900 font-medium">The free app</span>: install Demist on a Windows
-            or Mac laptop and record as much as you like, with your audio never leaving the computer.
+            or Mac laptop and record as much as you like, with your audio never leaving the computer. It understands lectures in English only.
             {isMobile && ' It cannot be installed on a phone.'}
           </li>
         </ul>

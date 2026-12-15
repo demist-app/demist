@@ -69,7 +69,7 @@ export function GET() {
   for (const p of BEST_PAGES) {
     parts.push([
       `## ${p.title}`,
-      `Source: ${SITE}/best/${p.slug} (Demist is ours; facts about other apps from their own sites, reviewed ${BEST_PAGES_REVIEWED})`,
+      `Source: ${SITE}/best/${p.slug} (Demist is ours; facts about other apps from their own sites, reviewed ${p.reviewed ?? BEST_PAGES_REVIEWED})`,
       p.answer,
       ...p.picks.map(k => `- ${TOOLS[k.tool].name}. Best for: ${k.bestFor}. ${k.why} Watch out for: ${k.watchOut} Price: ${TOOLS[k.tool].price}.`),
       ...p.faq.map(f => `### ${f.q}\n\n${f.a}`),

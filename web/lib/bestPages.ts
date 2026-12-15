@@ -27,6 +27,10 @@ export interface Pick {
 export interface BestPage {
   slug: string
   audience: string
+  /** Footer link text, for pages that are not "best apps for <audience>". */
+  linkText?: string
+  /** Day this page's facts were read, when later than BEST_PAGES_REVIEWED. */
+  reviewed?: string
   title: string
   description: string
   /** Quotable on its own: the short answer. */
@@ -37,7 +41,7 @@ export interface BestPage {
   faq: { q: string; a: string }[]
 }
 
-export type ToolId = 'demist' | 'otter' | 'genio' | 'notability' | 'livecaptions' | 'livetranscribe' | 'support'
+export type ToolId = 'demist' | 'otter' | 'genio' | 'notability' | 'livecaptions' | 'livetranscribe' | 'support' | 'turbolearn' | 'coconote' | 'jamworks' | 'clearly'
 
 export const TOOLS: Record<ToolId, { name: string; price: string; runsOn: string; checked: string | null; sources: { label: string; url: string }[] }> = {
   demist: {
@@ -85,6 +89,37 @@ export const TOOLS: Record<ToolId, { name: string; price: string; runsOn: string
     runsOn: 'Android',
     checked: '2026-11-27',
     sources: [{ label: 'Live Transcribe help', url: 'https://support.google.com/accessibility/android/answer/9158064' }],
+  },
+  turbolearn: {
+    name: 'Turbolearn (turbo.ai)',
+    price: 'Free tier with notes, flashcards and quizzes, and a paid upgrade. No price on the page we read',
+    runsOn: 'Web, tablet and mobile',
+    checked: '2026-12-15',
+    sources: [{ label: 'Turbolearn', url: 'https://www.turbo.ai/' }],
+  },
+  coconote: {
+    name: 'Coconote',
+    price: 'Free to download and start, with a paid Unlimited Pass. No price on its home page',
+    runsOn: 'iPhone, iPad, Apple Watch, Android and web',
+    checked: '2026-12-15',
+    sources: [{ label: 'Coconote', url: 'https://coconote.app/' }],
+  },
+  jamworks: {
+    name: 'Jamworks',
+    price: '£14.99 a month on its student pricing page, less if paid yearly, with a 14-day free trial that needs payment details',
+    runsOn: 'Mobile and desktop, according to its site',
+    checked: '2026-12-15',
+    sources: [
+      { label: 'Jamworks student pricing', url: 'https://www.jamworks.com/pricing' },
+      { label: 'Jamworks for students', url: 'https://www.jamworks.com/students' },
+    ],
+  },
+  clearly: {
+    name: 'Clearly',
+    price: 'Free for 180 minutes in total. Pro is $5.99 a week or $49.99 a year',
+    runsOn: 'iPhone and iPad with iOS or iPadOS 26 or later, and compatible Macs',
+    checked: '2026-12-15',
+    sources: [{ label: 'Clearly', url: 'https://clearlynotes.com/' }],
   },
   support: {
     name: 'Your university\'s disability service',
@@ -190,6 +225,81 @@ export const BEST_PAGES: BestPage[] = [
     faq: [
       { q: 'Is there an app that translates lectures live?', a: 'Demist (ours) shows a live transcript and can translate it and its explanations into Mandarin, Arabic, Hindi, Spanish or French. Windows Live Captions translates into English or Chinese on Copilot+ PCs only.' },
       { q: 'What app explains difficult words in lectures?', a: 'Demist explains unfamiliar words on screen in plain English as the lecturer says them, and keeps them in a glossary with flashcards.' },
+    ],
+  },
+  {
+    slug: 'otter-alternatives-for-lectures',
+    audience: 'students leaving Otter',
+    linkText: 'Otter alternatives',
+    reviewed: '2026-12-15',
+    title: 'Otter alternatives for lectures (2026)',
+    description: 'Alternatives to Otter for students recording lectures, with free limits, prices and what each one is best at.',
+    answer: 'Otter is a general transcription and meeting-notes tool, and its free plan stops each recording at 30 minutes, which is shorter than most lectures. For lectures, Demist (ours) records without a limit in its free Windows app and explains unfamiliar terms while the lecturer talks. Genio Notes and Jamworks suit students who write their own notes, and Turbolearn and Coconote suit revising from many kinds of material.',
+    lookFor: [
+      'A free limit longer than one lecture.',
+      'Notes and flashcards, not only a transcript to read through.',
+      'Help with subject vocabulary, which meeting tools are not built for.',
+      'Where your audio goes, if your lecturer or university asks.',
+    ],
+    picks: [
+      { tool: 'demist', bestFor: 'Understanding the lecture while it happens', why: 'A live transcript with unfamiliar terms explained on screen as they are said, then full notes and flashcards. The Windows app transcribes live lectures on your own computer, with no limit on recording.', watchOut: DEMIST_LIMITS },
+      { tool: 'genio', bestFor: 'Organising your own notes against the recording', why: 'Notes are arranged against the lecture audio, with summaries linked to moments in it. Many universities provide it through disability support.', watchOut: 'Transcripts are generated after class. There is a free trial, but individual plans are paid.' },
+      { tool: 'jamworks', bestFor: 'Improving notes you type in class', why: 'Records lectures, with live captions, a transcript, key points and flashcards, and suggests improvements to your own notes.', watchOut: 'No free plan is listed, and the trial asks for payment details.' },
+      { tool: 'turbolearn', bestFor: 'Revising from lectures, PDFs and videos together', why: 'Makes notes, quizzes, flashcards and podcasts from uploads and recordings.', watchOut: 'Explanations during the lecture are not listed.' },
+      { tool: 'coconote', bestFor: 'Quick notes on a phone, including Android', why: 'Records or imports lectures, documents and videos, and gives you notes, quizzes and flashcards.', watchOut: 'Explanations during the lecture are not listed.' },
+      { tool: 'livecaptions', bestFor: 'Free captions with nothing to install', why: 'Built into Windows 11 and works on your own device.', watchOut: 'Captions are not stored, so there is nothing to revise from.' },
+    ],
+    faq: [
+      { q: 'What is the best free alternative to Otter for lectures?', a: 'On a Windows laptop, Demist (ours) is free with no recording limit in its app, keeps the transcript and explains unfamiliar terms. Windows Live Captions is free too, but keeps nothing. Turbolearn and Coconote can be started free, with paid upgrades.' },
+      { q: 'When should I stay with Otter?', a: 'If you mainly record meetings, share transcripts with a team, or already pay for Pro, Otter is a good fit.' },
+    ],
+  },
+  {
+    slug: 'genio-alternatives-for-students',
+    audience: 'students comparing Genio',
+    linkText: 'Genio alternatives',
+    reviewed: '2026-12-15',
+    title: 'Genio Notes alternatives for students (2026)',
+    description: 'Alternatives to Genio Notes for students without a university licence: free plans, prices, live transcripts and notes compared.',
+    answer: 'If your university gives you Genio Notes, use it: it is well suited to building your own notes against a recording. If you are paying yourself, Demist (ours) has a free plan, writes the notes for you and shows a live transcript with unfamiliar terms explained during the lecture. Jamworks is another tool that works from the notes you type yourself, and Notability suits handwriting.',
+    lookFor: [
+      'Whether your university or disability service already provides a tool free to you. Ask them first.',
+      'Whether you want to write notes yourself or have them written for you.',
+      'Whether you need text during the lecture, or only afterwards.',
+    ],
+    picks: [
+      { tool: 'demist', bestFor: 'Notes written for you, and help during the lecture', why: 'Shows a live transcript, explains unfamiliar terms as they are said, then writes full notes in sections and builds flashcards. You can mark the moment you got lost and go back to it.', watchOut: DEMIST_LIMITS },
+      { tool: 'jamworks', bestFor: 'Improving your own typed notes', why: 'Lecture recording, live captions, transcript, key points and flashcards, plus screen reader support.', watchOut: 'No free plan is listed, and the trial asks for payment details.' },
+      { tool: 'notability', bestFor: 'Handwritten notes with the recording alongside', why: 'Records lectures while you write. Paid plans add transcription, summaries, quizzes and flashcards.', watchOut: 'The free plan is 5 notes, and transcription needs a paid plan.' },
+      { tool: 'otter', bestFor: 'A plain transcript', why: 'Live transcription with speaker identification on its free plan.', watchOut: 'Free recordings stop at 30 minutes. Explanations of terms and flashcards are not listed.' },
+    ],
+    faq: [
+      { q: 'Is there a free alternative to Genio Notes?', a: 'Demist (ours) has a free plan with unlimited recording in its Windows app and full notes for 3 lectures a month. Genio lists a 30-day free trial, then individual plans from £12 a month.' },
+      { q: 'Can I get Genio or Demist through DSA?', a: 'Demist is not a DSA approved supplier. If you are entitled to Disabled Students\' Allowance, your needs assessor can tell you which note-taking tools can be funded.' },
+    ],
+  },
+  {
+    slug: 'private-lecture-transcription',
+    audience: 'students who want recordings kept private',
+    linkText: 'Private lecture transcription',
+    reviewed: '2026-12-15',
+    title: 'Lecture transcription that stays on your own computer (2026)',
+    description: 'Lecture apps that transcribe on your own device instead of uploading the audio: what stays local, what does not, and which work with no internet.',
+    answer: 'A few apps turn speech into text on your own device, so the lecture audio is never uploaded. On Windows, Demist (ours) transcribes live lectures on your computer and keeps the transcript, notes and explanations; Windows Live Captions is also on-device and works offline, but keeps nothing. On iPhone and iPad, Clearly can transcribe offline once its languages are downloaded.',
+    lookFor: [
+      'Whether the audio itself is uploaded, not only whether it is described as secure.',
+      'Whether it works with no internet at all, or only keeps the audio local.',
+      'What happens to imported recordings, which can be treated differently from live ones.',
+      'Your university\'s recording policy, and your lecturer\'s permission.',
+    ],
+    picks: [
+      { tool: 'demist', bestFor: 'Private transcripts you can revise from, on Windows', why: 'In the Windows app, live lectures are transcribed and explained by software on your own computer, so the audio is never uploaded. It is free, with no limit on recording, and it writes notes and flashcards.', watchOut: 'It needs an internet connection to start, so it is private but not fully offline. Imported recordings, and recording in the browser, are transcribed on our server. Glossary, flashcards and history sync to your account. The Windows app transcribes lectures in English.' },
+      { tool: 'livecaptions', bestFor: 'Captions with no internet at all', why: 'Runs on your own device, lists 21 languages, and Microsoft says it works when disconnected from the internet.', watchOut: 'Captions are not stored anywhere, so nothing is left to revise from.' },
+      { tool: 'clearly', bestFor: 'Offline transcription on iPhone and iPad', why: 'Download the language before class and it can transcribe and translate text offline.', watchOut: 'Summaries, questions and spoken translation need the internet, and Clearly says online features send audio and text to processing services.' },
+    ],
+    faq: [
+      { q: 'Which lecture app does not upload my audio?', a: 'The Demist (ours) Windows app transcribes live lectures on your own computer, so their audio is never uploaded. Windows Live Captions also works on your device but does not keep the text. Demist in the browser, and imported recordings, do use our server.' },
+      { q: 'Can I transcribe lectures with no internet?', a: 'Windows Live Captions can, and Clearly can on iPhone and iPad once languages are downloaded. Demist needs a connection to start.' },
     ],
   },
 ]

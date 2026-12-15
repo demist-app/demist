@@ -34,7 +34,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
     ...BEST_PAGES.map(p => ({
       url: `${base}/best/${p.slug}`,
-      lastModified: new Date(BEST_PAGES_REVIEWED),
+      lastModified: new Date(p.reviewed ?? BEST_PAGES_REVIEWED),
       changeFrequency: 'monthly' as const,
       priority: 0.9,
     })),

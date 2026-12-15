@@ -82,8 +82,13 @@ export function DesktopAppDialog({ onContinueInBrowser, onClose }: {
         >
           Get it free from the Microsoft Store
         </a>
-        <p className="text-[12px] text-center dark:text-white/50 text-gray-600 mt-2.5 mb-4">
+        <p className="text-[12px] text-center dark:text-white/50 text-gray-600 mt-2.5 mb-2">
           Already installed? Open Demist from your Start menu.
+        </p>
+        {/* The app's speech model is English-only. Sending a student with
+            French or Greek lectures there gave them nonsense (2026-12-15). */}
+        <p className="text-[12px] leading-relaxed text-center dark:text-white/70 text-gray-700 mb-4">
+          The Windows app understands lectures in English only. If yours are in another language, record in the browser.
         </p>
 
         <button

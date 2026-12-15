@@ -31,6 +31,17 @@ export const WEB_TRIAL_ENABLED = true
 // converting them.
 export const WEB_TRIAL_RECORDING_LIMIT = 3
 
+// The free week lifts the 3-recording cap but is not unlimited: 5 hours of
+// browser recording, then the same wall (2026-12-15: we stay on Groq's free
+// tier, so extra chunks fall back to OpenAI at about $0.36 an hour). That
+// bounds one free week at about $1.80. Nobody had passed 3 hours in 30 days
+// when this was set. Paid Pro has no limit, and a lecture in progress is never
+// cut off: this is only checked when a recording or import starts.
+// Counted in transcribe calls, the thing that costs money: one per ~7.7s of
+// speech, measured 2026-12-15 (so quiet stretches do not count).
+export const FREE_WEEK_WEB_HOURS = 5
+const FREE_WEEK_WEB_CALLS = Math.round(FREE_WEEK_WEB_HOURS * 3600 / 7.7)
+
 // 'mobile' is not a DesktopPlatform (there is no phone build to send anyone
 // to) but it IS a distinct wall: the CTA has to say "on your laptop" rather
 // than offering a download the device cannot run.
@@ -112,6 +123,19 @@ export async function checkWebTrialLimit(supabase: SupabaseClient, userId: strin
   // Pro from a university offer is the exception: it keeps the cap (see
   // Entitlement.org), which points those students at the free desktop app.
   const remaining = trialRemaining(used, !!profile?.web_trial_exempt || (LIMITS[entitlement.plan].webRecordingUnlimited && !entitlement.org))
+  if (entitlement.source === 'trial' && !profile?.web_trial_exempt) {
+    // A failed count must never stop a lecture, so it reads as zero.
+    const { count: calls } = await supabase.from('usage_events')
+      .select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('event_type', 'transcribe')
+    if ((calls ?? 0) >= FREE_WEEK_WEB_CALLS) {
+      return {
+        allowed: false,
+        platform,
+        remaining: 0,
+        reason: `You've used the ${FREE_WEEK_WEB_HOURS} hours of browser recording in your free week.`,
+      }
+    }
+  }
   // null means no cap applies to this visitor at all.
   if (remaining === null) return { allowed: true }
 

@@ -1065,7 +1065,7 @@ export default function LandingClient() {
           {BEST_PAGES.map((p, i) => (
             <span key={p.slug}>
               {i > 0 && ' · '}
-              <a href={`/best/${p.slug}`} className="underline-offset-2 hover:underline">for {p.audience}</a>
+              <a href={`/best/${p.slug}`} className="underline-offset-2 hover:underline">{p.linkText ?? `for ${p.audience}`}</a>
             </span>
           ))}
         </p>

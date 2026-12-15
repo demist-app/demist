@@ -32,6 +32,7 @@ import { LectureNotes } from '@/components/LectureNotes'
 import { SampleLecture } from '@/components/SampleLecture'
 import { FirstRecordingGuide, firstGuideEligible } from '@/components/FirstRecordingGuide'
 import { LaunchProCard } from '@/components/LaunchProCard'
+import { AfterLectureInvite } from '@/components/AfterLectureInvite'
 import { FirstWeekOffer } from '@/components/FirstWeekOffer'
 import { useHoldInstallPrompt } from '@/lib/installPromptGate'
 import { SETUP_TEST_KEY } from '@/lib/engineCheck'
@@ -445,6 +446,10 @@ export default function Dashboard() {
             onOpen={() => setPaywall(afterLecture ? 'after_lecture_card' : 'launch_card')}
           />
         )}
+        {/* Only after a lecture that explained something: nobody recommends
+            an app that has just shown them nothing. */}
+        {afterLecture && !isRecording && !isFinishing && !reviewTerms && !sessionSummary
+          && (recentSessions[0]?.termCount ?? 0) > 0 && <AfterLectureInvite />}
         {isFinishing && !isRecording && !reviewTerms && !sessionSummary && (
           <div className="mx-4 sm:mx-6 mt-4 flex justify-center">
             <div className="w-full max-w-xl rounded-2xl px-4 py-3 text-[13px] leading-relaxed dark:bg-brand-500/10 bg-brand-50 border dark:border-brand-500/25 border-brand-200 dark:text-brand-200 text-brand-900 flex items-center gap-3" role="status" aria-live="polite">
