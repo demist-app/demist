@@ -1615,7 +1615,9 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       // Cloud transcription path only: native sessions (mic or system-audio,
       // in Electron) never call processChunk at all (see startRecording:
       // the MediaRecorder loop isn't started when useNativeCapture is true).
-      const txRes = await fetch(`${base}/functions/v1/transcribe?session_id=${encodeURIComponent(sessionId)}&chunk_index=${chunkIndex}`, {
+      // Lets the transcriber catch itself guessing the wrong language for a chunk.
+      const langHint = lectureLangRef.current ? `&lang=${lectureLangRef.current}` : ''
+      const txRes = await fetch(`${base}/functions/v1/transcribe?session_id=${encodeURIComponent(sessionId)}&chunk_index=${chunkIndex}${langHint}`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': blob.type || 'audio/webm' },
         body: blob,

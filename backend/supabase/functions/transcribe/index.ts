@@ -4,6 +4,43 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 const ALLOWED_ORIGINS = ['https://demist.app', 'https://www.demist.app', 'http://localhost:3000', 'http://localhost:3001']
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024 // 25 MB
 
+// What Whisper calls each lecture language the client can detect
+// (web/lib/lectureLanguage.ts). Also the allowlist for the `lang` parameter.
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'english', fr: 'french', nl: 'dutch', de: 'german', es: 'spanish', it: 'italian', pt: 'portuguese',
+}
+
+// Whisper invents filler phrases on silence
+const HALLUCINATION_PATTERNS = [
+  /^(\s*thank you[.!]?\s*)+$/i,
+  /^(\s*thanks for watching[.!]?\s*)+$/i,
+  /^(\s*you[.!]?\s*)+$/i,
+  /^(\s*bye[.!]?\s*)+$/i,
+  /subtitles by|subscribe to|amara\.org/i,
+  /^[\s.!?]*$/,
+]
+const isHallucination = (s: string) => HALLUCINATION_PATTERNS.some(re => re.test(s))
+
+// Duration-weighted mean of the per-segment average log probability, so a
+// long clear passage is not dragged under by one short mumble. Null when
+// the provider omits segments (Groq and OpenAI both return them for
+// verbose_json, but this must not become a hard dependency: a missing
+// value means "unknown", and unknown is treated as confident downstream
+// rather than silently suppressing every card).
+// deno-lint-ignore no-explicit-any
+function meanConfidence(data: any): number | null {
+  let weighted = 0
+  let totalDur = 0
+  for (const seg of Array.isArray(data?.segments) ? data.segments : []) {
+    const lp = typeof seg?.avg_logprob === 'number' ? seg.avg_logprob : null
+    if (lp === null) continue
+    const dur = Math.max(0.1, (Number(seg?.end) || 0) - (Number(seg?.start) || 0))
+    weighted += lp * dur
+    totalDur += dur
+  }
+  return totalDur > 0 ? weighted / totalDur : null
+}
+
 function corsHeaders(origin: string | null) {
   const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
   return {
@@ -60,6 +97,9 @@ serve(async (req) => {
     const sessionId = url.searchParams.get('session_id')
     const chunkIndexParam = url.searchParams.get('chunk_index')
     const chunkIndex = chunkIndexParam !== null ? Number(chunkIndexParam) : null
+    // The lecture's language so far, once the client has heard enough to tell.
+    const langParam = url.searchParams.get('lang') ?? ''
+    const lectureLang = Object.hasOwn(LANGUAGE_NAMES, langParam) ? langParam : null
 
     const contentType = req.headers.get('content-type') ?? 'audio/webm'
     const audioBytes = await req.arrayBuffer()
@@ -92,7 +132,7 @@ serve(async (req) => {
     } as const
     type Provider = keyof typeof PROVIDERS
 
-    const callWhisper = (p: Provider) => {
+    const callWhisper = (p: Provider, language?: string) => {
       const form = new FormData()
       form.append('file', file)
       form.append('model', PROVIDERS[p].model)
@@ -105,6 +145,7 @@ serve(async (req) => {
       // real terms the transcriber mangled, then the detector defined verbatim.
       // Costs nothing extra; the field is already computed.
       form.append('response_format', 'verbose_json')
+      if (language) form.append('language', language)
       return fetch(PROVIDERS[p].url, {
         method: 'POST',
         headers: { Authorization: `Bearer ${PROVIDERS[p].key ?? ''}` },
@@ -121,8 +162,9 @@ serve(async (req) => {
     let provider: Provider = GROQ_KEY ? 'groq' : 'openai'
     let response = await callWhisper(provider)
     if (!response.ok && provider === 'groq' && OPENAI_KEY && (response.status === 429 || response.status >= 500)) {
-      console.warn(`transcribe: groq ${response.status}, falling back to openai`)
-      await response.body?.cancel()
+      // The body names the limit that was hit (per hour or per day).
+      const reason = (await response.text().catch(() => '')).slice(0, 300)
+      console.warn(`transcribe: groq ${response.status}, falling back to openai: ${reason}`)
       provider = 'openai'
       response = await callWhisper(provider)
     }
@@ -142,29 +184,41 @@ serve(async (req) => {
       )
     }
 
-    const data = await response.json()
+    let data = await response.json()
+    let confidence = meanConfidence(data)
+    let calls = 1
+
+    // Whisper guesses the language afresh for every few seconds of audio, and on
+    // a distant voice it guesses wrong: 9 of 41 back-of-room English chunks came
+    // back as invented Welsh. When the guess disagrees with the lecture, ask
+    // again in the lecture's language and keep whichever it was surer of (word
+    // errors on that audio: 44.9% to 18.5%, 2026-12-15).
+    // Not simply forced on every chunk, because in a language class that turns
+    // real speech into the wrong language. For the same reason a chunk heard as
+    // English is always believed: retrying those rewrote real English as French.
+    const heard = String(data.language ?? '').toLowerCase()
+    if (lectureLang && heard && heard !== 'english' && heard !== LANGUAGE_NAMES[lectureLang] && String(data.text ?? '').trim()) {
+      try {
+        const retry = await callWhisper(provider, lectureLang)
+        if (retry.ok) {
+          calls = 2
+          const second = await retry.json()
+          const secondConfidence = meanConfidence(second)
+          const better = secondConfidence !== null && (confidence === null || secondConfidence > confidence)
+          if (better && !isHallucination(String(second.text ?? '').trim())) {
+            data = second
+            confidence = secondConfidence
+          }
+        } else {
+          await retry.body?.cancel()
+        }
+      } catch (e) {
+        // The first answer still stands.
+        console.warn('transcribe: language retry failed:', e)
+      }
+    }
     const text: string = data.text ?? ''
 
-    // Duration-weighted mean of the per-segment average log probability, so a
-    // long clear passage is not dragged under by one short mumble. Null when
-    // the provider omits segments (Groq and OpenAI both return them for
-    // verbose_json, but this must not become a hard dependency: a missing
-    // value means "unknown", and unknown is treated as confident downstream
-    // rather than silently suppressing every card).
-    let confidence: number | null = null
-    const segments = Array.isArray(data.segments) ? data.segments : []
-    if (segments.length) {
-      let weighted = 0
-      let totalDur = 0
-      for (const seg of segments) {
-        const lp = typeof seg?.avg_logprob === 'number' ? seg.avg_logprob : null
-        if (lp === null) continue
-        const dur = Math.max(0.1, (Number(seg?.end) || 0) - (Number(seg?.start) || 0))
-        weighted += lp * dur
-        totalDur += dur
-      }
-      if (totalDur > 0) confidence = weighted / totalDur
-    }
     // The confidence gate degrades silently by design: a null means "unknown"
     // and the renderer treats unknown as confident, so term detection is never
     // switched off by a provider quirk. The cost of that safety is that a
@@ -172,18 +226,9 @@ serve(async (req) => {
     // no symptom at all - exactly the failure mode this whole audit has been
     // about. So say it once per occurrence rather than never.
     if (confidence === null) {
-      console.warn(`transcribe: no usable avg_logprob (segments=${segments.length}, provider=${provider}); term detection will not be confidence-gated for this chunk`)
+      console.warn(`transcribe: no usable avg_logprob (provider=${provider}); term detection will not be confidence-gated for this chunk`)
     }
 
-    // Server-side hallucination filter: Whisper invents filler phrases on silence
-    const HALLUCINATION_PATTERNS = [
-      /^(\s*thank you[.!]?\s*)+$/i,
-      /^(\s*thanks for watching[.!]?\s*)+$/i,
-      /^(\s*you[.!]?\s*)+$/i,
-      /^(\s*bye[.!]?\s*)+$/i,
-      /subtitles by|subscribe to|amara\.org/i,
-      /^[\s.!?]*$/,
-    ]
     const collapseRepeats = (s: string): string => {
       const parts = s.split(/(?<=[.!?])\s+/)
       const out: string[] = []
@@ -196,7 +241,7 @@ serve(async (req) => {
       return out.join(' ')
     }
     let cleanText = collapseRepeats(text.trim())
-    if (HALLUCINATION_PATTERNS.some(re => re.test(cleanText))) cleanText = ''
+    if (isHallucination(cleanText)) cleanText = ''
 
     // Fire-and-forget usage logging: never block the response on this.
     // Billed seconds, not a guess: verbose_json carries the audio duration.
@@ -205,9 +250,9 @@ serve(async (req) => {
     // per second. The old flat "5s at $0.0002/min" logged roughly 1/6 of the
     // real Groq cost. Re-check console.groq.com/pricing if these change.
     const audioSeconds = Number(data.duration) > 0 ? Number(data.duration) : 5
-    const cost = provider === 'groq'
+    const cost = calls * (provider === 'groq'
       ? Math.max(10, audioSeconds) * (0.04 / 3600)
-      : audioSeconds * (0.006 / 60)
+      : audioSeconds * (0.006 / 60))
     supabase.from('usage_events').insert({
       user_id: user.id,
       event_type: 'transcribe',
