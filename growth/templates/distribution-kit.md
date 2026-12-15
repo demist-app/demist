@@ -9,7 +9,7 @@ Order: the first three matter most. Use one description everywhere, so assistant
 | Where | Why | Notes |
 |---|---|---|
 | AlternativeTo | Feeds "Otter alternatives", where we are named 0 times | Add Demist, then suggest it as an alternative to Otter, Genio, Turbolearn |
-| Product Hunt | Read by assistants and list writers | One launch only. Hold until Manni's launch event, then use January |
+| Product Hunt | Read by assistants and list writers | You only get one launch, so use the start of term in January |
 | SourceForge and Slashdot | One company, one form, two listings | Category: transcription, note-taking |
 | G2 or Capterra | Only useful with reviews | Wait until 3 users would write one |
 
@@ -19,7 +19,7 @@ Skip There's An AI For That, Futurepedia and topai.tools. They label Demist as t
 
 **Tagline (60 characters or fewer):** Understand your lecture while it is still happening
 
-**Short (about 160 characters):** A lecture app that writes down what is said, explains difficult words on screen as your lecturer says them, then writes your notes. Free on Windows and iPhone.
+**Short (about 160 characters):** A lecture app that writes down what is said, explains difficult words on screen as your lecturer says them, then writes your notes. Free on Windows.
 
 **Long:** Demist is for students who lose the thread in lectures. It writes the lecture down live, explains unfamiliar words on screen while the lecturer is still talking, and writes full notes when it ends. It builds flashcards from your own lectures, and an "I'm lost" button marks the moment so you can go back to it. In the Windows app, live lectures are transcribed on your own computer, so the audio is never uploaded. The Windows app understands lectures in English; the browser version also handles other languages. Made by Graceful Minds, a charity for neurodivergent young people.
 
@@ -45,7 +45,7 @@ Assistants quote your "Best Note Taking App for Students with ADHD in 2026" when
 
 I help make Demist, from the charity Graceful Minds. Most apps on lists like yours help after the lecture. Demist helps during it: a live transcript to glance back at when attention drifts, difficult words explained on screen as they are said, and an "I'm lost" button that marks the moment. Afterwards it writes the notes.
 
-It is free on Windows and iPhone. The Windows app works with lectures in English only. I can set you up with Pro if you would like to test it.
+It is free on Windows. The Windows app works with lectures in English only. I can set you up with Pro if you would like to test it.
 
 Thanks,
 Shivam Chopra
