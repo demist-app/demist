@@ -8,7 +8,7 @@
 import { useEffect } from 'react'
 import { capture } from '@/lib/analytics'
 import { MS_STORE_URL, MAC_SUPPORT_URL } from '@/lib/links'
-import type { TrialGateResult } from '@/lib/webTrial'
+import { FREE_LECTURE_MINUTES, type TrialGateResult } from '@/lib/webTrial'
 
 // Small inline icons, duplicated from landing-client.tsx rather than
 // imported from it: that file is a page, not a shared component module, and
@@ -46,8 +46,8 @@ export function TrialLimitModal({
   onUpgrade: () => void
 }) {
   useEffect(() => {
-    capture('web_trial_blocked', { platform: gate.platform })
-  }, [gate.platform])
+    capture('web_trial_blocked', { platform: gate.platform, kind: gate.kind ?? 'start' })
+  }, [gate.platform, gate.kind])
 
   const isMobile = gate.platform === 'mobile'
   const isMac = gate.platform === 'mac'
@@ -66,7 +66,7 @@ export function TrialLimitModal({
   const proLeads = isMac || isMobile
 
   const goPro = () => {
-    capture('trial_wall_pro_clicked', { platform: gate.platform })
+    capture('trial_wall_pro_clicked', { platform: gate.platform, kind: gate.kind ?? 'start' })
     onUpgrade()
   }
 
@@ -116,17 +116,17 @@ export function TrialLimitModal({
     >
       <div className="w-full max-w-md dark:bg-[#1a1328] bg-[#FFFFFF] border dark:border-white/[0.08] border-black/[0.12] rounded-[24px] p-6 space-y-4">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-[17px] font-bold dark:text-white text-gray-900 leading-snug">You&apos;ve used your free recordings in the browser</p>
+          <p className="text-[17px] font-bold dark:text-white text-gray-900 leading-snug">{gate.kind === 'lecture' ? `Your ${FREE_LECTURE_MINUTES} minutes are up` : 'You’ve used your free recordings in the browser'}</p>
           <button onClick={onClose} aria-label="Close" className="text-gray-500 hover:dark:text-white/60 hover:text-gray-900 text-[22px] leading-none shrink-0 mt-[-2px] transition-colors">×</button>
         </div>
 
         <p className="text-[13px] dark:text-white/60 text-gray-600 leading-relaxed">
-          {gate.reason} Your glossary, flashcards and history are all still here. There are two ways to keep going:
+          {gate.reason} {gate.kind === 'lecture' ? 'The words explained in this one are in your glossary.' : 'Your glossary, flashcards and history are all still here.'} There are two ways to record {gate.kind === 'lecture' ? 'whole lectures' : 'more'}:
         </p>
 
         <ul className="text-[13px] dark:text-white/60 text-gray-600 leading-relaxed space-y-1.5 pl-4 list-disc">
           <li>
-            <span className="dark:text-white text-gray-900 font-medium">Pro</span>: keep recording right here in the
+            <span className="dark:text-white text-gray-900 font-medium">Pro{gate.kind === 'lecture' ? ' subscription' : ''}</span>: keep recording right here in the
             browser with no limit, plus every lecture from your term kept for exams.
           </li>
           <li>

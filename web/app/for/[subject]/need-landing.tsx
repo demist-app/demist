@@ -123,11 +123,11 @@ export function NeedLanding({ page }: { page: NeedPage }) {
             <p className="dark:text-gray-400 text-gray-700">
               Live explanations, translation, your glossary and your flashcards are free, with no
               advertising, and so are full lecture notes for three lectures a month. Recording is free and
-              unlimited in the Windows and iPhone apps; in the browser, free accounts get three recordings.
+              unlimited in the Windows and iPhone apps; in the browser, free accounts get three recordings of up to ten minutes.
               Free accounts keep lecture history for three days. Demist Pro writes notes for every lecture,
               keeps every lecture and adds Anki export for{' '}
               {PRO_PRICE_TEXT.monthly} a month. New accounts get Pro free for their first 7 days,
-              with no card.
+              with no card; browser recordings stay at ten minutes each until you subscribe.
             </p>
           </section>
         </div>

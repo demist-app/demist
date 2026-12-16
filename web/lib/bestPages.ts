@@ -131,7 +131,7 @@ export const TOOLS: Record<ToolId, { name: string; price: string; runsOn: string
 }
 
 // Demist's own limits, said the same way on every page.
-const DEMIST_LIMITS = 'The Windows app transcribes lectures in English and needs an internet connection to start. It is not a certified captioning service, and explanations are generated automatically, so they can be wrong. Full notes are 3 lectures a month on the free plan.'
+const DEMIST_LIMITS = 'The Windows app transcribes lectures in English and needs an internet connection to start. It is not a certified captioning service, and explanations are generated automatically, so they can be wrong. Full notes are 3 lectures a month on the free plan, and free recordings in the browser stop at 10 minutes.'
 
 export const BEST_PAGES_REVIEWED = '2026-11-27'
 

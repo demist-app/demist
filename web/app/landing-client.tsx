@@ -952,7 +952,8 @@ export default function LandingClient() {
                 Full notes for every lecture, every lecture from your term kept and sorted by
                 module, listening back to your lectures in the Windows app, recording in the browser
                 with no limit and Anki export. New accounts get Pro free for their first 7 days,
-                with no card. Live definitions, your glossary, flashcards and 3 sets of lecture
+                with no card; browser recordings are up to 10 minutes each until you subscribe. Live
+                definitions, your glossary, flashcards and 3 sets of lecture
                 notes a month stay free.
               </p>
               <button

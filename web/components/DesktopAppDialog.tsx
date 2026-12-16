@@ -23,9 +23,11 @@ const POINTS = [
   'Your lecture audio never leaves it',
 ]
 
-export function DesktopAppDialog({ onContinueInBrowser, onClose }: {
+export function DesktopAppDialog({ onContinueInBrowser, onClose, browserMinutes }: {
   onContinueInBrowser: () => void
   onClose: () => void
+  // Set when this person's browser recordings are cut short (lib/webTrial.ts).
+  browserMinutes?: number
 }) {
   useEffect(() => { capture('desktop_push_shown', { placement: 'record_button' }) }, [])
 
@@ -95,7 +97,7 @@ export function DesktopAppDialog({ onContinueInBrowser, onClose }: {
           onClick={() => { capture('desktop_push_continue_web'); onContinueInBrowser() }}
           className="w-full py-3 rounded-2xl text-[14px] font-medium dark:bg-white/[0.04] bg-[#F1EEF7] border dark:border-white/[0.07] border-black/[0.10] dark:text-gray-300 text-gray-700 active:scale-[0.97] transition-all"
         >
-          Record in the browser this time
+          Record in the browser this time{browserMinutes ? ` (up to ${browserMinutes} minutes)` : ''}
         </button>
       </div>
     </div>

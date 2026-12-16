@@ -393,7 +393,7 @@ export default function Onboarding() {
             <p className="text-[12px] dark:text-gray-600 text-gray-500 mt-8 leading-relaxed text-center">
               {isTrial && daysLeft !== null && <>Your first {daysLeft} days are Pro, free and with no card. </>}
               Live definitions, your glossary and flashcards are free. Recording is free and
-              unlimited in the Windows app; in the browser, free accounts get 3 recordings.
+              unlimited in the Windows app; in the browser, free recordings are up to 10 minutes each.
               Free accounts keep lecture history for {FREE_HISTORY_DAYS} days; Pro keeps everything.
             </p>
           </div>

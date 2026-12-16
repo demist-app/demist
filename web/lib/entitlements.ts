@@ -51,6 +51,7 @@ export function useEntitlements() {
   return {
     plan: ent.plan,
     source: ent.source,
+    org: ent.org ?? null,
     limits: limitsFor(ent.plan, createdAt),
     // What free keeps for THIS account (3 or 7 days), also while on Pro: the
     // trial-ending notice says what will lock.

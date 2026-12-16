@@ -61,7 +61,7 @@ export const LANDING: Record<string, LandingCopy> = {
     ],
     faqTitle: 'Questions fréquentes',
     faq: [
-      ['Est-ce que Demist est gratuit ?', 'L’essentiel, oui : les explications en direct, le glossaire, les fiches et les notes de 3 cours par mois. Les 7 premiers jours, tu as Demist Pro sans carte bancaire, avec jusqu’à 5 heures d’enregistrement dans le navigateur. Ensuite, un compte gratuit permet 3 enregistrements dans le navigateur. Demist Pro lève cette limite et rédige les notes de chaque cours, pour {m} par mois ou {y} par an.'],
+      ['Est-ce que Demist est gratuit ?', 'L’essentiel, oui : les explications en direct, le glossaire, les fiches et les notes de 3 cours par mois. Les 7 premiers jours, tu as Demist Pro sans carte bancaire, avec jusqu’à 5 heures d’enregistrement dans le navigateur. Ensuite, un compte gratuit permet 3 enregistrements dans le navigateur. Sans abonnement, chaque enregistrement dans le navigateur dure 10 minutes au maximum. Demist Pro lève cette limite et rédige les notes de chaque cours, pour {m} par mois ou {y} par an.'],
       ['Quelles langues sont reconnues ?', 'Le français, l’anglais, l’espagnol, l’italien, l’allemand et des dizaines d’autres. Demist reconnaît la langue du cours et écrit les explications et les notes dans cette langue.'],
       ['Faut-il installer quelque chose ?', 'Non, tout fonctionne dans le navigateur. Il existe aussi une application Windows gratuite, mais pour l’instant elle ne comprend que les cours en anglais.'],
       ['Les menus sont-ils en français ?', 'Pas encore. Les menus de l’application sont en anglais, mais la transcription, les explications et les notes sont dans la langue de ton cours.'],
@@ -96,7 +96,7 @@ export const LANDING: Record<string, LandingCopy> = {
     ],
     faqTitle: 'Preguntas frecuentes',
     faq: [
-      ['¿Demist es gratis?', 'Lo principal, sí: las explicaciones en directo, el glosario, las tarjetas y los apuntes de 3 clases al mes. Los primeros 7 días tienes Demist Pro sin tarjeta, con hasta 5 horas de grabación en el navegador. Después, una cuenta gratuita permite 3 grabaciones en el navegador. Demist Pro quita ese límite y escribe los apuntes de todas las clases, por {m} al mes o {y} al año.'],
+      ['¿Demist es gratis?', 'Lo principal, sí: las explicaciones en directo, el glosario, las tarjetas y los apuntes de 3 clases al mes. Los primeros 7 días tienes Demist Pro sin tarjeta, con hasta 5 horas de grabación en el navegador. Después, una cuenta gratuita permite 3 grabaciones en el navegador. Sin suscripción, cada grabación en el navegador dura 10 minutos como máximo. Demist Pro quita ese límite y escribe los apuntes de todas las clases, por {m} al mes o {y} al año.'],
       ['¿Qué idiomas reconoce?', 'Español, inglés, francés, italiano, portugués y decenas más. Demist reconoce el idioma de la clase y escribe las explicaciones y los apuntes en ese idioma.'],
       ['¿Hay que instalar algo?', 'No, todo funciona en el navegador. También hay una aplicación gratuita para Windows, pero por ahora solo entiende clases en inglés.'],
       ['¿Los menús están en español?', 'Todavía no. Los menús de la aplicación están en inglés, pero la transcripción, las explicaciones y los apuntes salen en el idioma de tu clase.'],
@@ -131,7 +131,7 @@ export const LANDING: Record<string, LandingCopy> = {
     ],
     faqTitle: 'Domande frequenti',
     faq: [
-      ['Demist è gratis?', 'La parte principale sì: spiegazioni in tempo reale, glossario, flashcard e appunti per 3 lezioni al mese. Nei primi 7 giorni hai Demist Pro senza carta, con un massimo di 5 ore di registrazione nel browser. Dopo, un account gratuito permette 3 registrazioni nel browser. Demist Pro toglie questo limite e scrive gli appunti di ogni lezione, a {m} al mese o {y} all’anno.'],
+      ['Demist è gratis?', 'La parte principale sì: spiegazioni in tempo reale, glossario, flashcard e appunti per 3 lezioni al mese. Nei primi 7 giorni hai Demist Pro senza carta, con un massimo di 5 ore di registrazione nel browser. Dopo, un account gratuito permette 3 registrazioni nel browser. Senza abbonamento, ogni registrazione nel browser dura al massimo 10 minuti. Demist Pro toglie questo limite e scrive gli appunti di ogni lezione, a {m} al mese o {y} all’anno.'],
       ['Quali lingue riconosce?', 'Italiano, inglese, francese, spagnolo, tedesco e decine di altre. Demist riconosce la lingua della lezione e scrive spiegazioni e appunti in quella lingua.'],
       ['Bisogna installare qualcosa?', 'No, funziona tutto nel browser. Esiste anche un’app gratuita per Windows, ma per ora capisce solo lezioni in inglese.'],
       ['I menu sono in italiano?', 'Non ancora. I menu dell’app sono in inglese, ma trascrizione, spiegazioni e appunti sono nella lingua della tua lezione.'],
@@ -166,7 +166,7 @@ export const LANDING: Record<string, LandingCopy> = {
     ],
     faqTitle: 'Häufige Fragen',
     faq: [
-      ['Ist Demist kostenlos?', 'Im Kern ja: Erklärungen in Echtzeit, Glossar, Karteikarten und Notizen für 3 Vorlesungen im Monat. In den ersten 7 Tagen hast du Demist Pro ohne Kreditkarte, mit bis zu 5 Stunden Aufnahme im Browser. Danach sind mit einem kostenlosen Konto 3 Aufnahmen im Browser möglich. Demist Pro hebt diese Grenze auf und schreibt Notizen zu jeder Vorlesung, für {m} im Monat oder {y} im Jahr.'],
+      ['Ist Demist kostenlos?', 'Im Kern ja: Erklärungen in Echtzeit, Glossar, Karteikarten und Notizen für 3 Vorlesungen im Monat. In den ersten 7 Tagen hast du Demist Pro ohne Kreditkarte, mit bis zu 5 Stunden Aufnahme im Browser. Danach sind mit einem kostenlosen Konto 3 Aufnahmen im Browser möglich. Ohne Abo dauert jede Aufnahme im Browser höchstens 10 Minuten. Demist Pro hebt diese Grenze auf und schreibt Notizen zu jeder Vorlesung, für {m} im Monat oder {y} im Jahr.'],
       ['Welche Sprachen werden erkannt?', 'Deutsch, Englisch, Französisch, Spanisch, Italienisch und Dutzende weitere. Demist erkennt die Sprache der Vorlesung und schreibt Erklärungen und Notizen in dieser Sprache.'],
       ['Muss ich etwas installieren?', 'Nein, alles läuft im Browser. Es gibt auch eine kostenlose Windows-App, sie versteht aber bisher nur Vorlesungen auf Englisch.'],
       ['Sind die Menüs auf Deutsch?', 'Noch nicht. Die Menüs der App sind auf Englisch, aber Mitschrift, Erklärungen und Notizen sind in der Sprache deiner Vorlesung.'],
@@ -201,7 +201,7 @@ export const LANDING: Record<string, LandingCopy> = {
     ],
     faqTitle: 'Perguntas frequentes',
     faq: [
-      ['O Demist é grátis?', 'O essencial, sim: explicações em tempo real, glossário, cartões e notas de 3 aulas por mês. Nos primeiros 7 dias tem o Demist Pro sem cartão, com até 5 horas de gravação no navegador. Depois, uma conta gratuita permite 3 gravações no navegador. O Demist Pro retira esse limite e escreve as notas de todas as aulas, por {m} por mês ou {y} por ano.'],
+      ['O Demist é grátis?', 'O essencial, sim: explicações em tempo real, glossário, cartões e notas de 3 aulas por mês. Nos primeiros 7 dias tem o Demist Pro sem cartão, com até 5 horas de gravação no navegador. Depois, uma conta gratuita permite 3 gravações no navegador. Sem subscrição, cada gravação no navegador dura no máximo 10 minutos. O Demist Pro retira esse limite e escreve as notas de todas as aulas, por {m} por mês ou {y} por ano.'],
       ['Que línguas reconhece?', 'Português, inglês, espanhol, francês, italiano e dezenas de outras. O Demist reconhece a língua da aula e escreve as explicações e as notas nessa língua.'],
       ['É preciso instalar alguma coisa?', 'Não, tudo funciona no navegador. Há também uma aplicação gratuita para Windows, mas por agora só entende aulas em inglês.'],
       ['Os menus estão em português?', 'Ainda não. Os menus da aplicação estão em inglês, mas a transcrição, as explicações e as notas saem na língua da sua aula.'],
@@ -236,7 +236,7 @@ export const LANDING: Record<string, LandingCopy> = {
     ],
     faqTitle: 'Veelgestelde vragen',
     faq: [
-      ['Is Demist gratis?', 'De kern wel: live uitleg, je begrippenlijst, flashcards en aantekeningen voor 3 colleges per maand. De eerste 7 dagen heb je Demist Pro zonder betaalkaart, met maximaal 5 uur opname in de browser. Daarna kun je met een gratis account 3 opnames in de browser maken. Demist Pro haalt die grens weg en schrijft aantekeningen voor elk college, voor {m} per maand of {y} per jaar.'],
+      ['Is Demist gratis?', 'De kern wel: live uitleg, je begrippenlijst, flashcards en aantekeningen voor 3 colleges per maand. De eerste 7 dagen heb je Demist Pro zonder betaalkaart, met maximaal 5 uur opname in de browser. Daarna kun je met een gratis account 3 opnames in de browser maken. Zonder abonnement duurt elke opname in de browser maximaal 10 minuten. Demist Pro haalt die grens weg en schrijft aantekeningen voor elk college, voor {m} per maand of {y} per jaar.'],
       ['Welke talen herkent het?', 'Nederlands, Engels, Frans, Duits, Spaans en tientallen andere. Demist herkent de taal van het college en schrijft de uitleg en aantekeningen in die taal.'],
       ['Moet ik iets installeren?', 'Nee, alles werkt in de browser. Er is ook een gratis Windows-app, maar die begrijpt voorlopig alleen Engelstalige colleges.'],
       ['Zijn de menu’s in het Nederlands?', 'Nog niet. De menu’s van de app zijn in het Engels, maar de tekst, uitleg en aantekeningen zijn in de taal van je college.'],
@@ -271,7 +271,7 @@ export const LANDING: Record<string, LandingCopy> = {
     ],
     faqTitle: 'Częste pytania',
     faq: [
-      ['Czy Demist jest darmowy?', 'W podstawowym zakresie tak: wyjaśnienia na żywo, słowniczek, fiszki i notatki z 3 wykładów miesięcznie. Przez pierwsze 7 dni masz Demist Pro bez podawania karty, z limitem 5 godzin nagrań w przeglądarce. Potem darmowe konto pozwala na 3 nagrania w przeglądarce. Demist Pro znosi ten limit i tworzy notatki z każdego wykładu, za {m} miesięcznie lub {y} rocznie.'],
+      ['Czy Demist jest darmowy?', 'W podstawowym zakresie tak: wyjaśnienia na żywo, słowniczek, fiszki i notatki z 3 wykładów miesięcznie. Przez pierwsze 7 dni masz Demist Pro bez podawania karty, z limitem 5 godzin nagrań w przeglądarce. Potem darmowe konto pozwala na 3 nagrania w przeglądarce. Bez subskrypcji każde nagranie w przeglądarce trwa maksymalnie 10 minut. Demist Pro znosi ten limit i tworzy notatki z każdego wykładu, za {m} miesięcznie lub {y} rocznie.'],
       ['Jakie języki rozpoznaje?', 'Polski, angielski, niemiecki, francuski, hiszpański i dziesiątki innych. Demist rozpoznaje język wykładu i w tym języku pisze wyjaśnienia oraz notatki.'],
       ['Czy trzeba coś instalować?', 'Nie, wszystko działa w przeglądarce. Jest też darmowa aplikacja na Windows, ale na razie rozumie tylko wykłady po angielsku.'],
       ['Czy menu jest po polsku?', 'Jeszcze nie. Menu aplikacji jest po angielsku, ale zapis, wyjaśnienia i notatki są w języku twojego wykładu.'],
@@ -306,7 +306,7 @@ export const LANDING: Record<string, LandingCopy> = {
     ],
     faqTitle: 'Συχνές ερωτήσεις',
     faq: [
-      ['Είναι δωρεάν το Demist;', 'Τα βασικά, ναι: οι εξηγήσεις σε πραγματικό χρόνο, το γλωσσάρι, οι κάρτες και οι σημειώσεις για 3 διαλέξεις τον μήνα. Τις πρώτες 7 ημέρες έχεις το Demist Pro χωρίς κάρτα, με έως 5 ώρες ηχογράφησης στον browser. Μετά, ένας δωρεάν λογαριασμός επιτρέπει 3 ηχογραφήσεις στον browser. Το Demist Pro καταργεί αυτό το όριο και γράφει σημειώσεις για κάθε διάλεξη, με {m} τον μήνα ή {y} τον χρόνο.'],
+      ['Είναι δωρεάν το Demist;', 'Τα βασικά, ναι: οι εξηγήσεις σε πραγματικό χρόνο, το γλωσσάρι, οι κάρτες και οι σημειώσεις για 3 διαλέξεις τον μήνα. Τις πρώτες 7 ημέρες έχεις το Demist Pro χωρίς κάρτα, με έως 5 ώρες ηχογράφησης στον browser. Μετά, ένας δωρεάν λογαριασμός επιτρέπει 3 ηχογραφήσεις στον browser. Χωρίς συνδρομή, κάθε ηχογράφηση στον browser διαρκεί έως 10 λεπτά. Το Demist Pro καταργεί αυτό το όριο και γράφει σημειώσεις για κάθε διάλεξη, με {m} τον μήνα ή {y} τον χρόνο.'],
       ['Ποιες γλώσσες αναγνωρίζει;', 'Ελληνικά, αγγλικά, γαλλικά, γερμανικά, ιταλικά και δεκάδες άλλες. Το Demist αναγνωρίζει τη γλώσσα της διάλεξης και γράφει τις εξηγήσεις και τις σημειώσεις σε αυτή.'],
       ['Πρέπει να εγκαταστήσω κάτι;', 'Όχι, όλα λειτουργούν στον browser. Υπάρχει και δωρεάν εφαρμογή για Windows, αλλά προς το παρόν καταλαβαίνει μόνο διαλέξεις στα αγγλικά.'],
       ['Είναι τα μενού στα ελληνικά;', 'Όχι ακόμα. Τα μενού της εφαρμογής είναι στα αγγλικά, αλλά το κείμενο, οι εξηγήσεις και οι σημειώσεις είναι στη γλώσσα της διάλεξής σου.'],
@@ -341,7 +341,7 @@ export const LANDING: Record<string, LandingCopy> = {
     ],
     faqTitle: 'Sık sorulan sorular',
     faq: [
-      ['Demist ücretsiz mi?', 'Temel özellikler ücretsiz: canlı açıklamalar, sözlük, kartlar ve ayda 3 ders için not. İlk 7 gün kart bilgisi vermeden Demist Pro’yu kullanırsın, tarayıcıda en fazla 5 saat kayıtla. Sonrasında ücretsiz hesapla tarayıcıda 3 kayıt yapılabilir. Demist Pro bu sınırı kaldırır ve her ders için not hazırlar. Fiyatı ayda {m} veya yılda {y}.'],
+      ['Demist ücretsiz mi?', 'Temel özellikler ücretsiz: canlı açıklamalar, sözlük, kartlar ve ayda 3 ders için not. İlk 7 gün kart bilgisi vermeden Demist Pro’yu kullanırsın, tarayıcıda en fazla 5 saat kayıtla. Sonrasında ücretsiz hesapla tarayıcıda 3 kayıt yapılabilir. Abonelik olmadan tarayıcıdaki her kayıt en fazla 10 dakika sürer. Demist Pro bu sınırı kaldırır ve her ders için not hazırlar. Fiyatı ayda {m} veya yılda {y}.'],
       ['Hangi dilleri tanıyor?', 'Türkçe, İngilizce, Almanca, Fransızca, İspanyolca ve onlarca dil daha. Demist dersin dilini tanır, açıklamaları ve notları o dilde yazar.'],
       ['Bir şey kurmam gerekiyor mu?', 'Hayır, her şey tarayıcıda çalışır. Ücretsiz bir Windows uygulaması da var, ama şimdilik yalnızca İngilizce dersleri anlıyor.'],
       ['Menüler Türkçe mi?', 'Henüz değil. Uygulamanın menüleri İngilizce, ama metin, açıklamalar ve notlar dersinin dilinde olur.'],
@@ -376,7 +376,7 @@ export const LANDING: Record<string, LandingCopy> = {
     ],
     faqTitle: 'Întrebări frecvente',
     faq: [
-      ['Este Demist gratuit?', 'În esență, da: explicațiile în timp real, glosarul, cardurile și notițele pentru 3 cursuri pe lună. În primele 7 zile ai Demist Pro fără card, cu până la 5 ore de înregistrare în browser. Apoi, un cont gratuit permite 3 înregistrări în browser. Demist Pro elimină această limită și scrie notițe pentru fiecare curs, cu {m} pe lună sau {y} pe an.'],
+      ['Este Demist gratuit?', 'În esență, da: explicațiile în timp real, glosarul, cardurile și notițele pentru 3 cursuri pe lună. În primele 7 zile ai Demist Pro fără card, cu până la 5 ore de înregistrare în browser. Apoi, un cont gratuit permite 3 înregistrări în browser. Fără abonament, fiecare înregistrare în browser durează cel mult 10 minute. Demist Pro elimină această limită și scrie notițe pentru fiecare curs, cu {m} pe lună sau {y} pe an.'],
       ['Ce limbi recunoaște?', 'Română, engleză, franceză, germană, italiană și zeci de alte limbi. Demist recunoaște limba cursului și scrie explicațiile și notițele în acea limbă.'],
       ['Trebuie să instalez ceva?', 'Nu, totul funcționează în browser. Există și o aplicație gratuită pentru Windows, dar deocamdată înțelege doar cursuri în engleză.'],
       ['Meniurile sunt în română?', 'Încă nu. Meniurile aplicației sunt în engleză, dar transcrierea, explicațiile și notițele sunt în limba cursului tău.'],

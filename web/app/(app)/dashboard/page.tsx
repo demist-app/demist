@@ -23,6 +23,7 @@ import { TrialLimitModal } from '@/components/TrialLimitModal'
 import { DesktopAppDialog } from '@/components/DesktopAppDialog'
 import { useComfort } from '@/lib/comfortPrefs'
 import { detectDesktopPlatform, isMobileUA } from '@/lib/platform'
+import { FREE_LECTURE_MINUTES } from '@/lib/webTrial'
 import { TranscriptBilingual } from '@/components/TranscriptBilingual'
 import { BrandMark } from '@/components/BrandMark'
 import { ReadAloudButton } from '@/components/ReadAloudButton'
@@ -78,7 +79,7 @@ export default function Dashboard() {
     recordingError, recordingWarning, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
     sentences, translatedSentences, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
     sessionSubjectRef, recentSubjects, addRecentSubject, paywall, setPaywall,
-    webTrialBlocked, setWebTrialBlocked, webTrialRemaining, localTranslate, liveTranslateAvailable, translationReady,
+    webTrialBlocked, setWebTrialBlocked, webTrialRemaining, webLectureCapped, localTranslate, liveTranslateAvailable, translationReady,
     nativeModelsReady, engineCheckSince, nativeModelProgress, nativeModelsError, retryNativeModelPreload,
     vizAnalyserRef, chunkPeakRef, startRecording, stopRecording, dismissTerm, pinTerm, markKnown,
     retrySessionSummarize, toggleExpandSession, lostMarks, markLost,
@@ -130,6 +131,7 @@ export default function Dashboard() {
     const inDesktopApp = isElectronNative() || /Electron\//.test(navigator.userAgent)
     setIsWindowsWeb(!inDesktopApp && !isMobileUA() && detectDesktopPlatform() === 'windows')
   }, [])
+  const limitSheetOpen = !!webTrialBlocked || paywall === 'web_trial_limit'
   const [showSample, setShowSample] = useState(false)
   // Decided once as each recording starts, so the guide does not appear or
   // vanish mid-recording as the recent list refreshes (components/FirstRecordingGuide.tsx).
@@ -424,7 +426,7 @@ export default function Dashboard() {
         {isRecording ? (
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-            <span className="font-mono text-[17px] tabular-nums">{fmtTime(elapsed)}</span>
+            <span className="font-mono text-[17px] tabular-nums">{fmtTime(elapsed)}{webLectureCapped && <span className="text-[12px] dark:text-white/50 text-gray-500"> of {fmtTime(FREE_LECTURE_MINUTES * 60)}</span>}</span>
           </div>
         ) : (
           <Link href="/dashboard" aria-label="Demist home" className="active:scale-[0.97] transition-transform duration-150"><BrandMark /></Link>
@@ -522,7 +524,7 @@ export default function Dashboard() {
             <div className="shrink-0 flex flex-col items-center justify-center pt-8 pb-2 relative z-10">
               <div className="hidden sm:flex items-center gap-2 mb-6">
                 <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                <span className="font-mono text-[20px] tabular-nums">{fmtTime(elapsed)}</span>
+                <span className="font-mono text-[20px] tabular-nums">{fmtTime(elapsed)}{webLectureCapped && <span className="text-[12px] dark:text-white/50 text-gray-500"> of {fmtTime(FREE_LECTURE_MINUTES * 60)}</span>}</span>
               </div>
 
               {capturedTabTitle && (
@@ -772,9 +774,11 @@ export default function Dashboard() {
                   <p className="text-gray-600 text-[13px] mt-1.5">Tap the mic before your next lecture</p>
                   {/* Quiet, shown before the wall rather than as an ambush -
                       null on desktop/Linux/mobile, where there's no cap. */}
-                  {webTrialRemaining !== null && (
-                    <p className="text-gray-500 text-[11px] mt-1">
-                      {webTrialRemaining} free browser recording{webTrialRemaining === 1 ? '' : 's'} left
+                  {(webTrialRemaining !== null || webLectureCapped) && (
+                    <p className="text-gray-500 dark:text-white/50 text-[12px] mt-1 text-center max-w-[300px]">
+                      {webTrialRemaining !== null
+                        ? <>{webTrialRemaining} free browser recording{webTrialRemaining === 1 ? '' : 's'} left{webLectureCapped && `, up to ${FREE_LECTURE_MINUTES} minutes each`}</>
+                        : `Until you subscribe, browser recordings are up to ${FREE_LECTURE_MINUTES} minutes each`}
                     </p>
                   )}
                 </>
@@ -1073,6 +1077,7 @@ export default function Dashboard() {
 
       {showDesktopPush && (
         <DesktopAppDialog
+          browserMinutes={webLectureCapped ? FREE_LECTURE_MINUTES : undefined}
           onClose={() => setShowDesktopPush(false)}
           onContinueInBrowser={() => { setShowDesktopPush(false); beginRecordingFlow() }}
         />
@@ -1109,11 +1114,12 @@ export default function Dashboard() {
 
       {paywall && <PaywallModal source={paywall} onClose={() => setPaywall(null)} />}
 
-      {/* End-of-session flashcard review */}
-      {reviewTerms && <SessionReview terms={reviewTerms} sessionId={reviewSessionId} onClose={() => setReviewTerms(null)} />}
-      {sessionSummary && <SessionSummary outcome={sessionSummary} captureMode={captureMode} onClose={() => setSessionSummary(null)} />}
+      {/* End-of-session flashcard review. Waits for the free-limit message and
+          its Pro sheet: the lecture may still be going on. */}
+      {reviewTerms && !limitSheetOpen && <SessionReview terms={reviewTerms} sessionId={reviewSessionId} onClose={() => setReviewTerms(null)} />}
+      {sessionSummary && !limitSheetOpen && <SessionSummary outcome={sessionSummary} captureMode={captureMode} onClose={() => setSessionSummary(null)} />}
       {/* Last in line: only once every other end-of-session sheet has closed. */}
-      {surveyDue && !reviewTerms && !sessionSummary && !paywall && !isRecording && (
+      {surveyDue && !reviewTerms && !sessionSummary && !paywall && !webTrialBlocked && !isRecording && (
         <SurveyModal onClose={() => setSurveyDue(false)} />
       )}
 

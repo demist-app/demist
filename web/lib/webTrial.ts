@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { fetchEntitlement, LIMITS } from '@/lib/entitlements'
+import { fetchEntitlement, resolveEntitlement, LIMITS, type Entitlement, type SubscriptionRow } from '@/lib/entitlements'
 import { isElectronNative } from '@/lib/electronNative'
 import { detectDesktopPlatform, isMobileUA, type DesktopPlatform } from '@/lib/platform'
 
@@ -35,12 +35,55 @@ export const WEB_TRIAL_RECORDING_LIMIT = 3
 // browser recording, then the same wall (2026-12-15: we stay on Groq's free
 // tier, so extra chunks fall back to OpenAI at about $0.36 an hour). That
 // bounds one free week at about $1.80. Nobody had passed 3 hours in 30 days
-// when this was set. Paid Pro has no limit, and a lecture in progress is never
-// cut off: this is only checked when a recording or import starts.
+// when this was set. Paid Pro has no limit. Only checked when a recording or
+// import starts; the limit on a lecture in progress is FREE_LECTURE_MINUTES.
 // Counted in transcribe calls, the thing that costs money: one per ~7.7s of
 // speech, measured 2026-12-15 (so quiet stretches do not count).
 export const FREE_WEEK_WEB_HOURS = 5
 const FREE_WEEK_WEB_CALLS = Math.round(FREE_WEEK_WEB_HOURS * 3600 / 7.7)
+
+// A free browser recording stops here, saved like any other (2026-12-16, the
+// user's decision). Groq's free tier was cut to 100 requests a day for the
+// whole account, so nearly all browser recording now runs on OpenAI at about
+// $0.36 an hour, and until then every hour of it came from people who do not
+// pay. On the 60 days before, this would have taken 46 hours down to 12 and
+// stopped 56 of 137 lectures early.
+// Applies during the free week too, since that is when most of it happens.
+export const FREE_LECTURE_MINUTES = 10
+export const FREE_LECTURE_WARN_MINUTES = 8
+
+/** Does FREE_LECTURE_MINUTES apply to this person here? Paid and gifted Pro,
+ *  internal testers and the desktop app are never cut off. */
+export function lectureCapped(ent: Pick<Entitlement, 'source' | 'org'>, exempt: boolean): boolean {
+  if (!WEB_TRIAL_ENABLED || isElectronNative() || exempt) return false
+  return ent.source === 'free' || ent.source === 'trial' || !!ent.org
+}
+
+/**
+ * The same question asked of the database, shortly before a lecture would be
+ * stopped. Any failed read answers "not capped": cutting off someone who pays
+ * because of a bad connection is far worse than a longer free recording.
+ * (fetchEntitlement cannot be used: it reads a failed query as "free".)
+ */
+export async function confirmLectureCapped(supabase: SupabaseClient, userId: string): Promise<boolean> {
+  try {
+    const [sub, profile, auth] = await Promise.all([
+      supabase.from('subscriptions').select('*').eq('user_id', userId).maybeSingle(),
+      supabase.from('profiles').select('web_trial_exempt').eq('id', userId).maybeSingle(),
+      supabase.auth.getSession(),
+    ])
+    if (sub.error || profile.error || !auth.data.session) return false
+    const ent = resolveEntitlement(sub.data as SubscriptionRow | null, auth.data.session.user.created_at ?? null)
+    return lectureCapped(ent, !!profile.data?.web_trial_exempt)
+  } catch {
+    return false
+  }
+}
+
+/** Where the modal can send this visitor. */
+export function trialPlatform(): TrialPlatform | undefined {
+  return isMobileUA() ? 'mobile' : detectDesktopPlatform() ?? undefined
+}
 
 // 'mobile' is not a DesktopPlatform (there is no phone build to send anyone
 // to) but it IS a distinct wall: the CTA has to say "on your laptop" rather
@@ -75,6 +118,9 @@ export function trialRemaining(sessionCount: number, exempt: boolean): number | 
 export interface TrialGateResult {
   allowed: boolean
   reason?: string
+  // 'lecture': this recording was just stopped at FREE_LECTURE_MINUTES.
+  // Otherwise a new recording was refused.
+  kind?: 'lecture'
   remaining?: number
   platform?: TrialPlatform
 }

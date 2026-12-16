@@ -20,7 +20,7 @@ import { capture, reportError, identify, reportWriteFailure } from '@/lib/analyt
 import { requestWakeLock, releaseWakeLock, reacquireWakeLockOnVisibility, wakeLockSupported } from '@/lib/wakeLock'
 import { startTabCapture } from '@/lib/tabCapture'
 import { checkRecordingLimit } from '@/lib/subscription'
-import { checkWebTrialLimit, trialRemaining, type TrialGateResult } from '@/lib/webTrial'
+import { checkWebTrialLimit, confirmLectureCapped, lectureCapped, trialPlatform, trialRemaining, FREE_LECTURE_MINUTES, FREE_LECTURE_WARN_MINUTES, type TrialGateResult } from '@/lib/webTrial'
 import { detectDesktopPlatform, isMobileUA } from '@/lib/platform'
 import { useEntitlements, fetchEntitlement, LIMITS, limitsFor } from '@/lib/entitlements'
 import { useNativeTranslate } from '@/lib/useNativeTranslate'
@@ -43,7 +43,7 @@ import { runEngineCheck, engineCheckSupported } from '@/lib/engineCheck'
 // Why a recording ended (recording_stopped.end_reason). One value per stop
 // path, so a closed tab or an expired sign-in never reads as a student
 // choosing to stop. Added 2026-11-30 for the first-lecture report.
-export const STOP_REASONS = ['user_stop', 'extension_stop', 'page_unload', 'auth_expired', 'mic_lost', 'share_ended', 'max_length', 'native_fatal', 'source_switch'] as const
+export const STOP_REASONS = ['user_stop', 'extension_stop', 'page_unload', 'auth_expired', 'mic_lost', 'share_ended', 'max_length', 'free_limit', 'native_fatal', 'source_switch'] as const
 export type StopReason = typeof STOP_REASONS[number]
 
 export type CaptureMode = 'microphone' | 'tab'
@@ -296,6 +296,8 @@ interface RecordingSessionValue {
   webTrialBlocked: TrialGateResult | null
   setWebTrialBlocked: (v: TrialGateResult | null) => void
   webTrialRemaining: number | null
+  // Free browser recordings stop at FREE_LECTURE_MINUTES; shown before and during.
+  webLectureCapped: boolean
   localTranslate: ReturnType<typeof useNativeTranslate>
   localTranslateUsable: () => boolean
   liveTranslateAvailable: boolean
@@ -411,7 +413,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   // typed last) suppressing genuine multi-subject use (a double major, a
   // high schooler with several classes) rather than nobody needing it.
   const [recentSubjects, setRecentSubjects] = useState<string[]>([])
-  const { limits, isPro, loaded: entitlementsLoaded } = useEntitlements()
+  const { limits, isPro, source: planSource, org: planOrg, loaded: entitlementsLoaded } = useEntitlements()
   // Listen back (lib/lectureAudio.ts): Pro decides whether a lecture's audio
   // is recorded at all, read at the moment recording starts.
   const isProRef = useRef(isPro)
@@ -498,6 +500,8 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   const userIdRef = useRef<string | null>(null)
   const totalSessionCountRef = useRef(0)
   const webTrialExemptRef = useRef(false)
+  const [webTrialExempt, setWebTrialExempt] = useState(false)
+  const webLectureCapped = entitlementsLoaded && lectureCapped({ source: planSource, org: planOrg }, webTrialExempt)
   useEffect(() => {
     if (!entitlementsLoaded) return
     setWebTrialRemaining(prev => prev === null && !limits.webRecordingUnlimited && !webTrialExemptRef.current
@@ -1029,6 +1033,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       // mobile was capped, and it was never recomputed after a recording, so
       // it still read "3 left" once you had used one.
       webTrialExemptRef.current = !!(prof as { web_trial_exempt?: boolean } | null)?.web_trial_exempt
+      setWebTrialExempt(webTrialExemptRef.current)
       setWebTrialRemaining(trialRemaining(totalCount ?? 0, webTrialExemptRef.current || webUnlimitedRef.current))
 
       profileRef.current = prof as Profile
@@ -2059,6 +2064,8 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     setWakeLockUnsupported(!wakeLockSupported())
     window.postMessage({ source: 'demist', type: 'recording-started' }, window.location.origin)
     let lengthWarned = false
+    // null: not asked yet. Only ever true once the database has confirmed it.
+    let freeCap: boolean | null = isElectronNative() ? false : null
     timerRef.current = setInterval(() => setElapsed(() => {
       // From the clock, not by counting ticks: this timer stops while the
       // machine sleeps, so a counter never reached the limit below and one
@@ -2074,6 +2081,26 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       // rare but not impossible and losing it would be far worse than the
       // waste. The hard stop is a normal stopRecording(), so the transcript,
       // terms and summary are all saved exactly as if the user had pressed it.
+      if (freeCap === null && next >= FREE_LECTURE_WARN_MINUTES * 60 && userIdRef.current) {
+        freeCap = false
+        const startedAt = recordingStartedAtRef.current
+        void confirmLectureCapped(createClient(), userIdRef.current).then(capped => {
+          if (!capped || !isActiveRef.current || recordingStartedAtRef.current !== startedAt) return
+          freeCap = true
+          setRecordingWarning(`Until you subscribe, recordings in the browser stop at ${FREE_LECTURE_MINUTES} minutes, so this one is about to end. The words explained so far are kept.`)
+        })
+      }
+      if (freeCap && next >= FREE_LECTURE_MINUTES * 60) {
+        freeCap = false
+        capture('free_lecture_limit_reached', { minutes: FREE_LECTURE_MINUTES, plan_source: planSource })
+        setWebTrialBlocked({
+          allowed: false,
+          kind: 'lecture',
+          platform: trialPlatform(),
+          reason: `Until you subscribe, recordings in the browser stop at ${FREE_LECTURE_MINUTES} minutes.`,
+        })
+        stopRecordingRef.current('free_limit')
+      }
       if (next >= RECORDING_WARN_SECONDS && !lengthWarned) {
         lengthWarned = true
         setRecordingWarning('This recording has been running for three hours. If you have finished, press stop so Demist can save and summarise it.')
@@ -3147,7 +3174,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     recordingError, recordingWarning, systemAudioSilent, switchToMicrophone, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
     sentences, translatedSentences, liveSessionId, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
     sessionSubjectRef, recentSubjects, addRecentSubject, paywall, setPaywall,
-    webTrialBlocked, setWebTrialBlocked, webTrialRemaining, localTranslate, localTranslateUsable, liveTranslateAvailable, translationReady,
+    webTrialBlocked, setWebTrialBlocked, webTrialRemaining, webLectureCapped, localTranslate, localTranslateUsable, liveTranslateAvailable, translationReady,
     nativeModelsReady, engineCheckSince, nativeModelProgress, nativeModelsError, retryNativeModelPreload,
     vizAnalyserRef, chunkPeakRef, startRecording, stopRecording, dismissTerm, pinTerm, markKnown,
     maybeGenerateOnDashboard, retrySessionSummarize, toggleExpandSession, lostMarks, markLost,
