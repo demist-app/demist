@@ -1,5 +1,6 @@
 import { NOTES_PAGE_REVIEWED } from '@/lib/notesPage'
 import type { MetadataRoute } from 'next'
+import { LANGUAGE_ALTERNATES, LOCALES } from '@/lib/siteLanguage'
 import { SUBJECT_PAGES } from '@/lib/subjectPages'
 import { COMPARE_PAGES } from '@/lib/comparePages'
 import { BEST_PAGES, BEST_PAGES_REVIEWED } from '@/lib/bestPages'
@@ -10,7 +11,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const base = 'https://www.demist.app'
   const now = new Date()
   return [
-    { url: `${base}/`, lastModified: now, changeFrequency: 'weekly', priority: 1 },
+    { url: `${base}/`, lastModified: now, changeFrequency: 'weekly', priority: 1, alternates: { languages: LANGUAGE_ALTERNATES } },
+    ...LOCALES.map(l => ({
+      url: `${base}/${l}`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: 0.9,
+      alternates: { languages: LANGUAGE_ALTERNATES },
+    })),
     { url: `${base}/about`, lastModified: now, changeFrequency: 'monthly', priority: 0.9 },
     // One entry per subject page. Generated from the same list the routes
     // are, so adding a subject cannot leave the sitemap behind.

@@ -14,6 +14,7 @@ import { NEED_PAGES } from '@/lib/needPages'
 import { COMPARE_PAGES } from '@/lib/comparePages'
 import { BEST_PAGES } from '@/lib/bestPages'
 import { BrandMark, GracefulMindsLogo } from '@/components/BrandMark'
+import { LanguageLinks, LanguageMenu } from '@/components/LanguageMenu'
 
 const SPRING = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
@@ -389,15 +390,16 @@ export default function LandingClient() {
 
       {/* ── Nav ── */}
       <header
-        className="relative z-20 flex items-center justify-between px-6 sm:px-12 h-16"
+        className="relative z-20 flex items-center justify-between gap-2 px-5 sm:px-12 h-16"
         {...anim(0)}
       >
         <BrandMark />
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
+          <LanguageMenu current="en" label="Language" />
           <ThemeToggle />
           <button
             onClick={cta}
-            className="text-[13px] font-medium transition-colors duration-200"
+            className="text-[13px] font-medium whitespace-nowrap transition-colors duration-200"
             style={{ color: 'var(--fg-muted)' }}
             onMouseEnter={e => (e.currentTarget.style.color = 'var(--fg)')}
             onMouseLeave={e => (e.currentTarget.style.color = 'var(--fg-muted)')}
@@ -1069,6 +1071,7 @@ export default function LandingClient() {
             </span>
           ))}
         </p>
+        <div className="mt-2"><LanguageLinks current="en" /></div>
       </nav>
 
       {/* ── Footer ── */}

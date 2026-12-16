@@ -70,6 +70,10 @@ export const FAQ = [
     a: 'Yes. It writes down what is said, explains difficult words in plain English, and can translate the transcript and explanations into Mandarin, Arabic, Hindi, Spanish or French. More at demist.app/for/english-as-an-additional-language.',
   },
   {
+    q: 'Does it work for lectures in other languages?',
+    a: 'Yes, in the browser. Demist recognises the language of the lecture and writes the transcript, explanations and notes in that language: French, Spanish, German, Italian, Portuguese, Dutch, Polish, Greek, Turkish, Romanian, Arabic, Korean, Japanese, Chinese and dozens more. The more common the language, the more accurate the transcript. The Windows app understands English lectures only for now, and the menus are in English.',
+  },
+  {
     q: 'Is Demist available through DSA?',
     a: 'Demist is not a DSA-approved supplier. It does not need DSA funding, though: the core of it is free for every student. If you are working with a needs assessor or a disability adviser, see demist.app/about.',
   },

@@ -2,11 +2,12 @@ import type { Metadata } from 'next'
 import { PRO_PRICE_GBP } from '@/lib/pricing'
 import LandingClient from './landing-client'
 import { FAQ } from '@/lib/faq'
+import { LANGUAGE_ALTERNATES } from '@/lib/siteLanguage'
 
 export const metadata: Metadata = {
   title: 'Demist: Never Feel Lost in a Lecture Again',
   description: 'Demist transcribes lectures, reads them back, and explains and translates unfamiliar terms in real time, for students who find lectures harder to follow.',
-  alternates: { canonical: 'https://www.demist.app' },
+  alternates: { canonical: 'https://www.demist.app', languages: LANGUAGE_ALTERNATES },
   openGraph: {
     title: 'Demist: Never Feel Lost in a Lecture Again',
     description: 'Transcribes lectures, reads them back, and explains and translates unfamiliar terms in real time. Built for university students.',
@@ -55,7 +56,8 @@ const jsonLd = {
       logo: 'https://www.demist.app/icon.svg',
       email: 'hello@demist.app',
       sameAs: [
-        // Add real profile URLs as they exist: Instagram, TikTok, LinkedIn, X
+        'https://www.instagram.com/demist.app/',
+        'https://www.tiktok.com/@demist.app',
         'https://www.graceful-minds.org',
         'https://apps.microsoft.com/detail/9N4TZSCFHZN8',
         'https://apps.apple.com/app/demist/id6825977291',
