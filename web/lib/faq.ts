@@ -31,7 +31,7 @@ export const FAQ = [
   },
   {
     q: 'Is there a Windows app?',
-    a: 'Yes, free on the Microsoft Store. It transcribes live lectures on your own computer rather than sending the audio to a server, so the audio of a live lecture never leaves the machine. Uploading a recording is different: that is transcribed on our server in every version. Your glossary, flashcards and history sync to your account so they follow you across devices.',
+    a: 'Yes, free on the Microsoft Store. It transcribes live lectures on your own computer rather than sending the audio to a server, so the audio of a live lecture never leaves the machine. Recordings you import in the Windows app are transcribed on your computer too; only recordings uploaded on the website go to our server. Your glossary, flashcards and history sync to your account so they follow you across devices.',
   },
   {
     q: 'What file formats can I import?',
@@ -71,7 +71,7 @@ export const FAQ = [
   },
   {
     q: 'Does it work for lectures in other languages?',
-    a: 'Yes, in the browser. Demist recognises the language of the lecture and writes the transcript, explanations and notes in that language: French, Spanish, German, Italian, Portuguese, Dutch, Polish, Greek, Turkish, Romanian, Arabic, Korean, Japanese, Chinese and dozens more. The more common the language, the more accurate the transcript. The Windows app understands English lectures only for now, and the menus are in English.',
+    a: 'Yes, in the browser. Demist recognises the language of the lecture and writes the transcript, explanations and notes in that language: French, Spanish, German, Italian, Portuguese, Dutch, Polish, Greek, Turkish, Romanian, Arabic, Korean, Japanese, Chinese and dozens more. Recordings, slides and documents you upload are explained in their own language too. The more common the language, the more accurate the transcript. The Windows app understands English lectures only for now, and the menus are in English.',
   },
   {
     q: 'Is Demist available through DSA?',
