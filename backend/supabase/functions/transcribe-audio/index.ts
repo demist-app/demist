@@ -53,7 +53,8 @@ function sanitize(s: string) {
 // (7,200 a day) across the WHOLE account (cut to this on 2026-12-14), so one
 // 45 minute import used it up and every slice after the first came back empty
 // (seen in the logs 2026-12-14). The live path (transcribe) has always fallen
-// back like this; this function never did.
+// back like this; this function never did. Any refusal falls back, not just
+// 429: reaching a paid account's spend limit answers 400.
 
 const GROQ_KEY = Deno.env.get('GROQ_API_KEY')
 const OPENAI_KEY = Deno.env.get('OPENAI_API_KEY')
@@ -77,7 +78,7 @@ async function whisperSlice(buffer: ArrayBuffer, ext: string, contentType: strin
   meter.slices++
   let provider: Provider = GROQ_KEY ? 'groq' : 'openai'
   let res = await callWhisper(provider, buffer, ext, contentType)
-  if (!res.ok && provider === 'groq' && OPENAI_KEY && (res.status === 429 || res.status >= 500)) {
+  if (!res.ok && provider === 'groq' && OPENAI_KEY) {
     console.warn(`Whisper slice: groq ${res.status}, falling back to openai`)
     provider = 'openai'
     res = await callWhisper(provider, buffer, ext, contentType)

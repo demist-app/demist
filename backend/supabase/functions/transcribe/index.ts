@@ -182,16 +182,16 @@ serve(async (req) => {
       })
     }
 
-    // Groq first (cheapest), OpenAI when Groq turns the chunk away. Groq's free
-    // tier allows roughly one live recording at a time and its paid tier was
-    // closed to upgrades on 2026-10-02, so with a class recording at once most
-    // chunks would 429 and the transcript would silently stall. OpenAI costs
-    // ~$0.36/hour against Groq's ~$0.08 but keeps every student transcribing;
-    // usage_events records which provider actually served each chunk.
+    // Groq first (cheapest), OpenAI when Groq turns the chunk away for ANY
+    // reason: its free tier is 10 requests a minute and 100 a day for the whole
+    // account (cut 2026-12-14), and a paid account that reaches its monthly
+    // spend limit answers 400, not 429. OpenAI costs ~$0.36/hour against Groq's
+    // ~$0.08 but keeps every student transcribing; usage_events records which
+    // provider actually served each chunk.
     let provider: Provider = GROQ_KEY ? 'groq' : 'openai'
     let response = await callWhisper(provider)
-    if (!response.ok && provider === 'groq' && OPENAI_KEY && (response.status === 429 || response.status >= 500)) {
-      // The body names the limit that was hit (per hour or per day).
+    if (!response.ok && provider === 'groq' && OPENAI_KEY) {
+      // The body names the limit that was hit (per minute, per day or spend).
       const reason = (await response.text().catch(() => '')).slice(0, 300)
       console.warn(`transcribe: groq ${response.status}, falling back to openai: ${reason}`)
       provider = 'openai'
