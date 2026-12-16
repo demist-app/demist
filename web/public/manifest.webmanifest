@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Demist",
   "short_name": "Demist",
-  "description": "Live lecture transcription, explanations & flashcards",
+  "description": "Live lecture transcription, notes and flashcards",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",

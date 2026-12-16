@@ -5,12 +5,12 @@ import { FAQ } from '@/lib/faq'
 import { LANGUAGE_ALTERNATES } from '@/lib/siteLanguage'
 
 export const metadata: Metadata = {
-  title: 'Demist: Never Feel Lost in a Lecture Again',
-  description: 'Demist transcribes lectures, reads them back, and explains and translates unfamiliar terms in real time, for students who find lectures harder to follow.',
+  title: 'Demist: live lecture transcription and notes for students',
+  description: 'Demist writes your lecture down live, explains difficult words as they are said, and writes your lecture notes when it ends. Free, with unlimited recording on Windows.',
   alternates: { canonical: 'https://www.demist.app', languages: LANGUAGE_ALTERNATES },
   openGraph: {
-    title: 'Demist: Never Feel Lost in a Lecture Again',
-    description: 'Transcribes lectures, reads them back, and explains and translates unfamiliar terms in real time. Built for university students.',
+    title: 'Demist: live lecture transcription and notes for students',
+    description: 'Demist writes your lecture down live, explains difficult words as they are said, and writes your lecture notes when it ends. Free, with unlimited recording on Windows.',
     url: 'https://www.demist.app',
     type: 'website',
     images: [
@@ -24,8 +24,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Demist: Never Feel Lost in a Lecture Again',
-    description: 'Demist transcribes lectures, reads them back, and explains and translates unfamiliar terms in real time.',
+    title: 'Demist: live lecture transcription and notes for students',
+    description: 'Demist writes your lecture down live, explains difficult words as they are said, and writes your lecture notes when it ends. Free, with unlimited recording on Windows.',
     images: ['https://www.demist.app/og'],
   },
 }
@@ -81,7 +81,7 @@ const jsonLd = {
         { '@type': 'Offer', name: 'Demist Pro, monthly', price: PRO_PRICE_GBP.monthly.toFixed(2), priceCurrency: 'GBP' },
         { '@type': 'Offer', name: 'Demist Pro, yearly', price: PRO_PRICE_GBP.yearly.toFixed(2), priceCurrency: 'GBP' },
       ],
-      description: 'Demist transcribes lectures, reads them back, and explains and translates unfamiliar terms in real time, for students who find lectures harder to follow. Builds a personal glossary and uses spaced repetition flashcards for review.',
+      description: 'Demist writes your lecture down live, explains difficult words as they are said, and writes your lecture notes when it ends. Free, with unlimited recording on Windows. It also builds a personal glossary and flashcards.',
       url: 'https://www.demist.app',
       audience: { '@type': 'EducationalAudience', educationalRole: 'student' },
       featureList: [
