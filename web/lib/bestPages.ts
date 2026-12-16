@@ -41,7 +41,7 @@ export interface BestPage {
   faq: { q: string; a: string }[]
 }
 
-export type ToolId = 'demist' | 'otter' | 'genio' | 'notability' | 'livecaptions' | 'livetranscribe' | 'support' | 'turbolearn' | 'coconote' | 'jamworks' | 'clearly'
+export type ToolId = 'demist' | 'otter' | 'genio' | 'notability' | 'livecaptions' | 'livetranscribe' | 'support' | 'turbolearn' | 'coconote' | 'jamworks' | 'clearly' | 'wave' | 'gemininotebook' | 'word'
 
 export const TOOLS: Record<ToolId, { name: string; price: string; runsOn: string; checked: string | null; sources: { label: string; url: string }[] }> = {
   demist: {
@@ -120,6 +120,33 @@ export const TOOLS: Record<ToolId, { name: string; price: string; runsOn: string
     runsOn: 'iPhone and iPad with iOS or iPadOS 26 or later, and compatible Macs',
     checked: '2026-12-15',
     sources: [{ label: 'Clearly', url: 'https://clearlynotes.com/' }],
+  },
+  wave: {
+    name: 'Wave',
+    price: 'Free for 30 minutes a month. Pro is $15 a month or $80 a year on the web, and $100 a year through the app stores',
+    runsOn: 'iPhone, Android and web on the free plan. Pro adds Mac and Windows',
+    checked: '2026-12-16',
+    sources: [
+      { label: 'Wave pricing', url: 'https://wave.co/pricing' },
+      { label: 'Wave for lectures', url: 'https://wave.co/use-cases/lecture-recording-app-for-students' },
+    ],
+  },
+  gemininotebook: {
+    name: 'NotebookLM (Gemini Notebook)',
+    price: 'Free, with limits. Google sells higher limits with its subscription plans',
+    runsOn: 'In the browser',
+    checked: '2026-12-16',
+    sources: [
+      { label: 'Gemini Notebook plans', url: 'https://support.google.com/notebooklm/answer/16213268' },
+      { label: 'Gemini Notebook sources', url: 'https://support.google.com/notebooklm/answer/16215270' },
+    ],
+  },
+  word: {
+    name: 'Transcribe in Microsoft Word',
+    price: 'Included with a Microsoft 365 subscription, for up to 300 minutes of uploaded audio a month',
+    runsOn: 'Word on the web, in Edge or Chrome',
+    checked: '2026-12-16',
+    sources: [{ label: 'Microsoft Support: transcribe your recordings', url: 'https://support.microsoft.com/en-us/office/transcribe-your-recordings-7fc2efec-245e-45f0-b053-2a97531ecf57' }],
   },
   support: {
     name: 'Your university\'s disability service',
@@ -300,6 +327,63 @@ export const BEST_PAGES: BestPage[] = [
     faq: [
       { q: 'Which lecture app does not upload my audio?', a: 'The Demist (ours) Windows app transcribes live lectures on your own computer, so their audio is never uploaded. Windows Live Captions also works on your device but does not keep the text. Demist in the browser, and imported recordings, do use our server.' },
       { q: 'Can I transcribe lectures with no internet?', a: 'Windows Live Captions can, and Clearly can on iPhone and iPad once languages are downloaded. Demist needs a connection to start.' },
+    ],
+  },
+  {
+    slug: 'apps-that-make-lecture-notes',
+    audience: 'students who want notes made for them',
+    linkText: 'Apps that make lecture notes for you',
+    reviewed: '2026-12-16',
+    title: 'Apps that make lecture notes for you (2026)',
+    description: 'Apps that listen to a lecture and write the notes: which work while the lecturer talks, which work from a recording, and how many lectures each gives you free.',
+    answer: 'If you want notes made for you while you sit in the lecture, Demist (ours) writes the lecture down live, explains difficult words as they are said, and writes full notes when it ends. It is free for 3 sets of full notes a month, with no limit on recording in its Windows app. Turbolearn and Coconote suit making notes from recordings, PDFs and videos you already have, Wave suits recording on a phone, and NotebookLM suits studying from several sources at once.',
+    lookFor: [
+      'Whether the free plan covers a whole lecture. Some stop at 30 minutes, or give 30 minutes a month.',
+      'Whether it works live in the room, or only from a recording you upload afterwards.',
+      'Notes in sections you can revise from, not one short summary.',
+      'A transcript kept beside the notes, so you can check anything that looks wrong.',
+    ],
+    picks: [
+      { tool: 'demist', bestFor: 'Notes made for you from a live lecture, with help during it', why: 'Writes the lecture down as it happens and explains unfamiliar words on screen. When it ends you get notes in sections with headings, with deadlines and exam hints quoted in the lecturer\'s own words, plus flashcards. It can also listen to a video or recorded lecture playing on your computer.', watchOut: DEMIST_LIMITS },
+      { tool: 'turbolearn', bestFor: 'Notes from lectures, PDFs and videos together', why: 'Makes notes, quizzes, flashcards and podcasts from uploads and recordings.', watchOut: 'Explanations during the lecture are not listed.' },
+      { tool: 'coconote', bestFor: 'Quick notes on a phone, including Android', why: 'Records or imports lectures, documents and videos, and gives you notes, quizzes and flashcards.', watchOut: 'Explanations during the lecture are not listed.' },
+      { tool: 'wave', bestFor: 'Recording on a phone, for lectures and meetings', why: 'Transcribes after you stop and writes a summary in a style you choose, including one for lectures. You can ask questions across past recordings.', watchOut: 'The free plan is 30 minutes a month, which is less than one lecture. Flashcards are not listed.' },
+      { tool: 'gemininotebook', bestFor: 'Studying from recordings and readings side by side', why: 'Takes audio files, PDFs and other sources, up to 50 in each notebook on the free plan, and answers questions from them.', watchOut: 'In the browser you add a recording after the lecture. Each file can be up to 200MB.' },
+      { tool: 'genio', bestFor: 'Writing your own notes against the recording', why: 'Notes are organised against the lecture audio, with summaries linked to moments in it.', watchOut: 'Transcripts come after class, and individual plans are paid after a free trial.' },
+    ],
+    faq: [
+      { q: 'What app can make notes for me in lectures?', a: 'Demist (ours) does this live: it writes the lecture down as the lecturer talks, then writes full notes in sections when it ends. Turbolearn, Coconote and Wave make notes from a recording.' },
+      { q: 'Is there a free app that makes notes from lectures?', a: 'Demist (ours) makes full notes for 3 lectures a month free, and recording is unlimited in its Windows app. Notes are made from a saved transcript, so it asks first whether you have permission to record. Turbolearn and Coconote can be started free, with paid upgrades. Wave is free for 30 minutes a month.' },
+      { q: 'Can an app make notes while I watch a video?', a: 'Yes. Demist can listen to a video or recorded lecture playing in a browser tab, or to any sound on your computer in its Windows app, and writes notes from what is said. It does not see the picture, so diagrams are not included.' },
+      { q: 'Are automatic lecture notes accurate?', a: 'They can be wrong, especially with names, numbers and quiet speakers. Demist leaves out points with a number or name that is not in the transcript, but check anything important against your course materials.' },
+    ],
+  },
+  {
+    slug: 'free-lecture-transcription-apps',
+    audience: 'students who need free transcription',
+    linkText: 'Free lecture transcription',
+    reviewed: '2026-12-16',
+    title: 'Free apps to transcribe lectures, with their real limits (2026)',
+    description: 'Free ways to turn a live lecture into text on a laptop or phone, and where each free plan stops: minutes a month, minutes per recording and what is kept.',
+    answer: 'For transcribing whole lectures free on a Windows laptop, Demist (ours) has no recording limit in its app, works live, and keeps the text. Otter\'s free plan stops each recording at 30 minutes and gives 300 minutes a month. Windows Live Captions is free and unlimited but saves nothing. If your university gives you Microsoft 365, Word can also transcribe up to 300 minutes of uploaded audio a month.',
+    lookFor: [
+      'The limit for one recording, not only the monthly total. A lecture is usually 50 minutes or more.',
+      'Whether the text is saved, or disappears when you close it.',
+      'Whether you see the words live, or wait until after the lecture.',
+      'Whether the free plan asks for a card.',
+    ],
+    picks: [
+      { tool: 'demist', bestFor: 'Whole lectures, live, on a Windows laptop', why: 'Recording is free and unlimited in the Windows app, and the speech is turned into text on your own computer. You see the words as they are said, with difficult ones explained, and can get full notes for 3 lectures a month free. No card needed.', watchOut: DEMIST_LIMITS + ' Free accounts keep 3 days of lecture history.' },
+      { tool: 'otter', bestFor: 'Short recordings and meetings', why: 'Live transcription on the free plan, with 300 minutes a month.', watchOut: 'Each conversation stops at 30 minutes on the free plan, so a full lecture is cut off.' },
+      { tool: 'livecaptions', bestFor: 'Live captions with nothing to install', why: 'Built into Windows 11 and works on your own device, without the internet.', watchOut: 'Captions are not stored, so there is nothing to revise from.' },
+      { tool: 'livetranscribe', bestFor: 'Live captions on an Android phone', why: 'Shows speech as text on screen, and is already installed on Pixel and some other Android phones.', watchOut: 'Lecture notes are not listed.' },
+      { tool: 'word', bestFor: 'Turning a recording into text, if you have Microsoft 365', why: 'Upload a recording, or record in Word, and get a transcript in more than 80 languages and regional variants.', watchOut: 'It needs a Microsoft 365 subscription, and uploads are limited to 300 minutes a month.' },
+      { tool: 'wave', bestFor: 'Trying a phone recorder', why: 'Free on iPhone, Android and the web, with no card to start.', watchOut: 'The free plan is 30 minutes a month in total.' },
+    ],
+    faq: [
+      { q: 'Is there a free app that transcribes lectures with unlimited recording?', a: 'Yes, on Windows. Recording in the Demist (ours) Windows app is free with no time limit, and it transcribes as the lecturer speaks. Windows Live Captions is also free without a limit, but does not save the text.' },
+      { q: 'Does Otter transcribe a full lecture for free?', a: 'Not usually. Otter\'s free plan stops each conversation at 30 minutes, and most lectures are longer.' },
+      { q: 'Can I transcribe a lecture on my laptop without uploading it?', a: 'On Windows, yes. The Demist app and Windows Live Captions both turn live speech into text on your own computer.' },
     ],
   },
 ]

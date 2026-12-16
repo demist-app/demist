@@ -298,6 +298,42 @@ export const COMPARE_PAGES: ComparePage[] = [
     sources: [{ label: 'Clearly home page, plans and questions', url: 'https://clearlynotes.com/' }],
     checkedOn: '2026-12-15',
   },
+  {
+    slug: 'wave',
+    name: 'Wave',
+    title: 'Demist vs Wave for university lectures',
+    description:
+      'How Demist and Wave compare for students: free limits, live help during the lecture, notes, flashcards, languages, platforms and pricing.',
+    verdict:
+      'Wave is a recorder for meetings, calls and lectures: you record, and when you stop it transcribes and writes a summary. Demist is built for students in lectures: it writes the lecture down live, explains unfamiliar terms while the lecturer is talking, then writes full notes and builds flashcards. The biggest difference for a student is the free plan. Wave gives 30 minutes a month; Demist has no recording limit in its Windows app. If you record calls and meetings as well as lectures, mostly on an Android phone, Wave suits you. If you want to follow the lecture and revise from it, Demist does.',
+    rows: [
+      { label: 'Price for students', demist: DEMIST_PRICE, them: 'Free plan. Pro is $15 a month or $80 a year on the web, and $100 a year through the app stores' },
+      { label: 'Free plan limits', demist: 'Unlimited recording in the Windows and iPhone apps; 3 recordings of up to 10 minutes in the browser. Full notes for 3 lectures a month. 3 days of lecture history', them: '30 minutes a month' },
+      { label: 'Transcript', demist: 'Live, as the lecture happens', them: 'After you stop recording. Optional live captions on iPhone and on Android 13 or later' },
+      { label: 'Explains terms during the lecture', demist: DEMIST_LIVE, them: 'Not listed' },
+      { label: 'Notes written for you', demist: 'Full lecture notes in sections with headings, with deadlines and exam hints quoted in the lecturer\'s words', them: 'A structured summary, with templates including one for lecture notes' },
+      { label: 'Flashcards', demist: DEMIST_FLASHCARDS, them: 'Not listed' },
+      { label: 'Languages', demist: 'The browser version handles lectures in dozens of languages. The Windows app understands English lectures only', them: '76 languages, with translation after recording' },
+      { label: 'Runs on', demist: 'Windows, iPhone and the browser, with a Mac version in beta', them: 'iPhone, Android and web on the free plan. Pro adds Mac and Windows' },
+      { label: 'Where audio is processed', demist: DEMIST_AUDIO, them: 'Not stated on the pages checked. Transcription needs an internet connection' },
+    ],
+    themBetter: [
+      'You record meetings and phone calls as well as lectures.',
+      'You use an Android phone. Demist has no Android app.',
+      'You want to ask questions across months of recordings, or send notes to tools such as Google Docs and OneNote.',
+    ],
+    faq: [
+      { q: 'Is there a free app like Wave for lectures?', a: 'Demist is free with unlimited recording in its Windows app, where Wave\'s free plan is 30 minutes a month. Demist also explains unfamiliar terms during the lecture and makes flashcards afterwards.' },
+      { q: 'Which is cheaper for students?', a: `Demist Pro is ${PRO_PRICE_TEXT.monthly} a month or ${PRO_PRICE_TEXT.yearly} a year. Wave Pro is listed at $15 a month or $80 a year on the web.` },
+      { q: 'Do both work in other languages?', a: 'Yes. Wave lists 76 languages. Demist recognises lectures in dozens of languages in the browser, while its Windows app is for lectures in English.' },
+    ],
+    sources: [
+      { label: 'Wave pricing', url: 'https://wave.co/pricing' },
+      { label: 'Wave for lectures', url: 'https://wave.co/use-cases/lecture-recording-app-for-students' },
+      { label: 'Wave', url: 'https://wave.co/' },
+    ],
+    checkedOn: '2026-12-16',
+  },
 ]
 
 export function getComparePage(slug: string): ComparePage | undefined {
