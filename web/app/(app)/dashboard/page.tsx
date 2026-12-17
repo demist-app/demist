@@ -35,6 +35,7 @@ import { FirstRecordingGuide, firstGuideEligible } from '@/components/FirstRecor
 import { LaunchProCard } from '@/components/LaunchProCard'
 import { AfterLectureInvite } from '@/components/AfterLectureInvite'
 import { FirstWeekOffer } from '@/components/FirstWeekOffer'
+import { NextLectureReminder } from '@/components/NextLectureReminder'
 import { useHoldInstallPrompt } from '@/lib/installPromptGate'
 import { SETUP_TEST_KEY } from '@/lib/engineCheck'
 
@@ -440,6 +441,11 @@ export default function Dashboard() {
         {!isRecording && <GuestBackupPrompt />}
         {!isRecording && <ProExpiryNotice onUpgrade={() => setPaywall('pro_expiry')} />}
         {!isRecording && <div className="px-4"><FirstWeekOffer onOpen={() => setPaywall('first_week_offer')} /></div>}
+        {/* Tried it, but not yet in a real lecture: most first recordings are a
+            few seconds with nothing playing (components/NextLectureReminder). */}
+        {!isRecording && !isFinishing && !reviewTerms && !sessionSummary && recentSessions.length > 0
+          && !recentSessions.some(s => s.ended_at && Date.parse(s.ended_at) - Date.parse(s.started_at) >= 5 * 60_000)
+          && <NextLectureReminder />}
         {!isRecording && !isFinishing && !reviewTerms && !sessionSummary && (
           <LaunchProCard
             key={afterLecture ? 'after' : 'launch'}
