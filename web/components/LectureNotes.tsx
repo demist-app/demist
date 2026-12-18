@@ -27,12 +27,22 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
   const [left, setLeft] = useState<number | null | undefined>(undefined)     // null: unlimited
   const [paywall, setPaywall] = useState(false)
   const [copied, setCopied] = useState(false)
+  // Sharing with classmates (app/api/notes/share): undefined while unknown.
+  const [shareId, setShareId] = useState<string | null | undefined>(undefined)
+  const [shareBusy, setShareBusy] = useState(false)
+  const [shareMsg, setShareMsg] = useState('')
   const state = useSyncExternalStore(subscribeNotes, () => notesState(sessionId), () => notesState(sessionId))
 
   useEffect(() => {
     let cancelled = false
     createClient().from('sessions').select('summary').eq('id', sessionId).maybeSingle()
       .then(({ data }) => { if (!cancelled) setSaved((data?.summary as string | null) ?? null) })
+    return () => { cancelled = true }
+  }, [sessionId])
+  useEffect(() => {
+    let cancelled = false
+    createClient().from('shared_notes').select('id').eq('session_id', sessionId).maybeSingle()
+      .then(({ data }) => { if (!cancelled) setShareId((data?.id as string | undefined) ?? null) })
     return () => { cancelled = true }
   }, [sessionId])
   useEffect(() => {
@@ -97,6 +107,29 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
         capture('lecture_notes_copied', {})
       } catch { /* clipboard blocked: the notes are still on screen */ }
     }
+    const flash = (m: string) => { setShareMsg(m); setTimeout(() => setShareMsg(''), 3000) }
+    // Makes (or refreshes) the link, then hands it to the phone's share sheet,
+    // or copies it where there is none (desktop browsers, the Windows app).
+    const share = async () => {
+      if (shareBusy) return
+      setShareBusy(true)
+      try {
+        const res = await fetch('/api/notes/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId }) })
+        const body = await res.json().catch(() => ({}))
+        if (!res.ok || !body.url) { flash('Could not share these notes. Try again.'); return }
+        setShareId(body.id)
+        const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> }
+        if (nav.share && window.matchMedia('(pointer: coarse)').matches) {
+          try { await nav.share({ title: `${title}: lecture notes`, text: `My notes from ${title}, made with Demist`, url: body.url }); capture('notes_share_sheet_used', {}) } catch { /* closed the sheet */ }
+        } else {
+          try { await navigator.clipboard.writeText(body.url); flash('Link copied. Paste it in your course chat.') } catch { flash(body.url) }
+        }
+      } finally { setShareBusy(false) }
+    }
+    const stopSharing = async () => {
+      const res = await fetch('/api/notes/share', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId }) })
+      if (res.ok) { setShareId(null); flash('Stopped sharing. The link no longer works.') } else flash('Could not stop sharing. Try again.')
+    }
     return (
       <div className={box}>
         <div className="flex items-center justify-between gap-3 mb-2">
@@ -104,6 +137,7 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
           <div className="flex items-center gap-2">
             <ReadAloudButton text={text} label="Read these notes aloud" />
             <button onClick={copy} className="text-[12px] font-medium text-brand-700 dark:text-brand-300 hover:opacity-80 transition-opacity px-1 py-1">{copied ? 'Copied' : 'Copy'}</button>
+            <button onClick={share} disabled={shareBusy || shareId === undefined} className="text-[12px] font-semibold text-brand-700 dark:text-brand-300 hover:opacity-80 transition-opacity px-1 py-1 disabled:opacity-50">{shareBusy ? 'Sharing…' : <><span className="sm:hidden">Share</span><span className="hidden sm:inline">Share with classmates</span></>}</button>
           </div>
         </div>
         <div className="space-y-4">
@@ -129,6 +163,12 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
         <p className="text-[11px] text-gray-500 mt-3">
           Made automatically from the transcript{notes.by === 'device' ? ', on this computer' : ''}. Check anything important against your lecture.
         </p>
+        {(shareId || shareMsg) && (
+          <p className="text-[12px] mt-2 dark:text-white/60 text-gray-600" aria-live="polite">
+            {shareMsg || <>Shared: anyone with the link can read these notes, not your transcript.{' '}
+              <button onClick={stopSharing} className="font-medium text-brand-700 dark:text-brand-300 hover:opacity-80 underline underline-offset-2">Stop sharing</button></>}
+          </p>
+        )}
       </div>
     )
   }
