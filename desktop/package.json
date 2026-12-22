@@ -25,6 +25,7 @@
     "test:mac-verify": "node test/mac-hardware-verify.js",
     "fetch:llama-server": "node scripts/fetch-llama-server.mjs",
     "test:define": "node test/define-precision.js",
+    "test:engine-restart": "node test/engine-restart.js",
     "test:packaged": "node scripts/run-packaged-test.js"
   },
   "dependencies": {

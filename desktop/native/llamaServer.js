@@ -129,6 +129,10 @@ async function start(modelPath, { contextSize = 2048 } = {}) {
   return entry.ready
 }
 
+function running() {
+  return !!server && !server.child.killed && server.child.exitCode === null && server.child.signalCode === null
+}
+
 function stop() {
   if (!server) return
   try { server.child.kill() } catch { /* already gone */ }
@@ -214,4 +218,4 @@ async function verdictProbability(prompt, key, timeoutMs = REQUEST_TIMEOUT_MS) {
 // takes its server with it.
 process.on('exit', stop)
 
-module.exports = { available, start, stop, complete, verdictProbability, threadCount, EXE }
+module.exports = { available, start, stop, running, complete, verdictProbability, threadCount, EXE }

@@ -291,7 +291,11 @@ function serverGrammar(schema) {
 
 async function ensureLoaded(emitProgress, calledBy = 'unknown') {
   const tier = getTier()
-  if (session && loadedTier === tier) return
+  // A server that has died (Windows ends processes when memory runs out) leaves
+  // `session` set, so without this check it was never started again and every
+  // later explanation in the lecture failed silently.
+  const serverDied = engine === 'server' && !llamaServer.running()
+  if (session && loadedTier === tier && !serverDied) return
   // Without this, overlapping detectTerms() calls (e.g. several buffered
   // audio chunks resolving in a burst right after startup, before the first
   // load finishes) each saw `session` still unset and started their own
@@ -975,7 +979,11 @@ const DEFINE_CALL_TIMEOUT_MS = 45_000
 async function defineOne(term, sentence, subject, year) {
   const who = subject ? `a ${year ? `Year ${year} ` : ''}${subject} student` : 'a university student'
   // Fixed text first, the variable part last, for prefix reuse (see verifyTerm).
-  const prompt = `Return JSON with a single field "definition": ONE short plain-English sentence, at most 25 words, explaining what the term below means as it is used in its sentence, for ${who} who has not met it before. Say what it actually is or does. Do not use the term itself as its own explanation.
+  // "Give the standard textbook meaning..." added 2026-12-22: the model copied
+  // the lecturer's example into the definition ("excluding zero") and invented
+  // formulas. Dropping the sentence altogether was worse: it reversed
+  // "oxidation" and lost the meaning of "consideration" in Law.
+  const prompt = `Return JSON with a single field "definition": ONE short plain-English sentence, at most 25 words, explaining what the term below means as it is used in its sentence, for ${who} who has not met it before. Say what it actually is or does. Do not use the term itself as its own explanation. Give the standard textbook meaning that is true every time the term is used. The sentence only shows which meaning is intended: do not copy its particular numbers, results or examples into the definition. Do not give a formula.
 
 Sentence from a lecture: "${sentence}"
 Term: "${term}"`
