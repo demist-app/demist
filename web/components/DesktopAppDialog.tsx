@@ -12,7 +12,7 @@
 // The claims below are the same ones InstallPrompt makes; keep them in step,
 // and do not add any the desktop app cannot back up.
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { MS_STORE_URL } from '@/lib/links'
 import { capture } from '@/lib/analytics'
 import { DemistWaveform } from '@/components/BrandMark'
@@ -36,6 +36,20 @@ export function DesktopAppDialog({ onContinueInBrowser, onClose, browserMinutes 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  // The app's speech model is English-only. Sending a student with French or
+  // Greek lectures there gave them nonsense (2026-12-15). On a computer set to
+  // another language this goes above the download button: a Dutch student read
+  // past the small print and cancelled Pro over the result (2026-12-21).
+  const [otherLanguage, setOtherLanguage] = useState(false)
+  useEffect(() => { setOtherLanguage(!/^en\b/i.test(navigator.language || 'en')) }, [])
+  const englishOnly = (
+    <p className={otherLanguage
+      ? 'text-[13px] leading-relaxed font-medium dark:text-white text-gray-900 rounded-2xl px-4 py-3 mb-5 dark:bg-white/[0.06] bg-[#F1EEF7]'
+      : 'text-[12px] leading-relaxed text-center dark:text-white/70 text-gray-700 mb-4'}>
+      The Windows app understands lectures in English only. If yours are in another language, record in the browser.
+    </p>
+  )
 
   return (
     <div
@@ -74,6 +88,8 @@ export function DesktopAppDialog({ onContinueInBrowser, onClose, browserMinutes 
           ))}
         </ul>
 
+        {otherLanguage && englishOnly}
+
         <a
           href={MS_STORE_URL}
           target="_blank"
@@ -87,11 +103,7 @@ export function DesktopAppDialog({ onContinueInBrowser, onClose, browserMinutes 
         <p className="text-[12px] text-center dark:text-white/50 text-gray-600 mt-2.5 mb-2">
           Already installed? Open Demist from your Start menu.
         </p>
-        {/* The app's speech model is English-only. Sending a student with
-            French or Greek lectures there gave them nonsense (2026-12-15). */}
-        <p className="text-[12px] leading-relaxed text-center dark:text-white/70 text-gray-700 mb-4">
-          The Windows app understands lectures in English only. If yours are in another language, record in the browser.
-        </p>
+        {!otherLanguage && englishOnly}
 
         <button
           onClick={() => { capture('desktop_push_continue_web'); onContinueInBrowser() }}

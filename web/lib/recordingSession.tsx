@@ -20,7 +20,7 @@ import { capture, reportError, identify, reportWriteFailure } from '@/lib/analyt
 import { requestWakeLock, releaseWakeLock, reacquireWakeLockOnVisibility, wakeLockSupported } from '@/lib/wakeLock'
 import { startTabCapture } from '@/lib/tabCapture'
 import { checkRecordingLimit } from '@/lib/subscription'
-import { checkWebTrialLimit, confirmLectureCapped, lectureCapped, trialPlatform, trialRemaining, FREE_LECTURE_MINUTES, FREE_LECTURE_WARN_MINUTES, type TrialGateResult } from '@/lib/webTrial'
+import { WEB_TRIAL_RECORDING_LIMIT, checkWebTrialLimit, confirmLectureCapped, lectureCapped, trialPlatform, trialRemaining, FREE_LECTURE_MINUTES, FREE_LECTURE_WARN_MINUTES, type TrialGateResult } from '@/lib/webTrial'
 import { detectDesktopPlatform, isMobileUA } from '@/lib/platform'
 import { useEntitlements, fetchEntitlement, LIMITS, limitsFor } from '@/lib/entitlements'
 import { useNativeTranslate } from '@/lib/useNativeTranslate'
@@ -298,6 +298,9 @@ interface RecordingSessionValue {
   webTrialRemaining: number | null
   // Free browser recordings stop at FREE_LECTURE_MINUTES; shown before and during.
   webLectureCapped: boolean
+  // What recording in a BROWSER would mean for this person, asked from inside
+  // the desktop app (where the two values above always say "no limit").
+  browserLimits: () => { capped: boolean; usedUp: boolean }
   localTranslate: ReturnType<typeof useNativeTranslate>
   localTranslateUsable: () => boolean
   liveTranslateAvailable: boolean
@@ -502,6 +505,10 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   const webTrialExemptRef = useRef(false)
   const [webTrialExempt, setWebTrialExempt] = useState(false)
   const webLectureCapped = entitlementsLoaded && lectureCapped({ source: planSource, org: planOrg }, webTrialExempt)
+  const browserLimits = () => ({
+    capped: entitlementsLoaded && !webTrialExempt && (planSource === 'free' || planSource === 'trial' || !!planOrg),
+    usedUp: entitlementsLoaded && !webTrialExempt && (!limits.webRecordingUnlimited || !!planOrg) && totalSessionCountRef.current >= WEB_TRIAL_RECORDING_LIMIT,
+  })
   useEffect(() => {
     if (!entitlementsLoaded) return
     setWebTrialRemaining(prev => prev === null && !limits.webRecordingUnlimited && !webTrialExemptRef.current
@@ -3174,7 +3181,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     recordingError, recordingWarning, systemAudioSilent, switchToMicrophone, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
     sentences, translatedSentences, liveSessionId, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
     sessionSubjectRef, recentSubjects, addRecentSubject, paywall, setPaywall,
-    webTrialBlocked, setWebTrialBlocked, webTrialRemaining, webLectureCapped, localTranslate, localTranslateUsable, liveTranslateAvailable, translationReady,
+    webTrialBlocked, setWebTrialBlocked, webTrialRemaining, webLectureCapped, browserLimits, localTranslate, localTranslateUsable, liveTranslateAvailable, translationReady,
     nativeModelsReady, engineCheckSince, nativeModelProgress, nativeModelsError, retryNativeModelPreload,
     vizAnalyserRef, chunkPeakRef, startRecording, stopRecording, dismissTerm, pinTerm, markKnown,
     maybeGenerateOnDashboard, retrySessionSummarize, toggleExpandSession, lostMarks, markLost,

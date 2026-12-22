@@ -21,6 +21,8 @@ import { ProExpiryNotice } from '@/components/ProExpiryNotice'
 import { PaywallModal } from '@/components/PaywallModal'
 import { TrialLimitModal } from '@/components/TrialLimitModal'
 import { DesktopAppDialog } from '@/components/DesktopAppDialog'
+import { LectureLanguageDialog } from '@/components/LectureLanguageDialog'
+import { prefersBrowserRecording, rememberBrowserRecording, shouldAskLectureLanguage } from '@/lib/lectureLanguagePrompt'
 import { useComfort } from '@/lib/comfortPrefs'
 import { detectDesktopPlatform, isMobileUA } from '@/lib/platform'
 import { FREE_LECTURE_MINUTES } from '@/lib/webTrial'
@@ -80,7 +82,7 @@ export default function Dashboard() {
     recordingError, recordingWarning, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
     sentences, translatedSentences, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
     sessionSubjectRef, recentSubjects, addRecentSubject, paywall, setPaywall,
-    webTrialBlocked, setWebTrialBlocked, webTrialRemaining, webLectureCapped, localTranslate, liveTranslateAvailable, translationReady,
+    webTrialBlocked, setWebTrialBlocked, webTrialRemaining, webLectureCapped, browserLimits, localTranslate, liveTranslateAvailable, translationReady,
     nativeModelsReady, engineCheckSince, nativeModelProgress, nativeModelsError, retryNativeModelPreload,
     vizAnalyserRef, chunkPeakRef, startRecording, stopRecording, dismissTerm, pinTerm, markKnown,
     retrySessionSummarize, toggleExpandSession, lostMarks, markLost,
@@ -90,6 +92,8 @@ export default function Dashboard() {
   // /dashboard?upgrade=pro_expiry&via=email_minus7. Read once, then removed
   // from the address bar so a reload does not reopen it.
   useEffect(() => {
+    // From the app's "Open Demist in my browser" (components/LectureLanguageDialog.tsx).
+    if (rememberBrowserRecording(window.location.search)) window.history.replaceState(null, '', window.location.pathname)
     const params = new URLSearchParams(window.location.search)
     const upgrade = params.get('upgrade')
     if (!upgrade) return
@@ -123,6 +127,7 @@ export default function Dashboard() {
   // server, and the desktop shell itself loads this same page.
   const [isWindowsWeb, setIsWindowsWeb] = useState(false)
   const [showDesktopPush, setShowDesktopPush] = useState(false)
+  const [askLanguage, setAskLanguage] = useState(false)
   // Streaks are opt-in (Settings > Streaks): see comfortPrefs.ts.
   const { showProgress } = useComfort()
   useEffect(() => {
@@ -170,7 +175,9 @@ export default function Dashboard() {
   const recordReady = nativeModelsReady && !engineLocked
   // The corner Windows-app prompt would cover the first-run guide below.
   useHoldInstallPrompt(!isRecording && recentSessions.length === 0)
-  const beginRecordingFlow = () => {
+  const beginRecordingFlow = (languageAsked = false) => {
+    // The app's speech model is English only (components/LectureLanguageDialog.tsx).
+    if (!languageAsked && isElectronNative() && shouldAskLectureLanguage(navigator.language)) { setAskLanguage(true); return }
     // Mic mode only: tab/system-audio capture has its own
     // source and picker, nothing here to test beforehand.
     if (captureMode === 'microphone') setShowMicCheck(true)
@@ -734,7 +741,7 @@ export default function Dashboard() {
                     // (2026-12-03) a blocked student saw the app pitch, pressed
                     // "continue in the browser", and hit the wall: two dialogs per
                     // click, four times in a row for one heavy user.
-                    if (isWindowsWeb && webTrialRemaining !== 0) { setShowDesktopPush(true); return }
+                    if (isWindowsWeb && webTrialRemaining !== 0 && !prefersBrowserRecording()) { setShowDesktopPush(true); return }
                     beginRecordingFlow()
                   }}
                   disabled={!recordReady}
@@ -1080,6 +1087,15 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+
+      {askLanguage && (
+        <LectureLanguageDialog
+          browserMinutes={browserLimits().capped ? FREE_LECTURE_MINUTES : undefined}
+          browserUsedUp={browserLimits().usedUp}
+          onClose={() => setAskLanguage(false)}
+          onRecordHere={() => { setAskLanguage(false); beginRecordingFlow(true) }}
+        />
+      )}
 
       {showDesktopPush && (
         <DesktopAppDialog
