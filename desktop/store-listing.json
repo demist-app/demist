@@ -22,5 +22,5 @@
     "note taker for students",
     "flashcards"
   ],
-  "releaseNotes": "• New: full lecture notes after each lecture, written on your own computer\n• New with Pro: listen back. Tap a sentence to hear that moment again\n• Quiet audio, like a webinar on your laptop, is now turned up instead of missed\n• Stopping a recording is quicker, and Demist shows what it is finishing\n• A new taskbar icon"
+  "releaseNotes": "• Clearer explanations: more often the general meaning of a word, less often the lecturer's own example repeated back\n• If explanations stop during a lecture, Demist now starts them again by itself"
 }
