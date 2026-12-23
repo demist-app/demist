@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useTheme } from 'next-themes'
 import { useEntitlements } from '@/lib/entitlements'
+import { useFeature } from '@/lib/useFeature'
 import { PaywallModal } from '@/components/PaywallModal'
 import { BrandMark } from '@/components/BrandMark'
 
@@ -21,6 +22,13 @@ const DESKTOP_EXTRA = [
   { href: '/profile', label: 'Profile' },
   { href: '/stats',   label: 'Stats' },
 ]
+
+const GROUPS_ITEM = {
+  href: '/groups',
+  label: 'Groups',
+  desc: 'Share lecture notes with your course',
+  icon: GroupsMenuIcon,
+}
 
 const MORE_ITEMS = [
   {
@@ -50,6 +58,7 @@ function isStudyActive(pathname: string) {
 export function AppNav() {
   const pathname = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
+  const groupsOn = useFeature('groups')
   const [upgradeOpen, setUpgradeOpen] = useState(false)
   const { isPro, loaded, source, daysLeft } = useEntitlements()
   // loaded gate: without it, a free AND a Pro user see the identical "not
@@ -92,8 +101,8 @@ export function AppNav() {
             broke onto two lines. Below that the row scrolls sideways
             instead of squashing. */}
         <div className="flex items-center gap-5 lg:gap-8 min-w-0 overflow-x-auto [scrollbar-width:none]">
-        {[...NAV, ...DESKTOP_EXTRA].map(({ href, label }) => {
-          const active = href === '/study' ? isStudyActive(pathname) : pathname === href
+        {[...NAV, ...(groupsOn ? [GROUPS_ITEM] : []), ...DESKTOP_EXTRA].map(({ href, label }) => {
+          const active = href === '/study' ? isStudyActive(pathname) : pathname === href || (href === '/groups' && pathname.startsWith('/groups/'))
           return (
             <Link
               key={href}
@@ -180,7 +189,7 @@ export function AppNav() {
             </div>
 
             <div className="px-4 pt-3 pb-1">
-              {MORE_ITEMS.map(({ href, label, desc, icon: Icon }) => {
+              {[...(groupsOn ? [GROUPS_ITEM] : []), ...MORE_ITEMS].map(({ href, label, desc, icon: Icon }) => {
                 const active = pathname === href
                 return (
                   <Link
@@ -326,6 +335,14 @@ function ImportMenuIcon() {
     </svg>
   )
 }
+function GroupsMenuIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="9" cy="8" r="3.2" /><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.2c1.9.8 3 2.5 3 4.8" />
+    </svg>
+  )
+}
+
 function ProfileMenuIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

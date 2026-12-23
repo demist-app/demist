@@ -1,6 +1,7 @@
 // Does combining several students' notes work? Made-up notes, labelled by hand
 // with the fact each point records, so right and wrong can be counted.
 //   npx tsx scripts/test-class-sheet.ts [model ...]     (needs OPENAI_API_KEY)
+import { readFileSync } from 'node:fs'
 import { buildSheet, numberPoints, groupingInput, GROUPING_SCHEMA, GROUPING_SYSTEM, type Contribution, type Grouping } from '../lib/classSheet'
 
 type Raw = Record<string, Record<string, [string, string][]>>
@@ -113,6 +114,9 @@ async function run(name: string, model: string, show: boolean) {
   }
 }
 
-const models = process.argv.slice(2).length ? process.argv.slice(2) : ['gpt-4o-mini']
+const edge = readFileSync('../backend/supabase/functions/class-sheet/index.ts', 'utf8')
+if (!edge.includes(GROUPING_SYSTEM)) { console.log('FAILED the edge function has different instructions from lib/classSheet.ts'); process.exitCode = 1 }
+
+const models = process.argv.slice(2).length ? process.argv.slice(2) : ['gpt-4.1']
 const jobs = models.flatMap(m => Object.keys(LECTURES).flatMap(l => [0, 1, 2].map(i => run(l, m, i === 0).catch(e => console.log('FAILED', String(e))))))
 void Promise.all(jobs)

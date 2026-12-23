@@ -16,14 +16,41 @@ export interface SheetPoint {
   conflict: string[]      // wordings whose numbers disagree; empty when none do
 }
 export interface SheetSection { heading: string; points: SheetPoint[] }
-export interface NumberedPoint { n: number; by: string; heading: string; text: string }
+// ref is stable: a contribution's points never change under the same id
+// (adding notes again makes a new row, migration 048).
+export interface NumberedPoint { n: number; by: string; ref: string; heading: string; text: string }
 export interface Grouping { sections: { heading_from: number; groups: number[][] }[] }
 
 export function numberPoints(contributions: Contribution[]): NumberedPoint[] {
   const out: NumberedPoint[] = []
-  for (const c of contributions) for (const s of c.sections) for (const text of s.points)
-    out.push({ n: out.length + 1, by: c.id, heading: s.heading, text })
+  for (const c of contributions) {
+    let k = 0
+    for (const s of c.sections) for (const text of s.points)
+      out.push({ n: out.length + 1, by: c.id, ref: `${c.id}:${k++}`, heading: s.heading, text })
+  }
   return out
+}
+
+// What the class-sheet edge function stores: references, not text. Points that
+// have since been taken back simply no longer resolve, and points added since
+// are put in by buildSheet, so an old grouping still gives a correct sheet.
+export interface StoredGrouping { sections: { heading_from: string; groups: string[][] }[] }
+export function resolveGrouping(points: NumberedPoint[], stored: StoredGrouping | null): Grouping | null {
+  if (!Array.isArray(stored?.sections)) return null
+  const n = new Map(points.map(p => [p.ref, p.n]))
+  return { sections: stored.sections.map(s => ({
+    heading_from: n.get(s.heading_from) ?? n.get(s.groups.flat().find(r => n.has(r)) ?? '') ?? 0,
+    groups: s.groups.map(g => g.map(r => n.get(r)).filter((x): x is number => x !== undefined)).filter(g => g.length),
+  })) }
+}
+export const groupingFrom = (ids: string[]) => [...ids].sort().join(',')
+
+// Were two sets of notes taken in the same lecture? The share of the shorter
+// one's longer words that the other also has.
+export function wordOverlap(a: NotesSection[], b: NotesSection[]): number {
+  const x = stemsOf(a.flatMap(s => [s.heading, ...s.points]).join(' ')), y = stemsOf(b.flatMap(s => [s.heading, ...s.points]).join(' '))
+  const [small, big] = x.size < y.size ? [x, y] : [y, x]
+  return small.size ? [...small].filter(w => big.has(w)).length / small.size : 0
 }
 
 const stemsOf = (t: string) => new Set(

@@ -14,6 +14,8 @@ import { ReadAloudButton } from '@/components/ReadAloudButton'
 import { groundedNotes, notesAsText, parseNotes, reminders, NOTES_MIN_CHARS } from '@/lib/lectureNotes'
 import { freeNotesLeft, makeNotes, notesEngine, notesState, subscribeNotes, type NotesFailure } from '@/lib/makeNotes'
 import { LIMITS } from '@/lib/entitlements'
+import { useFeature } from '@/lib/useFeature'
+import { AddToGroup } from '@/components/AddToGroup'
 
 const FAILED: Record<Exclude<NotesFailure, 'free_limit'>, string> = {
   too_short: 'This lecture is too short to make notes from.',
@@ -31,6 +33,8 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
   const [shareId, setShareId] = useState<string | null | undefined>(undefined)
   const [shareBusy, setShareBusy] = useState(false)
   const [shareMsg, setShareMsg] = useState('')
+  const groupsOn = useFeature('groups')
+  const [adding, setAdding] = useState(false)
   const state = useSyncExternalStore(subscribeNotes, () => notesState(sessionId), () => notesState(sessionId))
 
   useEffect(() => {
@@ -138,6 +142,7 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
             <ReadAloudButton text={text} label="Read these notes aloud" />
             <button onClick={copy} className="text-[12px] font-medium text-brand-700 dark:text-brand-300 hover:opacity-80 transition-opacity px-1 py-1">{copied ? 'Copied' : 'Copy'}</button>
             <button onClick={share} disabled={shareBusy || shareId === undefined} className="text-[12px] font-semibold text-brand-700 dark:text-brand-300 hover:opacity-80 transition-opacity px-1 py-1 disabled:opacity-50">{shareBusy ? 'Sharing…' : <><span className="sm:hidden">Share</span><span className="hidden sm:inline">Share with classmates</span></>}</button>
+            {groupsOn && sections.length > 0 && <button onClick={() => setAdding(true)} className="text-[12px] font-semibold text-brand-700 dark:text-brand-300 hover:opacity-80 transition-opacity px-1 py-1">Add to a group</button>}
           </div>
         </div>
         <div className="space-y-4">
@@ -169,6 +174,7 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
               <button onClick={stopSharing} className="font-medium text-brand-700 dark:text-brand-300 hover:opacity-80 underline underline-offset-2">Stop sharing</button></>}
           </p>
         )}
+        {adding && <AddToGroup sessionId={sessionId} onClose={() => setAdding(false)} />}
       </div>
     )
   }

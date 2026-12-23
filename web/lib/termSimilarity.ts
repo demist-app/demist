@@ -1,5 +1,3 @@
-'use client'
-
 // Is this term the same concept as one already on screen?
 //
 // The dedupe this replaces was an exact lowercase string match, which is only
