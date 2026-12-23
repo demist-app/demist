@@ -39,3 +39,11 @@ If Reddit API access is not available, set up free keyword alerts at
 - No "AI" in our own words, no em dashes, no medical claims, and say what Demist will not do.
 - Reddit: follow each subreddit's rules; if it bans self-promotion, only mention Demist when someone asks.
 - Email: shared office inboxes only (never named staff scraped from pages), one follow-up at most, and stop if they say no.
+
+## Student creators
+
+1. `node growth/creators.mjs --max-pages 420 --max 250000 --days 130` finds and ranks student creators (about 40 seconds the first time) and writes `out/creators.csv`. It only reads Modash's public pages, only keeps an email the creator put in their own bio, and drops anyone who may still be at school.
+2. Pick by hand into `out/creator-picks.json` (handle, platform, hi, email, opening). The filter lets through graduates, athletes and shops, so do not skip this.
+3. `node growth/send-creators.mjs` writes the drafts to `out/outbox/`. Read them, then add `--send`, or `--send --at 2027-01-04T09:00:00Z` to have them go out later.
+
+Nobody is emailed twice (`out/creators-sent.csv`), and `out/do-not-contact.txt` is respected.
