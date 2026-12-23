@@ -14,6 +14,7 @@ import { isEligibleForSummary } from '@/lib/summaryEligibility'
 import { LostMoments } from '@/components/LostMoments'
 import { ListenBack, ListenBackChip, useLectureAudioIds } from '@/components/ListenBack'
 import { LectureNotes } from '@/components/LectureNotes'
+import { useFeature } from '@/lib/useFeature'
 import { removeLectureAudio } from '@/lib/lectureAudio'
 
 const SummaryViewer = dynamic(() => import('../summary-viewer').then(m => ({ default: m.SummaryViewer })), { ssr: false })
@@ -95,6 +96,7 @@ export default function History() {
   // Lectures past the free history window. Shown as locked rows, not hidden:
   // "your Cardiac physiology lecture is locked" is a reason to pay, a list
   // that silently got shorter is not (and reads as data loss).
+  const lecturePage = useFeature('lecture_page')
   const [lockedSessions, setLockedSessions] = useState<{ id: string; name: string | null; subject: string | null; started_at: string; termCount: number }[]>([])
   const [loadingTerms, setLoadingTerms] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -806,6 +808,7 @@ export default function History() {
                             </div>
                           ) : null}
 
+                          {lecturePage && <Link href={`/history/${s.id}`} className="inline-block mt-3 text-[13px] font-semibold text-brand-700 dark:text-brand-300 hover:opacity-80">Open this lecture →</Link>}
                           <LectureNotes sessionId={s.id} title={s.name || s.subject || 'Lecture notes'} transcript={s.transcript ?? null} />
                           <ListenBack sessionId={s.id} transcript={s.transcript ?? null} />
 
