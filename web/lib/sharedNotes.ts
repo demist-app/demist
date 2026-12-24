@@ -15,10 +15,15 @@ export interface Shared {
 
 export async function loadShared(id: string): Promise<{ notes: Shared | null; failed: boolean }> {
   if (!SHARE_ID.test(id)) return { notes: null, failed: false }
-  const { data, error } = await createAdminClient()
-    .from('shared_notes').select('id, title, sections, reminders, ref_code, created_at, user_id, session_id').eq('id', id).maybeSingle()
+  const admin = createAdminClient()
+  // Taken down after a report (migration 053): nobody can read it.
+  const { data, error } = await admin
+    .from('shared_notes').select('id, title, sections, reminders, ref_code, created_at, user_id, session_id').eq('id', id).is('hidden_at', null).maybeSingle()
   if (error) console.error('shared notes:', error.code, error.message)
   if (!data) return { notes: null, failed: !!error }
+  const { data: blocked, error: bErr } = await admin.from('sharing_blocks').select('user_id').eq('user_id', data.user_id).maybeSingle()
+  if (bErr) console.error('shared notes:', bErr.code, bErr.message)
+  if (blocked || bErr) return { notes: null, failed: !!bErr }
   const sections = Array.isArray(data.sections)
     ? (data.sections as unknown[]).flatMap(s => {
         const o = s as { heading?: unknown; points?: unknown }

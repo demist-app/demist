@@ -20,6 +20,7 @@ import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
 import { MINIMUM_AGE, meetsMinimumAge } from '@/lib/age'
 import { BrandMark } from '@/components/BrandMark'
+import { AGE_SAVED } from '@/components/AskAge'
 
 type Mode = 'none' | 'ask' | 'blocked'
 
@@ -73,6 +74,7 @@ export function AgeCheck() {
         .from('profiles').update({ date_of_birth: dob }).eq('id', session.user.id)
       if (saveError) throw saveError
       capture('age_check_completed')
+      window.dispatchEvent(new Event(AGE_SAVED))
       setMode('none')
     } catch (e) {
       console.error('age check save failed:', e)

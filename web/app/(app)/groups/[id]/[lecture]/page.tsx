@@ -97,7 +97,7 @@ export default function ClassNotesPage() {
     <main className="ph-no-capture min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6">
         <Link href={`/groups/${id}`} className={`${link} print:hidden`}>← {v?.groupName ?? 'Group'}</Link>
-        {error ? <Problem retry={error === 'not_found' ? undefined : () => void load()}>{groupError(error)}</Problem> : !v ? <div className="mt-6"><Waiting /></div> : (
+        {error ? <Problem retry={['not_found', 'removed', 'blocked', 'too_young', 'age_unknown'].includes(error) ? undefined : () => void load()}>{groupError(error)}</Problem> : !v ? <div className="mt-6"><Waiting /></div> : (
           <>
             <h1 className="text-[28px] font-bold tracking-tight leading-tight mt-3 break-words">{v.title}</h1>
             <p className="text-[14px] dark:text-white/65 text-gray-600 mt-1">

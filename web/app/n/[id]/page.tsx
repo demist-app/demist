@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { cache } from 'react'
 import { loadShared } from '@/lib/sharedNotes'
 import { NotesSignup } from './notes-signup'
+import { ReportLink } from '@/components/ReportLink'
 import { SaveCopy } from './save-copy'
 
 // Lecture notes a student shared with their classmates (migration 047, made
@@ -41,7 +42,7 @@ export default async function SharedNotesPage(props: { params: Promise<{ id: str
           <>
             <h1 className="text-[28px] font-bold tracking-tight leading-[1.15] mt-8 mb-4">These notes are no longer shared</h1>
             <p className="text-[17px] leading-relaxed dark:text-gray-300 text-gray-700 mb-8">
-              The person who shared them has stopped sharing, or the link is not complete. Ask them to send it again.
+              The person who shared them has stopped sharing, they were taken down, or the link is not complete.
             </p>
             <NotesSignup refCode={null} shareId={null} />
           </>
@@ -74,6 +75,7 @@ export default async function SharedNotesPage(props: { params: Promise<{ id: str
               </p>
             </article>
 
+            <ReportLink shareId={n.id} what="these notes" />
             <SaveCopy shareId={n.id} refCode={n.ref_code} />
             <NotesSignup refCode={n.ref_code} shareId={n.id} />
           </>

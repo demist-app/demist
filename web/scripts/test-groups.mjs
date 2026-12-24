@@ -21,7 +21,7 @@ async function person(tag, internal = true) {
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
   if (error) throw error
   made.push(data.user.id)
-  if (internal) { const { error: e } = await admin.from('profiles').update({ is_internal: true }).eq('id', data.user.id); if (e) throw e }
+  { const { error: e } = await admin.from('profiles').update({ date_of_birth: '2004-05-06', ...(internal ? { is_internal: true } : {}) }).eq('id', data.user.id); if (e) throw e }
   const jar = new Map()
   const client = createServerClient(URL_, ANON, { cookies: { getAll: () => [...jar].map(([name, value]) => ({ name, value })), setAll: cs => cs.forEach(c => jar.set(c.name, c.value)) } })
   const { error: e2 } = await client.auth.signInWithPassword({ email, password })
@@ -55,8 +55,9 @@ try {
 
   // The switch and the door.
   check((await fetch(`${BASE}/api/groups`)).status === 401, 'signed out is refused')
-  check((await normal.get('')).status === 403, 'an ordinary account is refused while the switch is internal')
-  for (const t of ['study_groups', 'study_group_members', 'group_lectures', 'group_contributions', 'group_reports'])
+  const open = /groups: 'on'/.test(readFileSync('lib/features.ts', 'utf8'))
+  check((await normal.get('')).status === (open ? 200 : 403), `an ordinary account is ${open ? 'let in' : 'refused'}`)
+  for (const t of ['study_groups', 'study_group_members', 'group_lectures', 'group_contributions', 'content_reports', 'report_decisions', 'sharing_blocks'])
     check(!!(await a.client.from(t).select('*').limit(1)).error, `a browser cannot read ${t}`)
   check(!!(await a.client.rpc('group_join', { p_user: a.id, p_code: 'x'.repeat(24), p_shown: null })).error, 'a browser cannot call group_join directly')
 

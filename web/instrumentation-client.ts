@@ -1,5 +1,6 @@
 // Init PostHog after the browser is idle: keeps it off the critical JS path
-if (typeof window !== 'undefined') {
+// Never on the private page a report email opens: its address holds the key.
+if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/reports')) {
   const doInit = () =>
     import('posthog-js').then(({ default: posthog }) =>
       posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY!, {

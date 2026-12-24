@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabaseAdmin'
 import { captureServer } from '@/lib/serverCapture'
 import { groundedNotes, parseNotes, reminders } from '@/lib/lectureNotes'
 import { editedSections } from '@/lib/noteEditsServer'
+import { sharingRefusal } from '@/lib/sharingRules'
 
 // Shares one lecture's notes as demist.app/n/<id> (migration 047).
 //
@@ -35,6 +36,10 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'signed_out' }, { status: 401 })
 
   const admin = createAdminClient()
+  let no: string | null
+  try { no = await sharingRefusal(admin, user.id) } catch (e) { console.error((e as Error).message); return NextResponse.json({ error: 'lookup_failed' }, { status: 500 }) }
+  if (no) return NextResponse.json({ error: no }, { status: 403 })
+
   const { data: s, error: sErr } = await admin
     .from('sessions').select('id, user_id, name, subject, summary, transcript')
     .eq('id', sessionId).eq('user_id', user.id).maybeSingle()
@@ -56,7 +61,10 @@ export async function POST(req: NextRequest) {
   const { data: code } = await supabase.rpc('my_referral_code')
   const refCode = typeof code === 'string' ? code : null
 
-  const { data: existing } = await admin.from('shared_notes').select('id').eq('session_id', sessionId).maybeSingle()
+  const { data: existing, error: eErr } = await admin.from('shared_notes').select('id, hidden_at').eq('session_id', sessionId).maybeSingle()
+  if (eErr) return NextResponse.json({ error: 'lookup_failed' }, { status: 500 })
+  // Taken down after a report: sharing again must not put it back.
+  if (existing?.hidden_at) return NextResponse.json({ error: 'removed' }, { status: 403 })
   const id = (existing?.id as string | undefined) ?? randomBytes(18).toString('base64url')
 
   const { error: wErr } = await admin.from('shared_notes').upsert(
@@ -78,7 +86,7 @@ export async function DELETE(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'signed_out' }, { status: 401 })
 
-  const { error } = await createAdminClient().from('shared_notes').delete().eq('session_id', sessionId).eq('user_id', user.id)
+  const { error } = await createAdminClient().from('shared_notes').delete().eq('session_id', sessionId).eq('user_id', user.id).is('hidden_at', null)
   if (error) return NextResponse.json({ error: 'delete_failed' }, { status: 500 })
   await captureServer(user.id, 'notes_share_stopped', {})
   return NextResponse.json({ ok: true })

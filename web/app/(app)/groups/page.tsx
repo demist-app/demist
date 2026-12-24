@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { capture } from '@/lib/analytics'
 import { groupAction, groupError, groupRead, GROUP_NAME_MAX, SHOWN_NAME_MAX, type GroupCard } from '@/lib/groups'
+import { AskAge } from '@/components/AskAge'
 import { card, input, label, primary, Problem, Sheet, Waiting } from '@/components/GroupUi'
 
 export default function GroupsPage() {
@@ -37,7 +38,7 @@ export default function GroupsPage() {
   return (
     <main className="ph-no-capture min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-8">
-        <div className="flex items-start justify-between gap-4 mb-6 pr-16 sm:pr-0">
+        <div className="flex flex-col sm:flex-row items-start justify-between gap-4 mb-6 pr-[108px] sm:pr-0">
           <div>
             <h1 className="text-[30px] font-bold tracking-tight leading-tight">Groups</h1>
             <p className="text-[14px] dark:text-white/65 text-gray-600 mt-1">Share lecture notes with people on your course.</p>
@@ -46,6 +47,8 @@ export default function GroupsPage() {
         </div>
 
         {error === 'not_open' ? <Problem>Groups are not open yet. We are still trying them out.</Problem>
+          : error === 'age_unknown' ? <div className={`${card} px-6 py-7 max-w-[440px]`}><AskAge onDone={load} /></div>
+          : ['too_young', 'blocked'].includes(error) ? <Problem>{groupError(error)}</Problem>
           : error ? <Problem retry={load}>{groupError(error)}</Problem>
           : !groups ? <Waiting />
           : groups.length === 0 ? (

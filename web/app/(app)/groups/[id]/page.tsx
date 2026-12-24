@@ -51,7 +51,7 @@ export default function GroupPage() {
     <main className="ph-no-capture min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6">
         <Link href="/groups" className={link}>← Groups</Link>
-        {error ? <Problem retry={error === 'not_found' ? undefined : load}>{groupError(error)}</Problem> : !g ? <div className="mt-6"><Waiting /></div> : (
+        {error ? <Problem retry={['not_found', 'removed', 'blocked', 'too_young', 'age_unknown'].includes(error) ? undefined : load}>{groupError(error)}</Problem> : !g ? <div className="mt-6"><Waiting /></div> : (
           <>
             <h1 className="text-[28px] font-bold tracking-tight leading-tight mt-3 break-words">{g.name}</h1>
             <button onClick={() => setOpen('people')} className={`${link} -ml-1 mt-1`}>{g.members.length} {g.members.length === 1 ? 'person' : 'people'} · manage</button>

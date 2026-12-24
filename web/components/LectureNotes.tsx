@@ -20,7 +20,9 @@ import { tidy } from '@/lib/noteEdits'
 import { makeSourceFinder, type NoteSource } from '@/lib/noteSource'
 import { printNotes, saveAsWord, withDateAndWords } from '@/lib/saveNotes'
 import { isElectronNative } from '@/lib/electronNative'
+import { groupError } from '@/lib/groups'
 import { AddToGroup } from '@/components/AddToGroup'
+import { AskAge } from '@/components/AskAge'
 import { primary, quiet, Sheet } from '@/components/GroupUi'
 import { NoteExtras } from '@/components/lecture/NoteExtras'
 import { NotePoint } from '@/components/lecture/NotePoint'
@@ -44,6 +46,8 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
   const [shareMsg, setShareMsg] = useState('')
   const groupsOn = useFeature('groups')
   const [adding, setAdding] = useState(false)
+  const [askAge, setAskAge] = useState(false)
+  const [takenDown, setTakenDown] = useState(false)
   const editOn = useFeature('edit_notes'), saveOn = useFeature('save_notes')
   const sourceOn = useFeature('note_source'), simplerOn = useFeature('simpler')
   const { state: edits, store } = useNoteEdits(sessionId, editOn)
@@ -67,8 +71,8 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
   }, [sessionId])
   useEffect(() => {
     let cancelled = false
-    createClient().from('shared_notes').select('id').eq('session_id', sessionId).maybeSingle()
-      .then(({ data }) => { if (!cancelled) setShareId((data?.id as string | undefined) ?? null) })
+    createClient().from('shared_notes').select('id, hidden_at').eq('session_id', sessionId).maybeSingle()
+      .then(({ data }) => { if (cancelled) return; setTakenDown(!!data?.hidden_at); setShareId(data && !data.hidden_at ? data.id as string : null) })
     return () => { cancelled = true }
   }, [sessionId])
   useEffect(() => {
@@ -163,6 +167,8 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
         if (!await allSaved()) return
         const res = await fetch('/api/notes/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId }) })
         const body = await res.json().catch(() => ({}))
+        if (body.error === 'age_unknown') { setAskAge(true); return }
+        if (['removed', 'blocked', 'too_young'].includes(body.error)) { flash(groupError(body.error)); return }
         if (!res.ok || !body.url) { flash('Could not share these notes. Try again.'); return }
         setShareId(body.id)
         const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> }
@@ -338,12 +344,14 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
         <p className="text-[11px] text-gray-500 mt-3">
           Made automatically from the transcript{notes.by === 'device' ? ', on this computer' : ''}{edited ? ', then changed by you' : ''}. Check anything important against your lecture.
         </p>
+        {takenDown && !shareMsg && <p className="text-[12px] mt-2 dark:text-white/60 text-gray-600">{groupError('removed')}</p>}
         {(shareId || shareMsg) && (
           <p className="text-[12px] mt-2 dark:text-white/60 text-gray-600" aria-live="polite">
             {shareMsg || <>Shared: anyone with the link can read these notes, not your transcript.{editOn ? ' If you change them, share again to update what they see. ' : ' '}
               <button onClick={stopSharing} className="font-medium text-brand-700 dark:text-brand-300 hover:opacity-80 underline underline-offset-2">Stop sharing</button></>}
           </p>
         )}
+        {askAge && <Sheet title="Your date of birth" onClose={() => setAskAge(false)}><AskAge onDone={() => { setAskAge(false); void share() }} /></Sheet>}
         {adding && <AddToGroup sessionId={sessionId} onClose={() => setAdding(false)} />}
         {asking && (
           <Sheet title="Go back to the original notes?" onClose={() => setAsking(false)}>

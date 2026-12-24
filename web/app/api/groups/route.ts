@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabaseAdmin'
 import { captureServer } from '@/lib/serverCapture'
-import { sendEmail } from '@/lib/email'
+import { fileReport } from '@/lib/reports'
+import { sharingRefusal } from '@/lib/sharingRules'
 import { featureAllowed } from '@/lib/features'
 import { limitsFor, resolveEntitlement, type SubscriptionRow } from '@/lib/entitlementRules'
 import { groundedNotes, parseNotes, reminders, type NotesSection } from '@/lib/lectureNotes'
@@ -53,26 +54,35 @@ async function asking<T>(q: PromiseLike<{ data: T; error: { code?: string; messa
   return r.error && NOT_THERE.includes(r.error.code ?? '') ? null : ok(r)
 }
 
-async function who() {
+// Anyone may always leave, take back what they wrote, or report something.
+const ALWAYS = ['leave', 'withdraw', 'remove_point', 'report']
+
+async function who(action?: string) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Refuse('signed_out', 401)
   const admin = createAdminClient()
   const p = ok(await admin.from('profiles').select('is_internal').eq('id', user.id).maybeSingle())
   if (!featureAllowed('groups', p?.is_internal === true)) throw new Refuse('not_open', 403)
+  const no = action && ALWAYS.includes(action) ? null : await sharingRefusal(admin, user.id)
+  if (no) throw new Refuse(no, 403)
   return { supabase, user, admin }
 }
 
-async function membership(admin: Admin, groupId: string, userId: string) {
-  const m = ok(await admin.from('study_group_members').select('id, role, shown_name, agreed_at, last_seen_at').eq('group_id', groupId).eq('user_id', userId).maybeSingle())
+// `evenIfHidden`: a group taken down after a report can still be left.
+async function membership(admin: Admin, groupId: string, userId: string, evenIfHidden = false) {
+  const m = ok(await admin.from('study_group_members').select('id, role, shown_name, agreed_at, last_seen_at, study_groups(hidden_at)').eq('group_id', groupId).eq('user_id', userId).maybeSingle())
   if (!m) throw new Refuse('not_found', 404)
-  return m as { id: string; role: string; shown_name: string | null; agreed_at: string | null; last_seen_at: string | null }
+  if (!evenIfHidden && (m.study_groups as unknown as { hidden_at: string | null } | null)?.hidden_at) throw new Refuse('removed', 410)
+  return m as unknown as { id: string; role: string; shown_name: string | null; agreed_at: string | null; last_seen_at: string | null }
 }
 
-async function lectureFor(admin: Admin, lectureId: string, userId: string) {
-  const l = ok(await admin.from('group_lectures').select('id, group_id, title, held_at, created_at, grouping, grouping_from').eq('id', lectureId).maybeSingle())
+async function lectureFor(admin: Admin, lectureId: string, userId: string, evenIfHidden = false) {
+  const l = ok(await admin.from('group_lectures').select('id, group_id, title, held_at, created_at, grouping, grouping_from, hidden_at').eq('id', lectureId).maybeSingle())
   if (!l) throw new Refuse('not_found', 404)
-  return { lecture: l, member: await membership(admin, l.group_id as string, userId) }
+  const member = await membership(admin, l.group_id as string, userId, evenIfHidden)
+  if (l.hidden_at && !evenIfHidden) throw new Refuse('removed', 410)
+  return { lecture: l, member }
 }
 
 async function historyDays(admin: Admin, userId: string, createdAt: string): Promise<number | null> {
@@ -113,10 +123,12 @@ function sheetOf(contributions: Contributed[], grouping: unknown) {
   return { sections, refs: sectionRefs(sections, points) }
 }
 
-async function requestFor(admin: Admin, requestId: string, userId: string) {
-  const r = ok(await admin.from('group_requests').select('id, group_id, user_id, kind, answered_by').eq('id', requestId).maybeSingle())
+async function requestFor(admin: Admin, requestId: string, userId: string, evenIfHidden = false) {
+  const r = ok(await admin.from('group_requests').select('id, group_id, user_id, kind, answered_by, lecture_id').eq('id', requestId).maybeSingle())
   if (!r) throw new Refuse('not_found', 404)
-  return { request: r, member: await membership(admin, r.group_id as string, userId) }
+  const member = await membership(admin, r.group_id as string, userId, evenIfHidden)
+  if (r.lecture_id) await lectureFor(admin, r.lecture_id as string, userId, evenIfHidden)
+  return { request: r, member }
 }
 
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
@@ -191,7 +203,7 @@ export async function GET(req: NextRequest) {
       const [group, members, lectures, days, code, asked] = await Promise.all([
         admin.from('study_groups').select('name, invite_code').eq('id', id).single().then(ok),
         admin.from('study_group_members').select('id, user_id, shown_name, role').eq('group_id', id).order('joined_at').then(ok),
-        admin.from('group_lectures').select('id, title, held_at, created_at, group_contributions(user_id, created_at)').eq('group_id', id).order('held_at', { ascending: false }).then(ok),
+        admin.from('group_lectures').select('id, title, held_at, created_at, group_contributions(user_id, created_at)').eq('group_id', id).is('hidden_at', null).order('held_at', { ascending: false }).then(ok),
         historyDays(admin, user.id, user.created_at),
         supabase.rpc('my_referral_code'),
         asking(admin.from('group_requests').select('id, user_id, title, held_on, answered_by, answered_at').eq('group_id', id).eq('kind', 'lecture').order('created_at', { ascending: false }).limit(200)),
@@ -223,11 +235,11 @@ export async function GET(req: NextRequest) {
     }
 
     const mine = ok(await admin.from('study_group_members')
-      .select('last_seen_at, study_groups(id, name, study_group_members(count), group_lectures(title, held_at, group_contributions(user_id, created_at)))').eq('user_id', user.id)) ?? []
-    const groups: GroupCard[] = mine.map(m => {
-      const g = m.study_groups as unknown as { id: string; name: string; study_group_members: { count: number }[]; group_lectures: { title: string; held_at: string; group_contributions: { user_id: string; created_at: string }[] }[] }
+      .select('last_seen_at, study_groups(id, name, hidden_at, study_group_members(count), group_lectures(title, held_at, hidden_at, group_contributions(user_id, created_at)))').eq('user_id', user.id)) ?? []
+    const groups: GroupCard[] = mine.filter(m => !(m.study_groups as unknown as { hidden_at: string | null }).hidden_at).map(m => {
+      const g = m.study_groups as unknown as { id: string; name: string; study_group_members: { count: number }[]; group_lectures: { title: string; held_at: string; hidden_at: string | null; group_contributions: { user_id: string; created_at: string }[] }[] }
       const seen = m.last_seen_at ? Date.parse(m.last_seen_at as string) : 0
-      const ls = [...g.group_lectures].sort((a, b) => Date.parse(b.held_at) - Date.parse(a.held_at))
+      const ls = g.group_lectures.filter(l => !l.hidden_at).sort((a, b) => Date.parse(b.held_at) - Date.parse(a.held_at))
       return {
         id: g.id, name: g.name, members: g.study_group_members[0]?.count ?? 1, lectures: ls.length, latest: ls[0]?.title ?? null,
         fresh: ls.filter(l => l.group_contributions.some(c => c.user_id !== user.id && Date.parse(c.created_at) > seen)).length,
@@ -239,9 +251,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { supabase, user, admin } = await who()
     const b = (await req.json().catch(() => null) ?? {}) as Record<string, unknown>
     const action = String(b.action ?? '')
+    const { supabase, user, admin } = await who(action)
     const done = (body: Record<string, unknown> = {}) => NextResponse.json({ ok: true, ...body })
     const limit = async (key: string, max: number) => {
       if (!ok(await supabase.rpc('check_rate_limit', { p_key: `groups-${key}:${user.id}`, p_max: max, p_window_minutes: 60 }))) throw new Refuse('rate_limited', 429)
@@ -271,7 +283,7 @@ export async function POST(req: NextRequest) {
       }
       case 'leave': {
         const g = uuid(b.groupId)
-        await membership(admin, g, user.id)
+        await membership(admin, g, user.id, true)
         ok(await admin.rpc('group_part', { p_user: user.id, p_group: g, p_keep_notes: b.keepNotes === true }))
         await captureServer(user.id, 'group_left', { kept_notes: b.keepNotes === true })
         return done()
@@ -318,7 +330,7 @@ export async function POST(req: NextRequest) {
         const g = uuid(b.groupId)
         const m = await membership(admin, g, user.id)
         const s = await ownNotes(admin, supabase, uuid(b.sessionId), user.id)
-        const lectures = ok(await admin.from('group_lectures').select('id, title, held_at, timed, group_contributions(user_id, session_id, sections)').eq('group_id', g).order('held_at', { ascending: false }).limit(60)) ?? []
+        const lectures = ok(await admin.from('group_lectures').select('id, title, held_at, timed, group_contributions(user_id, session_id, sections)').eq('group_id', g).is('hidden_at', null).order('held_at', { ascending: false }).limit(60)) ?? []
         let best: { id: string; score: number } | null = null
         let already: string | null = null
         for (const l of lectures) {
@@ -354,6 +366,9 @@ export async function POST(req: NextRequest) {
           if ((hide.size || b.version) && b.version !== versionOf(s)) throw new Refuse('notes_changed', 409)
           sections = s.sections.map((x, i) => ({ heading: x.heading, points: x.points.filter((_, j) => !hide.has(`${i}.${j}`)) })).filter(x => x.points.length)
           remind = s.reminders.filter((_, i) => !hide.has(`r.${i}`))
+          // The same notes must not come back after a take-down as a new lecture.
+          const down = ok(await admin.from('group_contributions').select('id, group_lectures!inner(group_id, hidden_at)').eq('session_id', s.id).eq('group_lectures.group_id', g).not('group_lectures.hidden_at', 'is', null).limit(1)) ?? []
+          if (down.length) throw new Refuse('removed', 410)
           words = s.words; title = s.title; heldAt = s.heldAt; timed = s.timed; sessionId = s.id
         } else {
           sections = parseTyped(String(b.text ?? ''))
@@ -362,6 +377,7 @@ export async function POST(req: NextRequest) {
           heldAt = new Date(Number.isNaN(day) ? Date.now() : Math.min(day, Date.now())).toISOString()
         }
         if (!sections.length) throw new Refuse('nothing_left')
+        if (lectureId && (await lectureFor(admin, lectureId, user.id)).lecture.group_id !== g) throw new Refuse('not_found', 404)
         if (!m.agreed_at) ok(await admin.from('study_group_members').update({ agreed_at: new Date().toISOString() }).eq('id', m.id))
         const id = ok(await admin.rpc('group_add_notes', {
           p_user: user.id, p_group: g, p_lecture: lectureId, p_title: title, p_held: heldAt, p_timed: timed,
@@ -373,7 +389,7 @@ export async function POST(req: NextRequest) {
         return done({ id })
       }
       case 'withdraw': {
-        const { lecture } = await lectureFor(admin, uuid(b.lectureId), user.id)
+        const { lecture } = await lectureFor(admin, uuid(b.lectureId), user.id, true)
         // Points they added under someone's question are their notes too.
         const asked = (await asking(admin.from('group_requests').select('id').eq('lecture_id', lecture.id))) ?? []
         if (asked.length) ok(await admin.from('group_request_points').delete().in('request_id', asked.map(r => r.id)).eq('user_id', user.id))
@@ -425,7 +441,7 @@ export async function POST(req: NextRequest) {
       case 'remove_point': {
         const p = ok(await admin.from('group_request_points').select('id, user_id, request_id').eq('id', uuid(b.pointId)).maybeSingle())
         if (!p) throw new Refuse('not_found', 404)
-        const { member } = await requestFor(admin, p.request_id as string, user.id)
+        const { member } = await requestFor(admin, p.request_id as string, user.id, true)
         if (p.user_id !== user.id && member.role !== 'owner') throw new Refuse('not_owner', 403)
         ok(await admin.from('group_request_points').delete().eq('id', p.id))
         return done()
@@ -450,18 +466,17 @@ export async function POST(req: NextRequest) {
       case 'report': {
         await limit('report', 10)
         const g = uuid(b.groupId)
-        await membership(admin, g, user.id)
-        const reason = text(b.reason, 1000)
+        await membership(admin, g, user.id, true)
+        const reason = String(b.reason ?? '').trim().slice(0, 1000)
         if (!reason) throw new Refuse('bad_request')
-        const lectureId = b.lectureId ? (await lectureFor(admin, uuid(b.lectureId), user.id)).lecture.id as string : null
-        const row = ok(await admin.from('group_reports').insert({ group_id: g, lecture_id: lectureId, reporter_id: user.id, reason }).select('id').single())
-        // Saved first: a mail failure must not lose a report.
-        const mail = await sendEmail({
-          to: 'hello@demist.app', subject: 'Demist: a study group was reported', tag: 'group_report',
-          text: `Report ${row!.id}\nGroup ${g}\nLecture ${lectureId ?? 'none'}\n\n${reason}`,
-          html: `<p>Report ${row!.id}<br>Group ${g}<br>Lecture ${lectureId ?? 'none'}</p><p>${reason.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`,
+        const group = ok(await admin.from('study_groups').select('name').eq('id', g).single())
+        const lecture = b.lectureId ? (await lectureFor(admin, uuid(b.lectureId), user.id, true)).lecture : null
+        if (lecture && lecture.group_id !== g) throw new Refuse('not_found', 404)
+        const id = await fileReport(admin, {
+          reason, groupId: g, lectureId: (lecture?.id as string | undefined) ?? null, reporterId: user.id,
+          about: lecture ? `Class notes: ${lecture.title}, in the group ${group!.name}` : `Group: ${group!.name}`,
         })
-        if (!mail.ok) console.error('groups: report email', mail.error)
+        if (!id) throw new Refuse('failed', 500)
         return done()
       }
       default: throw new Refuse('bad_request')

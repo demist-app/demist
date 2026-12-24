@@ -48,10 +48,49 @@ export default function Terms() {
             </p>
           </section>
 
+          <section id="sharing" className="scroll-mt-8">
+            <h2 className="text-[17px] font-semibold mb-3">Sharing notes and study groups</h2>
+            <p className="dark:text-gray-400 text-gray-600">
+              You must be 16 or over to share notes or use groups, and we need your date of birth first. Share only notes you are allowed to share. The notes you share stay yours. You allow us to store them, show them to the people you share them with, and combine them with your classmates&apos; notes, for as long as they are shared.
+            </p>
+            <p className="dark:text-gray-400 text-gray-600 mt-4">
+              Do not use shared notes or study groups to:
+            </p>
+            <ul className="mt-2 list-disc pl-5 space-y-2 dark:text-gray-400 text-gray-600">
+              <li>bully, harass, threaten or humiliate anyone, or attack people for who they are, such as their race, religion, disability, sex or sexuality</li>
+              <li>share anything illegal, including sexual content about a child, support for terrorism, or threats of violence</li>
+              <li>share pornography, or encourage suicide, self-harm, eating disorders, serious violence, taking harmful substances or dangerous stunts</li>
+              <li>share private information or intimate images of another person, or links to them</li>
+              <li>cheat in an assessment, or share exam papers or answers you are not meant to have</li>
+              <li>advertise, sell, run a scam or pretend to be someone else</li>
+            </ul>
+            <p className="dark:text-gray-400 text-gray-600 mt-4">
+              Lecture notes that explain a difficult subject as part of a course, such as suicide in a psychology lecture, are allowed.
+            </p>
+            <p className="dark:text-gray-400 text-gray-600 mt-4">
+              <span className="dark:text-white text-gray-900 font-medium">How we protect people.</span> Groups are private and small, with no public list, private messages or pictures. We do not use automatic tools to scan what people share, so we rely on reports. A person reads every report. When we learn that something is illegal or breaks these rules, we take it down quickly:
+            </p>
+            <ul className="mt-2 list-disc pl-5 space-y-2 dark:text-gray-400 text-gray-600">
+              <li><span className="dark:text-white text-gray-900 font-medium">Terrorism:</span> we look at these reports first and take the content down as soon as we have checked it. We remove any account we have reason to believe is run by or for a banned terrorist organisation.</li>
+              <li><span className="dark:text-white text-gray-900 font-medium">Sexual abuse or exploitation of children:</span> we look at these reports first, take the content down as soon as we see it, close the account and report it to the authorities.</li>
+              <li><span className="dark:text-white text-gray-900 font-medium">Other illegal content,</span> such as threats, harassment, hate, fraud or encouraging suicide or serious self-harm: we take it down as soon as we have reason to believe it is illegal.</li>
+              <li><span className="dark:text-white text-gray-900 font-medium">Content that can harm under-18s,</span> such as bullying or anything else on the list above: we take it down for everyone, not only for people under 18.</li>
+            </ul>
+            <p className="dark:text-gray-400 text-gray-600 mt-4">
+              We may also close a group, or stop someone from sharing.
+            </p>
+            <p className="dark:text-gray-400 text-gray-600 mt-4">
+              <span className="dark:text-white text-gray-900 font-medium">Reporting.</span> Use Report on shared notes, on a group&apos;s invite page or inside a group, or email <a href="mailto:hello@demist.app" className="text-brand-700 dark:text-brand-400 underline underline-offset-2">hello@demist.app</a> with the link. You do not need an account, so a lecturer or anyone else can ask for something to be removed. We aim to look at every report within 2 working days, and sooner where someone may be at risk. If someone is in immediate danger, call the emergency services first.
+            </p>
+            <p className="dark:text-gray-400 text-gray-600 mt-4">
+              <span className="dark:text-white text-gray-900 font-medium">If you disagree.</span> If we take down your notes, close your group or stop you sharing, or if you think we handled a report wrongly or are not keeping to our duties, email <a href="mailto:hello@demist.app" className="text-brand-700 dark:text-brand-400 underline underline-offset-2">hello@demist.app</a>. A person will look at it again promptly and tell you what we decided. If we were wrong, we put it back. You may also have the right to bring a claim for breach of contract if we removed your content or restricted your account in a way these terms do not allow.
+            </p>
+          </section>
+
           <section>
             <h2 className="text-[17px] font-semibold mb-3">Automatically generated content &amp; no professional advice</h2>
             <p className="dark:text-gray-400 text-gray-600">
-              Term definitions, summaries, notes, translations, quizzes, exam sheets and answers to your questions are generated automatically and may occasionally be inaccurate, incomplete, or misleading. Dates Demist suggests are guesses from what was said, so confirm every deadline with your university. They are not professional, medical, legal, or academic advice. Always verify anything important against your course materials, textbooks, or a qualified professional.
+              Term definitions, summaries, notes, combined class notes, translations, quizzes, exam sheets and answers to your questions are generated automatically and may occasionally be inaccurate, incomplete, or misleading. Dates Demist suggests are guesses from what was said, so confirm every deadline with your university. Class notes in a group also contain what other students wrote, which we do not check. None of this is professional, medical, legal, or academic advice. Always verify anything important against your course materials, textbooks, or a qualified professional.
             </p>
           </section>
 

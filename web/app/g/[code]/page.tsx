@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabaseAdmin'
 import { FEATURES, type FeatureState } from '@/lib/features'
 import type { NotesSection } from '@/lib/lectureNotes'
+import { ReportLink } from '@/components/ReportLink'
 import { JoinGroup } from './join-group'
 
 // A study group's invite (migration 048). Shows enough to recognise the group
@@ -21,10 +22,10 @@ export default async function InvitePage(props: { params: Promise<{ code: string
   const refCode = typeof from === 'string' && /^[a-z0-9]{6,12}$/.test(from) ? from : null
   const db = createAdminClient()
   const { data: g } = (FEATURES.groups as FeatureState) !== 'off' && /^[A-Za-z0-9_-]{16,40}$/.test(code)
-    ? await db.from('study_groups').select('id, name, study_group_members(count)').eq('invite_code', code).maybeSingle()
+    ? await db.from('study_groups').select('id, name, study_group_members(count)').eq('invite_code', code).is('hidden_at', null).maybeSingle()
     : { data: null }
   const { data: latest } = g
-    ? await db.from('group_lectures').select('title, group_contributions(sections)').eq('group_id', g.id).order('held_at', { ascending: false }).limit(1).maybeSingle()
+    ? await db.from('group_lectures').select('title, group_contributions(sections)').eq('group_id', g.id).is('hidden_at', null).order('held_at', { ascending: false }).limit(1).maybeSingle()
     : { data: null }
   const headings = [...new Set(((latest?.group_contributions ?? []) as { sections: NotesSection[] }[]).flatMap(c => c.sections.map(s => s.heading)).filter(Boolean))].slice(0, 6)
   const people = (g?.study_group_members as { count: number }[] | undefined)?.[0]?.count ?? 1
@@ -50,6 +51,7 @@ export default async function InvitePage(props: { params: Promise<{ code: string
               </div>
             )}
             <JoinGroup code={code} refCode={refCode} />
+            <ReportLink inviteCode={code} what="this group" />
           </>
         )}
       </div>
