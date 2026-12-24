@@ -8,6 +8,8 @@ import { localPrice } from '@/lib/localPrice'
 import { capture } from '@/lib/analytics'
 import { FAQ as FAQS } from '@/lib/faq'
 import { APP_STORE_URL, MAC_SUPPORT_URL, MS_STORE_URL } from '@/lib/links'
+import { detectDesktopPlatform, isMobileUA } from '@/lib/platform'
+import { isElectronNative } from '@/lib/electronNative'
 import { PRO_LIVE } from '@/lib/subscription'
 import { SUBJECT_PAGES } from '@/lib/subjectPages'
 import { NEED_PAGES } from '@/lib/needPages'
@@ -115,6 +117,18 @@ const STEPS = [
   },
 ]
 
+function BrowserInstead({ onClick, className }: { onClick: () => void; className: string }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`block mx-auto text-[13px] leading-relaxed py-1 underline underline-offset-4 hover:opacity-70 transition-opacity ${className}`}
+      style={{ color: 'var(--fg-muted)' }}
+    >
+      Can&apos;t install it, or lectures not in English? Use your browser
+    </button>
+  )
+}
+
 export default function LandingClient() {
   const router = useRouter()
   const [authed, setAuthed] = useState(false)
@@ -130,6 +144,15 @@ export default function LandingClient() {
   // link underneath - both Windows and Mac sections further down the page
   // still get equal, full-width treatment.
   const [heroPlatform, setHeroPlatform] = useState<'windows' | 'mac' | 'iphone'>('windows')
+  // New visitors on Windows are sent to the app first (owner decision
+  // 2026-12-24): recording there costs us nothing per hour and has no limit.
+  // The browser stays one small link away for a school or work laptop. Not for
+  // anyone whose browser is in another language, because the Windows app
+  // understands English only, and not for someone already signed in.
+  const [appFirstHere, setAppFirstHere] = useState(true)
+  useEffect(() => {
+    setAppFirstHere(detectDesktopPlatform() === 'windows' && !isMobileUA() && !isElectronNative() && /^en\b/i.test(navigator.language || 'en'))
+  }, [])
   useEffect(() => {
     if (/iPhone|iPod/.test(navigator.userAgent)) {
       setHeroPlatform('iphone')
@@ -188,9 +211,16 @@ export default function LandingClient() {
   const fmt = (s: number) =>
     `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
+  const appFirst = appFirstHere && !authed
+
   const cta = () => {
     capture('get_started_clicked')
     router.push(authed ? '/dashboard' : '/login')
+  }
+
+  const browserInstead = (placement: string) => {
+    capture('browser_instead_clicked', { placement })
+    cta()
   }
 
   // Pro waitlist. Deliberately does NOT require an account: the whole point is
@@ -307,11 +337,15 @@ export default function LandingClient() {
                   </span>
                 </p>
                 <button
-                  onClick={cta}
+                  onClick={() => {
+                    if (!appFirst) return cta()
+                    capture('ms_store_clicked', { placement: 'banner' })
+                    window.open(MS_STORE_URL, '_blank', 'noopener,noreferrer')
+                  }}
                   className="px-4 py-1.5 rounded-xl text-[13px] font-semibold text-white whitespace-nowrap transition-all active:scale-[0.97]"
                   style={{ background: 'var(--accent-solid)' }}
                 >
-                  {authed ? 'Upgrade →' : 'Get started →'}
+                  {authed ? 'Upgrade →' : appFirst ? 'Get the app →' : 'Get started →'}
                 </button>
               </>
             ) : (
@@ -451,14 +485,26 @@ export default function LandingClient() {
         </p>
 
         <div className="flex flex-col sm:flex-row items-center gap-3 mb-4" {...anim(320)}>
+          {appFirst ? (
+            <a
+              href={MS_STORE_URL}
+              target="_blank" rel="noopener noreferrer"
+              onClick={() => capture('ms_store_clicked', { placement: 'hero_main' })}
+              className="flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-brand-600 hover:brightness-[1.1] text-white font-semibold text-[15px] transition-all duration-200 hover:shadow-[0_0_24px_rgba(91,63,143,0.25)] active:scale-[0.97] select-none"
+            >
+              <WindowsIcon />
+              Get the free Windows app
+            </a>
+          ) : (
           <button
             onClick={cta}
             className="px-8 py-4 rounded-2xl bg-brand-600 hover:brightness-[1.1] text-white font-semibold text-[15px] transition-all duration-200 hover:shadow-[0_0_24px_rgba(91,63,143,0.25)] active:scale-[0.97] select-none"
           >
             {authed ? 'Open app →' : 'Get started free →'}
           </button>
-          {/* Secondary, not primary. The browser app is still the shortest path
-              for most visitors and the one that works on every device they
+          )}
+          {/* Secondary for everyone but new Windows visitors (appFirst above).
+              The browser app is the shortest path for the rest and the one that works on every device they
               might be reading this on; this is for the ones who already know
               they want it installed. One button, matched to the visitor's
               own platform (see heroPlatform above) - showing Windows AND Mac
@@ -488,7 +534,7 @@ export default function LandingClient() {
               Get it on Mac
               <span className="text-[10px] font-bold tracking-[0.1em] uppercase px-1.5 py-0.5 rounded-md" style={{ background: 'var(--accent-solid)', color: 'white', opacity: 0.85 }}>Beta</span>
             </a>
-          ) : (
+          ) : !appFirst && (
             <a
               href={MS_STORE_URL}
               target="_blank" rel="noopener noreferrer"
@@ -502,6 +548,7 @@ export default function LandingClient() {
           )}
         </div>
 
+        {appFirst ? <BrowserInstead onClick={() => browserInstead('hero')} className="mb-8" /> : (
         <a
           href={heroPlatform === 'windows' ? APP_STORE_URL : MS_STORE_URL}
           target="_blank"
@@ -512,6 +559,7 @@ export default function LandingClient() {
         >
           {heroPlatform === 'windows' ? 'Also on iPhone' : 'Also on Windows'} →
         </a>
+        )}
 
         <button
           onClick={() => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })}
@@ -920,9 +968,24 @@ export default function LandingClient() {
           className="text-[16px] mb-10"
           style={{ color: 'var(--fg-muted)', ...scrollAnim(ctaRef.visible, 100).style }}
         >
-          Free to use. Works in your browser.
+          {appFirst ? 'Free, with no limit on how much you record.' : 'Free to use. Works in your browser.'}
         </p>
         <div style={scrollAnim(ctaRef.visible, 180).style}>
+          {appFirst ? (
+            <>
+              <a
+                href={MS_STORE_URL}
+                target="_blank" rel="noopener noreferrer"
+                onClick={() => capture('ms_store_clicked', { placement: 'final_main' })}
+                className="inline-flex items-center gap-2.5 px-10 py-5 rounded-2xl text-white font-semibold text-[16px] transition-all duration-200 active:scale-[0.97] select-none"
+                style={{ background: 'var(--accent-solid)' }}
+              >
+                <WindowsIcon />
+                Get the free Windows app
+              </a>
+              <BrowserInstead onClick={() => browserInstead('final')} className="mt-4" />
+            </>
+          ) : (
           <button
             onClick={cta}
             className="px-10 py-5 rounded-2xl text-white font-semibold text-[16px] transition-all duration-200 active:scale-[0.97] select-none"
@@ -930,6 +993,7 @@ export default function LandingClient() {
           >
             {authed ? 'Open app →' : 'Get started free →'}
           </button>
+          )}
         </div>
 
         {/* ── Pro waitlist ──

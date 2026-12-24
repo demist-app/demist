@@ -7,6 +7,10 @@
 // audio local. The corner InstallPrompt is easy to miss; this is the moment
 // the choice actually matters.
 //
+// Someone new and not paying sees the browser as a small link (appFirst, owner
+// decision 2026-12-24). Everyone else keeps the full button, and so does a
+// computer set to another language, because the app understands English only.
+//
 // It never blocks. "Record in the browser this time" goes straight on to the
 // mic check, so a student who is already in the lecture hall is not stuck.
 // The claims below are the same ones InstallPrompt makes; keep them in step,
@@ -23,11 +27,13 @@ const POINTS = [
   'Your lecture audio never leaves it',
 ]
 
-export function DesktopAppDialog({ onContinueInBrowser, onClose, browserMinutes }: {
+export function DesktopAppDialog({ onContinueInBrowser, onClose, browserMinutes, appFirst = false }: {
   onContinueInBrowser: () => void
   onClose: () => void
   // Set when this person's browser recordings are cut short (lib/webTrial.ts).
   browserMinutes?: number
+  // New and not paying: the browser is offered as a small link.
+  appFirst?: boolean
 }) {
   useEffect(() => { capture('desktop_push_shown', { placement: 'record_button' }) }, [])
 
@@ -43,6 +49,7 @@ export function DesktopAppDialog({ onContinueInBrowser, onClose, browserMinutes 
   // past the small print and cancelled Pro over the result (2026-12-21).
   const [otherLanguage, setOtherLanguage] = useState(false)
   useEffect(() => { setOtherLanguage(!/^en\b/i.test(navigator.language || 'en')) }, [])
+  const small = appFirst && !otherLanguage
   const englishOnly = (
     <p className={otherLanguage
       ? 'text-[13px] leading-relaxed font-medium dark:text-white text-gray-900 rounded-2xl px-4 py-3 mb-5 dark:bg-white/[0.06] bg-[#F1EEF7]'
@@ -106,10 +113,12 @@ export function DesktopAppDialog({ onContinueInBrowser, onClose, browserMinutes 
         {!otherLanguage && englishOnly}
 
         <button
-          onClick={() => { capture('desktop_push_continue_web'); onContinueInBrowser() }}
-          className="w-full py-3 rounded-2xl text-[14px] font-medium dark:bg-white/[0.04] bg-[#F1EEF7] border dark:border-white/[0.07] border-black/[0.10] dark:text-gray-300 text-gray-700 active:scale-[0.97] transition-all"
+          onClick={() => { capture('desktop_push_continue_web', { small }); onContinueInBrowser() }}
+          className={small
+            ? 'w-full py-2 text-[13px] underline underline-offset-4 dark:text-white/70 text-gray-700 hover:opacity-70 transition-opacity'
+            : 'w-full py-3 rounded-2xl text-[14px] font-medium dark:bg-white/[0.04] bg-[#F1EEF7] border dark:border-white/[0.07] border-black/[0.10] dark:text-gray-300 text-gray-700 active:scale-[0.97] transition-all'}
         >
-          Record in the browser this time{browserMinutes ? ` (up to ${browserMinutes} minutes)` : ''}
+          {small ? 'Can’t install it? Use the browser' : 'Record in the browser this time'}{browserMinutes ? ` (up to ${browserMinutes} minutes)` : ''}
         </button>
       </div>
     </div>

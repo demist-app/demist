@@ -357,9 +357,10 @@ Rules:
 
 ${AS_DATA('notes')}`
 
-// Given sixty points at once, models shorten the first half and forget the
-// rest, so the short version is made a few sections at a time.
-const PART = 16
+// Given many points at once, models shorten the first half and forget the rest,
+// so the short version is made a section or two at a time. At 16 a lecture of
+// four sections still lost its last two (2026-12-24).
+const PART = 8
 function parts(sections: NotesSection[]): NotesSection[][] {
   const out: NotesSection[][] = []
   let n = Infinity

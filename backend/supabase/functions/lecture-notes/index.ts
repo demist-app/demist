@@ -25,6 +25,7 @@ const MAX_CHARS = 150_000
 const DAY_MS = 86_400_000
 const REVERSE_TRIAL_START = Date.parse('2026-09-23T00:00:00Z')
 const SHORT_TRIAL_START = Date.parse('2026-11-19T00:00:00Z')
+const WEEK_TRIAL_START = Date.parse('2026-12-02T00:00:00Z')
 
 const LECTURE_LANGUAGES: Record<string, string> = {
   en: 'English', fr: 'French', nl: 'Dutch', de: 'German', es: 'Spanish', it: 'Italian', pt: 'Portuguese',
@@ -40,14 +41,12 @@ function corsHeaders(origin: string | null) {
 
 // deno-lint-ignore no-explicit-any
 function isPro(sub: any, createdAt: string): boolean {
-  if (sub?.plan === 'pro') {
-    // Paid, or comped with an end date still ahead (or none).
-    if (sub.stripe_subscription_id) return true
-    if (!sub.current_period_end || Date.parse(sub.current_period_end) > Date.now()) return true
-  }
+  // The end date decides, paid or comped, exactly as the app does. A Stripe id
+  // on the row is not proof of a current subscription.
+  if (sub?.plan === 'pro' && (!sub.current_period_end || Date.parse(sub.current_period_end) > Date.now())) return true
   const created = Date.parse(createdAt)
   if (created < REVERSE_TRIAL_START) return false
-  const days = created >= SHORT_TRIAL_START ? 14 : 30
+  const days = created >= WEEK_TRIAL_START ? 7 : created >= SHORT_TRIAL_START ? 14 : 30
   return created + days * DAY_MS > Date.now()
 }
 
@@ -83,7 +82,7 @@ serve(async (req) => {
     if (transcript.length < MIN_CHARS) return json({ ok: false, reason: 'too_short' })
 
     const { data: sub } = await userClient.from('subscriptions')
-      .select('plan, current_period_end, stripe_subscription_id').eq('user_id', user.id).maybeSingle()
+      .select('plan, current_period_end').eq('user_id', user.id).maybeSingle()
     if (!isPro(sub, user.created_at)) {
       const now = new Date()
       const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString()

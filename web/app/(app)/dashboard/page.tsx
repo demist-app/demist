@@ -185,6 +185,15 @@ export default function Dashboard() {
     if (captureMode === 'microphone') setShowMicCheck(true)
     else startRecording(captureMode)
   }
+  const pressRecord = () => {
+    // With no free browser recordings left, go straight to the
+    // trial wall, which leads with the same Windows app. Before
+    // (2026-12-03) a blocked student saw the app pitch, pressed
+    // "continue in the browser", and hit the wall: two dialogs per
+    // click, four times in a row for one heavy user.
+    if (isWindowsWeb && webTrialRemaining !== 0 && !prefersBrowserRecording()) { setShowDesktopPush(true); return }
+    beginRecordingFlow()
+  }
   const [tabCaptureSupportedState, setTabCaptureSupportedState] = useState(false)
   const [isScrolledUp, setIsScrolledUp] = useState(false)
 
@@ -739,13 +748,7 @@ export default function Dashboard() {
                   ref={btnRef}
                   onClick={() => {
                     if (!recordReady) return
-                    // With no free browser recordings left, go straight to the
-                    // trial wall, which leads with the same Windows app. Before
-                    // (2026-12-03) a blocked student saw the app pitch, pressed
-                    // "continue in the browser", and hit the wall: two dialogs per
-                    // click, four times in a row for one heavy user.
-                    if (isWindowsWeb && webTrialRemaining !== 0 && !prefersBrowserRecording()) { setShowDesktopPush(true); return }
-                    beginRecordingFlow()
+                    pressRecord()
                   }}
                   disabled={!recordReady}
                   aria-label={recordReady ? 'Start recording' : nativeModelsError ? 'Demist could not get ready' : 'Getting ready'}
@@ -1106,6 +1109,7 @@ export default function Dashboard() {
       {showDesktopPush && (
         <DesktopAppDialog
           browserMinutes={webLectureCapped ? FREE_LECTURE_MINUTES : undefined}
+          appFirst={webLectureCapped && recentSessions.length === 0}
           onClose={() => setShowDesktopPush(false)}
           onContinueInBrowser={() => { setShowDesktopPush(false); beginRecordingFlow() }}
         />
@@ -1115,7 +1119,7 @@ export default function Dashboard() {
         <SampleLecture
           source={showSample ? 'empty_dashboard' : 'short_recording'}
           onClose={() => { setShowSample(false); setSampleDue(false) }}
-          onRecord={() => { setShowSample(false); setSampleDue(false); if (recordReady) beginRecordingFlow() }}
+          onRecord={() => { setShowSample(false); setSampleDue(false); if (recordReady) pressRecord() }}
         />
       )}
 
