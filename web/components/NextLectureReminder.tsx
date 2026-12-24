@@ -8,7 +8,10 @@
 // Gone for good once added; dismissing it hides it for 14 days.
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { capture } from '@/lib/analytics'
+import { useFeature } from '@/lib/useFeature'
+import { loadClasses } from '@/lib/studyPlan'
 import { googleCalendarUrl, icsUrl, nextStart } from '@/lib/lectureReminder'
 
 const KEY = 'demist_lecture_reminder'   // 'added', or when dismissed (ms)
@@ -26,6 +29,8 @@ export function NextLectureReminder() {
   const [time, setTime] = useState('09:00')
   const [weekly, setWeekly] = useState(true)
   const [added, setAdded] = useState(false)
+  const timetable = useFeature('timetable')
+  const [known, setKnown] = useState(false)
 
   useEffect(() => {
     try {
@@ -36,7 +41,15 @@ export function NextLectureReminder() {
     capture('lecture_reminder_shown', {})
   }, [])
 
-  if (!show) return null
+  // Someone whose timetable is here has already answered the question.
+  useEffect(() => {
+    if (!timetable || !show) return
+    let gone = false
+    void loadClasses().then(c => { if (!gone && c?.some(x => Date.parse(x.starts_at) > Date.now())) setKnown(true) })
+    return () => { gone = true }
+  }, [timetable, show])
+
+  if (!show || known) return null
 
   const start = nextStart(day, time)
   const add = (via: 'google' | 'ics') => {
@@ -94,6 +107,9 @@ export function NextLectureReminder() {
               Apple or Outlook
             </button>
           </div>
+        )}
+        {!added && timetable && (
+          <Link href="/timetable" className="mt-1.5 min-h-10 inline-flex items-center text-[13px] font-medium text-brand-700 dark:text-brand-300 hover:opacity-80">Or add your whole timetable</Link>
         )}
       </div>
     </div>

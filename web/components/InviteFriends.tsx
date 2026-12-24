@@ -5,9 +5,12 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
+import Link from 'next/link'
 import { inviteLink, shareInvite } from '@/lib/invite'
+import { useFeature } from '@/lib/useFeature'
 
 export function InviteFriends() {
+  const repPack = useFeature('rep_pack')
   const [link, setLink] = useState<string | null>(null)
   const [joined, setJoined] = useState(0)
   const [earned, setEarned] = useState(0)
@@ -49,6 +52,11 @@ export function InviteFriends() {
           <p className="mt-2 text-[12px] text-gray-500">
             {joined} {joined === 1 ? 'friend has' : 'friends have'} joined. {earned > 0 ? `You have earned ${earned} ${earned === 1 ? 'month' : 'months'} of Pro.` : 'Your month arrives after their first full lecture.'}
           </p>
+        )}
+        {repPack && (
+          <Link href="/course-rep" className="mt-2 min-h-10 inline-flex items-center text-[13px] font-medium text-brand-700 dark:text-brand-300 hover:opacity-80 underline underline-offset-2">
+            Course rep or in a society? Get a poster and a message to send
+          </Link>
         )}
       </div>
     </div>

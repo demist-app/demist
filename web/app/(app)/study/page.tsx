@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
+import { useFeature } from '@/lib/useFeature'
 
 interface StudyStats {
   dueCount: number
@@ -13,6 +14,7 @@ interface StudyStats {
 
 export default function StudyPage() {
   const router = useRouter()
+  const againOn = useFeature('weak_spots')
   const [stats, setStats] = useState<StudyStats | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -215,6 +217,18 @@ export default function StudyPage() {
               </div>
             </button>
           </div>
+
+          {againOn && !loading && (
+            <button
+              onClick={() => { capture('study_mode_selected', { mode: 'again' }); router.push('/study/again') }}
+              className="group w-full text-left mb-3 px-5 py-4 rounded-2xl border dark:border-white/[0.07] border-black/[0.14] dark:bg-white/[0.03] bg-white hover:border-brand-500/30 active:scale-[0.98] transition-all duration-150"
+            >
+              <span className="flex items-center justify-between gap-3 text-[15px] font-semibold dark:text-white text-gray-900">
+                Worth another look <span aria-hidden className="dark:text-brand-400 text-brand-700">→</span>
+              </span>
+              <span className="block text-[13px] dark:text-white/60 text-gray-600 mt-0.5">Words, questions and marked moments that were hard the first time.</span>
+            </button>
+          )}
 
           {/* Browse all cards link */}
           {!loading && hasCards && (

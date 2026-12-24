@@ -24,6 +24,10 @@ import { collidesWith } from '@/lib/termSimilarity'
 import { excerpt } from '@/components/LostMoments'
 import { ReadAloudButton } from '@/components/ReadAloudButton'
 import { groundedNotes, parseNotes, reminders, type NotesSection } from '@/lib/lectureNotes'
+import { readEdit } from '@/lib/noteEdits'
+import { useFeature } from '@/lib/useFeature'
+import { groupRead, type GroupCard } from '@/lib/groups'
+import { ExamSheet } from '@/components/lecture/ExamSheet'
 
 interface Lecture {
   id: string
@@ -58,6 +62,10 @@ function MasterNotes() {
   const [marks, setMarks] = useState<MarkRow[]>([])
   const [olderHidden, setOlderHidden] = useState(0)
   const [copied, setCopied] = useState(false)
+  const examOn = useFeature('exam_sheet'), groupsOn = useFeature('groups'), lecturePage = useFeature('lecture_page'), editsOn = useFeature('edit_notes')
+  const [edits, setEdits] = useState<Map<string, NotesSection[]>>(new Map())
+  const [editsFailed, setEditsFailed] = useState(false)
+  const [groups, setGroups] = useState<GroupCard[]>([])
 
   useEffect(() => {
     if (!entitlementsLoaded) return
@@ -94,6 +102,27 @@ function MasterNotes() {
     return () => { cancelled = true }
   }, [moduleParam, entitlementsLoaded, limits.historyDays])
 
+  // What the student changed is what they see everywhere.
+  useEffect(() => {
+    if (!editsOn || !lectures?.length) return
+    let gone = false
+    void createClient().from('note_edits').select('session_id, doc').in('session_id', lectures.map(l => l.id)).then(({ data, error }) => {
+      if (gone) return
+      setEditsFailed(!!error)
+      setEdits(new Map((data ?? []).flatMap(r => { const s = readEdit(r.doc); return s ? [[r.session_id as string, s] as const] : [] })))
+    })
+    return () => { gone = true }
+  }, [editsOn, lectures])
+
+  // A study group named after this module holds its class notes. An extra, so
+  // a failure shows nothing rather than an error.
+  useEffect(() => {
+    if (!groupsOn || !norm(moduleParam)) return
+    let gone = false
+    void groupRead<{ groups: GroupCard[] }>('').then(({ data }) => { if (!gone) setGroups((data?.groups ?? []).filter(g => norm(g.name) === norm(moduleParam))) })
+    return () => { gone = true }
+  }, [groupsOn, moduleParam])
+
   // One entry per concept across every lecture: "cell membrane" in week 1 and
   // "cell membranes" in week 4 are the same word to learn.
   const glossary = useMemo(() => {
@@ -116,11 +145,11 @@ function MasterNotes() {
   const notesById = useMemo(() => {
     const out = new Map<string, { sections: NotesSection[]; remind: string[] }>()
     for (const l of lectures ?? []) {
-      const n = parseNotes(l.summary)
-      if (n) out.set(l.id, { sections: groundedNotes(n, l.transcript), remind: reminders(l.transcript) })
+      const n = parseNotes(l.summary), mine = edits.get(l.id)
+      if (n || mine) out.set(l.id, { sections: mine ?? groundedNotes(n!, l.transcript), remind: reminders(l.transcript) })
     }
     return out
-  }, [lectures])
+  }, [lectures, edits])
   const moments = useMemo(() => marks.map(m => {
     const l = byId.get(m.session_id)
     return { lecture: l, atMs: m.at_ms, text: l?.transcript ? excerpt(l.transcript, m.transcript_offset) : null }
@@ -210,6 +239,22 @@ function MasterNotes() {
                 </p>
               )}
 
+              {editsFailed && <p role="alert" className="text-[13px] dark:text-white/70 text-gray-700 mt-3">Your own changes to these notes could not be loaded, so the original notes are shown.</p>}
+
+              {groups.map(g => (
+                <Link key={g.id} href={`/groups/${g.id}`} className={`${card} mt-4 px-4 py-3 flex items-center justify-between gap-3 dark:hover:bg-white/[0.05] hover:bg-[#FBFAFD] transition-colors print:hidden`}>
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-semibold">Class notes from your group</span>
+                    <span className="block text-[13px] dark:text-white/60 text-gray-600 mt-0.5">
+                      {g.lectures} lecture{g.lectures !== 1 ? 's' : ''} · {g.members} {g.members !== 1 ? 'people' : 'person'}{g.fresh > 0 ? ` · ${g.fresh} with something new` : ''}
+                    </span>
+                  </span>
+                  <span aria-hidden className="shrink-0 dark:text-brand-300 text-brand-700">→</span>
+                </Link>
+              ))}
+
+              {examOn && <ExamSheet module={moduleName} />}
+
               <section className="mt-8">
                 <p className={sectionLabel}>What this module has covered</p>
                 <ol className="space-y-3">
@@ -217,7 +262,8 @@ function MasterNotes() {
                     <li key={l.id} className={`${card} px-4 py-3`}>
                       <div className="flex items-start justify-between gap-3">
                         <p className="text-[14px] font-semibold">
-                          <span className="text-gray-500 font-medium mr-2">{i + 1}.</span>{lectureTitle(l)}
+                          <span className="text-gray-500 font-medium mr-2">{i + 1}.</span>
+                          {lecturePage ? <Link href={`/history/${l.id}`} className="text-brand-700 dark:text-brand-300 hover:opacity-80 underline underline-offset-2 decoration-brand-500/40">{lectureTitle(l)}</Link> : lectureTitle(l)}
                         </p>
                         <span className="shrink-0 text-[12px] text-gray-500">{fmtDate(l.started_at)}</span>
                       </div>

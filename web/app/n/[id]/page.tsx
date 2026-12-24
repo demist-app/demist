@@ -1,32 +1,16 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { cache } from 'react'
-import { createAdminClient } from '@/lib/supabaseAdmin'
+import { loadShared } from '@/lib/sharedNotes'
 import { NotesSignup } from './notes-signup'
+import { SaveCopy } from './save-copy'
 
 // Lecture notes a student shared with their classmates (migration 047, made
 // by app/api/notes/share). Not indexed: the link is for the people it was sent
 // to, and the notes are of someone's lecture. Nothing here names who shared it.
 export const dynamic = 'force-dynamic'
 
-type Section = { heading: string; points: string[] }
-type Shared = { id: string; title: string; sections: Section[]; reminders: string[]; ref_code: string | null; created_at: string }
-
-const load = cache(async (id: string): Promise<Shared | null> => {
-  if (!/^[A-Za-z0-9_-]{16,40}$/.test(id)) return null
-  const { data } = await createAdminClient()
-    .from('shared_notes').select('id, title, sections, reminders, ref_code, created_at').eq('id', id).maybeSingle()
-  if (!data) return null
-  const sections = Array.isArray(data.sections)
-    ? (data.sections as unknown[]).flatMap(s => {
-        const o = s as { heading?: unknown; points?: unknown }
-        const points = Array.isArray(o?.points) ? o.points.filter((p): p is string => typeof p === 'string') : []
-        return points.length ? [{ heading: typeof o.heading === 'string' ? o.heading : '', points }] : []
-      })
-    : []
-  const reminders = Array.isArray(data.reminders) ? (data.reminders as unknown[]).filter((r): r is string => typeof r === 'string') : []
-  return { ...(data as Omit<Shared, 'sections' | 'reminders'>), sections, reminders }
-})
+const load = cache(async (id: string) => (await loadShared(id)).notes)
 
 export async function generateMetadata(props: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await props.params
@@ -90,6 +74,7 @@ export default async function SharedNotesPage(props: { params: Promise<{ id: str
               </p>
             </article>
 
+            <SaveCopy shareId={n.id} refCode={n.ref_code} />
             <NotesSignup refCode={n.ref_code} shareId={n.id} />
           </>
         )}

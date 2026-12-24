@@ -38,6 +38,8 @@ import { LaunchProCard } from '@/components/LaunchProCard'
 import { AfterLectureInvite } from '@/components/AfterLectureInvite'
 import { FirstWeekOffer } from '@/components/FirstWeekOffer'
 import { NextLectureReminder } from '@/components/NextLectureReminder'
+import { VideoPausedNote } from '@/components/VideoPausedNote'
+import { HomeCards } from '@/components/home/HomeCards'
 import { useHoldInstallPrompt } from '@/lib/installPromptGate'
 import { SETUP_TEST_KEY } from '@/lib/engineCheck'
 
@@ -79,7 +81,7 @@ export default function Dashboard() {
   const {
     loading, isRecording, isFinishing, elapsed, systemAudioSilent, switchToMicrophone, liveTerms, setLiveTerms, sessionGlossary, profile, stats,
     recentSessions, sessionGenIds, sessionFailIds, sessionFailReasons, sessionTermLoading,
-    recordingError, recordingWarning, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
+    recordingError, recordingWarning, videoPaused, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
     sentences, translatedSentences, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
     sessionSubjectRef, recentSubjects, addRecentSubject, paywall, setPaywall,
     webTrialBlocked, setWebTrialBlocked, webTrialRemaining, webLectureCapped, browserLimits, localTranslate, liveTranslateAvailable, translationReady,
@@ -508,6 +510,7 @@ export default function Dashboard() {
                 </div>
               </div>
             )}
+            <VideoPausedNote paused={videoPaused} />
             {systemAudioSilent && elapsed >= 10 && (
               <div className="relative z-10 mt-2 px-4 sm:px-6 flex flex-col items-center gap-1.5">
                 <button
@@ -930,6 +933,9 @@ export default function Dashboard() {
                 <p key={i} className="mt-2 text-brand-500 text-[12px] text-center max-w-xs leading-relaxed" role="status">{msg}</p>
               ))}
             </div>
+
+            {/* Next class, dates, where they left off. Nothing at all with its switches off. */}
+            {!isFinishing && !reviewTerms && !sessionSummary && <HomeCards busy={showMicCheck || showSubjectInput} />}
 
             {/* Stats */}
             <div className="grid grid-cols-2 gap-3 px-4 sm:px-6 pb-5 animate-step opacity-0" style={{ animationDelay: '60ms', animationFillMode: 'forwards' }}>

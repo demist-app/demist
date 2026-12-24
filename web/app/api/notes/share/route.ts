@@ -4,13 +4,16 @@ import { createClient } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabaseAdmin'
 import { captureServer } from '@/lib/serverCapture'
 import { groundedNotes, parseNotes, reminders } from '@/lib/lectureNotes'
+import { editedSections } from '@/lib/noteEditsServer'
 
 // Shares one lecture's notes as demist.app/n/<id> (migration 047).
 //
 // The copy is made HERE, from the owner's own saved notes and transcript, in
 // the same grounded form the notes panel shows (lib/lectureNotes.ts), so a
 // share link can only ever carry real Demist notes, never text a client
-// sent. The transcript itself is never copied. Sharing again refreshes the
+// sent. When the student has changed their notes, their saved version is what
+// is copied: it is what they were looking at when they pressed Share.
+// The transcript itself is never copied. Sharing again refreshes the
 // copy and keeps the link; DELETE stops sharing.
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -40,7 +43,9 @@ export async function POST(req: NextRequest) {
 
   const notes = parseNotes(s.summary as string | null)
   const transcript = (s.transcript as string | null) ?? null
-  const sections = notes ? groundedNotes(notes, transcript) : []
+  const edit = notes ? await editedSections(supabase, sessionId, user.id) : null
+  if (edit?.failed) return NextResponse.json({ error: 'lookup_failed' }, { status: 500 })
+  const sections = edit?.sections ?? (notes ? groundedNotes(notes, transcript) : [])
   const remind = reminders(transcript)
   if (!sections.length) return NextResponse.json({ error: 'no_notes' }, { status: 409 })
 

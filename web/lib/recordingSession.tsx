@@ -39,6 +39,9 @@ import { SURVEY_ID, SURVEY_DONE_KEY } from '@/lib/survey'
 import { LectureAudioRecorder } from '@/lib/lectureAudio'
 import { autoNotes, setRecordingProbe } from '@/lib/makeNotes'
 import { runEngineCheck, engineCheckSupported } from '@/lib/engineCheck'
+import { noteSubjectChoice, recordingName } from '@/lib/classNow'
+import { PauseWatcher, RewindFilter } from '@/lib/videoMode'
+import { useFeature } from '@/lib/useFeature'
 
 // Why a recording ended (recording_stopped.end_reason). One value per stop
 // path, so a closed tab or an expired sign-in never reads as a student
@@ -262,6 +265,7 @@ interface RecordingSessionValue {
   sessionTermLoading: string | null
   recordingError: string | null
   recordingWarning: string | null
+  videoPaused: boolean
   // System audio has carried nothing at all since the recording started. The
   // dashboard offers a one-tap switch to the microphone (switchToMicrophone).
   systemAudioSilent: boolean
@@ -344,6 +348,14 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   const [sessionTermLoading, setSessionTermLoading] = useState<string | null>(null)
   const [recordingError, setRecordingError] = useState<string | null>(null)
   const [recordingWarning, setRecordingWarning] = useState<string | null>(null)
+  // Online lectures (lib/videoMode.ts): computer sound only, and null for every
+  // other recording or with the switch off, so nothing below changes for those.
+  const videoModeOn = useFeature('video_mode')
+  const videoModeRef = useRef(false)
+  videoModeRef.current = videoModeOn
+  const pauseRef = useRef<PauseWatcher | null>(null)
+  const rewindRef = useRef<RewindFilter | null>(null)
+  const [videoPaused, setVideoPaused] = useState(false)
   const [systemAudioSilent, setSystemAudioSilent] = useState(false)
   // "This recording has no row in your account yet." Deliberately NOT
   // recordingWarning: that slot is written by the native capture path several
@@ -498,6 +510,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   const addRecentSubject = (subject: string) => {
     const trimmed = subject.trim()
     if (!trimmed) return
+    noteSubjectChoice()   // chosen by hand, so the timetable leaves it alone
     setRecentSubjects(prev => [trimmed, ...prev.filter(s => s !== trimmed)].slice(0, 6))
   }
   const userIdRef = useRef<string | null>(null)
@@ -1030,7 +1043,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
         (mountHistoryDays == null
           ? supabase.from('sessions').select('id, name, subject, started_at, ended_at, synopsis, transcript, capture_mode').eq('user_id', user.id).order('started_at', { ascending: false }).limit(5)
           : supabase.from('sessions').select('id, name, subject, started_at, ended_at, synopsis, transcript, capture_mode').eq('user_id', user.id).gte('started_at', new Date(Date.now() - mountHistoryDays * 86400000).toISOString()).order('started_at', { ascending: false }).limit(5)),
-        supabase.from('sessions').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
+        supabase.from('sessions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).or('source.is.null,source.neq.shared_copy'),
       ])
       totalSessionCountRef.current = totalCount ?? 0
       // Same rule the gate itself applies (trialRemaining in webTrial.ts),
@@ -1671,6 +1684,9 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       const tx = await txRes.json()
       if (!tx?.text?.trim()) return
       addLanguageVote(langVotesRef.current, tx.language, tx.text)
+      // What a rewound video plays again is already written down.
+      const said = rewindRef.current ? rewindRef.current.next(tx.text.trim()) : tx.text.trim()
+      if (!said) return
       // Whisper's own confidence in this chunk, as a duration-weighted mean
       // log probability (transcribe returns it; see that function for why).
       // Below the floor the transcript is still shown, because a rough
@@ -1693,13 +1709,13 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       }
       if (conf !== null && conf < TRANSCRIPT_CONFIDENCE_FLOOR) {
         detectionStatsRef.current.unclearChunks++
-        accumulateAndMaybeDetect(tx.text.trim(), sessionId, false, true)
+        accumulateAndMaybeDetect(said, sessionId, false, true)
         capture('chunk_too_unclear_for_terms', { confidence: Math.round(conf * 100) / 100 })
         dlog(`[demist] chunk transcribed at confidence ${conf.toFixed(2)}, below ${TRANSCRIPT_CONFIDENCE_FLOOR}: showing text, skipping term detection`)
         return
       }
       detectionStatsRef.current.clearChunks++
-      accumulateAndMaybeDetect(tx.text.trim(), sessionId)
+      accumulateAndMaybeDetect(said, sessionId)
     } catch (e) {
       console.error('processChunk error:', e)
     }
@@ -1745,6 +1761,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       const node = new AudioWorkletNode(ctx, 'level-meter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] })
       node.port.onmessage = (e: MessageEvent<number>) => {
         if (e.data > samplePeakRef.current) samplePeakRef.current = e.data
+        if (isActiveRef.current && pauseRef.current?.level(e.data, Date.now())) setVideoPaused(pauseRef.current.paused)
       }
       src.connect(node)
       node.connect(dest)
@@ -1838,6 +1855,11 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       return null
     }
 
+    // From the timetable, already in memory: no wait, never throws, and null
+    // unless the module above it is that class's (lib/classNow.ts). Not on
+    // recovery, which runs when a lecture ends and the next class may be near.
+    const name = phase === 'start' ? recordingName(sessionSubjectRef.current) : null
+
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         const { data, error } = await createClient()
@@ -1847,6 +1869,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
             subject: sessionSubjectRef.current || profileRef.current?.course,
             year_of_study: profileRef.current?.year_of_study,
             capture_mode: mode,
+            ...(name ? { name } : {}),
           })
           .select('id').single()
         if (!error && data?.id) return data.id as string
@@ -2004,6 +2027,10 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     if (mode === 'microphone') {
       stream.getAudioTracks().forEach(track => track.addEventListener('ended', recoverMicStream, { once: true }))
     }
+    const online = videoModeRef.current && mode === 'tab'
+    pauseRef.current = online ? new PauseWatcher() : null
+    rewindRef.current = online ? new RewindFilter() : null
+    setVideoPaused(false)
     attachAudioGraph(audioCtx, stream)
     sessionIdRef.current = null
 
@@ -2073,7 +2100,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     let lengthWarned = false
     // null: not asked yet. Only ever true once the database has confirmed it.
     let freeCap: boolean | null = isElectronNative() ? false : null
-    timerRef.current = setInterval(() => setElapsed(() => {
+    timerRef.current = setInterval(() => { if (pauseRef.current?.tick(Date.now())) setVideoPaused(pauseRef.current.paused); setElapsed(() => {
       // From the clock, not by counting ticks: this timer stops while the
       // machine sleeps, so a counter never reached the limit below and one
       // recording left open through a closed lid ran for 20 hours.
@@ -2119,7 +2146,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
         stopRecordingRef.current('max_length')
       }
       return next
-    }), 1000)
+    }) }, 1000)
 
     // Keep the screen on for the duration of the recording so audio capture
     // isn't interrupted when the device locks.
@@ -2248,7 +2275,17 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
             }
             armWatchdog(NATIVE_NO_TRANSCRIPT_MS)
           },
-          onTranscript: (text, startMs) => {
+          onTranscript: (heard, startMs) => {
+            const text = rewindRef.current ? rewindRef.current.next(heard) : heard
+            if (!text) {
+              // All of it was a rewind: take the live preview row away again.
+              if (nativeInterimShowingRef.current) {
+                setSentences(p => p.slice(0, -1)); setTranslatedSentences(p => p.slice(0, -1))
+                sentenceCountRef.current--
+                nativeInterimShowingRef.current = false
+              }
+              return
+            }
             // Where this text will start in the transcript: accumulate joins
             // pieces with one space.
             lectureAudioRef.current?.note(startMs, transcriptRef.current ? transcriptRef.current.length + 1 : 0)
@@ -2398,7 +2435,9 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const SpeechRecognitionAPI = typeof window !== 'undefined' ? ((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition ?? null) : null
-      if (SpeechRecognitionAPI) {
+      // In video mode only what the tab plays is wanted: this listens to the
+      // microphone, and would write a rewound part down again.
+      if (SpeechRecognitionAPI && !(videoModeRef.current && mode === 'tab')) {
         recordingMode = 'whisper+speech_api'
         speechModeRef.current = true
         webSpeechHasFiredRef.current = false
@@ -2658,6 +2697,9 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
     // would run a second time.
     if (stoppingRef.current) return
     isActiveRef.current = false
+    // rewindRef stays: the last pieces are still being written down.
+    pauseRef.current = null
+    setVideoPaused(false)
 
     // Come out of the recording UI IMMEDIATELY.
     //
@@ -2868,7 +2910,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
         : supabase.from('sessions').select('id, name, subject, started_at, ended_at, synopsis, transcript, capture_mode')
           .eq('user_id', userIdRef.current!).gte('started_at', new Date(Date.now() - limits.historyDays * 86400000).toISOString())
           .order('started_at', { ascending: false }).limit(5)),
-      supabase.from('sessions').select('id', { count: 'exact', head: true }).eq('user_id', userIdRef.current!),
+      supabase.from('sessions').select('id', { count: 'exact', head: true }).eq('user_id', userIdRef.current!).or('source.is.null,source.neq.shared_copy'),
     ])
     totalSessionCountRef.current = newTotal ?? totalSessionCountRef.current
     // The count the user is shown has to move when the count it describes
@@ -3178,7 +3220,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   const value: RecordingSessionValue = {
     loading, isRecording, isFinishing, elapsed, liveTerms, setLiveTerms, sessionGlossary, profile, setProfile, stats,
     recentSessions, setRecentSessions, sessionGenIds, sessionFailIds, sessionFailReasons, sessionTermLoading,
-    recordingError, recordingWarning, systemAudioSilent, switchToMicrophone, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
+    recordingError, recordingWarning, videoPaused, systemAudioSilent, switchToMicrophone, sessionSyncWarning, modelWarning, staleShellWarning, wakeLockUnsupported, captureMode, setCaptureMode, capturedTabTitle,
     sentences, translatedSentences, liveSessionId, reviewTerms, setReviewTerms, sessionSummary, setSessionSummary, surveyDue, setSurveyDue, sampleDue, setSampleDue, reviewSessionId, sessionSubject, setSessionSubject,
     sessionSubjectRef, recentSubjects, addRecentSubject, paywall, setPaywall,
     webTrialBlocked, setWebTrialBlocked, webTrialRemaining, webLectureCapped, browserLimits, localTranslate, localTranslateUsable, liveTranslateAvailable, translationReady,

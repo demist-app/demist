@@ -5,8 +5,9 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { capture } from '@/lib/analytics'
-import { groupAction, groupError, groupRead, inviteUrl, SHOWN_NAME_MAX, TYPED_MAX, type GroupView } from '@/lib/groups'
+import { groupAction, groupError, groupRead, inviteUrl, SHOWN_NAME_MAX, TYPED_MAX, type GroupView, type LectureAsk } from '@/lib/groups'
 import { ShareRules } from '@/components/AddToGroup'
+import { AskForLecture, LectureAsks } from '@/components/GroupAsks'
 import { Report } from '@/components/GroupReport'
 import { card, day, input, label, link, primary, Problem, quiet, Sheet, Waiting } from '@/components/GroupUi'
 
@@ -16,7 +17,8 @@ export default function GroupPage() {
   const [g, setG] = useState<GroupView | null>(null)
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
-  const [open, setOpen] = useState<'people' | 'type' | 'leave' | 'report' | null>(null)
+  const [open, setOpen] = useState<'people' | 'type' | 'leave' | 'report' | 'ask' | null>(null)
+  const [answering, setAnswering] = useState<LectureAsk | null>(null)
 
   const load = useCallback(async () => {
     const { data, error: e } = await groupRead<GroupView>(`group=${encodeURIComponent(id)}`)
@@ -46,7 +48,7 @@ export default function GroupPage() {
   }
 
   return (
-    <main className="min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
+    <main className="ph-no-capture min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6">
         <Link href="/groups" className={link}>← Groups</Link>
         {error ? <Problem retry={error === 'not_found' ? undefined : load}>{groupError(error)}</Problem> : !g ? <div className="mt-6"><Waiting /></div> : (
@@ -55,9 +57,12 @@ export default function GroupPage() {
             <button onClick={() => setOpen('people')} className={`${link} -ml-1 mt-1`}>{g.members.length} {g.members.length === 1 ? 'person' : 'people'} · manage</button>
             <div className="flex flex-wrap gap-2 mt-4">
               <button onClick={invite} className={primary}>Invite classmates</button>
-              <button onClick={() => setOpen('type')} className={quiet}>Type or paste notes</button>
+              <button onClick={() => { setAnswering(null); setOpen('type') }} className={quiet}>Type or paste notes</button>
+              {g.asks && g.members.length > 1 && <button onClick={() => setOpen('ask')} className={quiet}>Ask for a lecture</button>}
             </div>
             <p aria-live="polite" className="min-h-[20px] mt-3 text-[14px] dark:text-brand-200 text-brand-800 break-words">{msg}</p>
+
+            <LectureAsks g={g} act={act} reload={() => void load()} onType={a => { setAnswering(a); setOpen('type') }} />
 
             <h2 className={`${label} mt-5 mb-3`}>Lectures</h2>
             {g.lectures.length === 0 ? (
@@ -94,7 +99,8 @@ export default function GroupPage() {
             </div>
 
             {open === 'people' && <People g={g} act={act} onClose={() => setOpen(null)} />}
-            {open === 'type' && <TypeNotes g={g} onClose={() => setOpen(null)} onAdded={lid => router.push(`/groups/${g.id}/${lid}`)} />}
+            {open === 'ask' && <AskForLecture g={g} onClose={() => setOpen(null)} onAsked={() => { setOpen(null); void load(); say('Asked. Your group will see it here.') }} />}
+            {open === 'type' && <TypeNotes g={g} ask={answering} onClose={() => setOpen(null)} onAdded={lid => router.push(`/groups/${g.id}/${lid}`)} />}
             {open === 'report' && <Report groupId={g.id} onClose={() => setOpen(null)} />}
             {open === 'leave' && (
               <Sheet title={`Leave ${g.name}?`} onClose={() => setOpen(null)}>
@@ -152,10 +158,10 @@ function People({ g, act, onClose }: { g: GroupView; act: (a: string, b: Record<
   )
 }
 
-function TypeNotes({ g, onClose, onAdded }: { g: GroupView; onClose: () => void; onAdded: (lectureId: string) => void }) {
+function TypeNotes({ g, ask, onClose, onAdded }: { g: GroupView; ask: LectureAsk | null; onClose: () => void; onAdded: (lectureId: string) => void }) {
   const [text, setText] = useState('')
-  const [title, setTitle] = useState('')
-  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'))
+  const [title, setTitle] = useState(ask?.title ?? '')
+  const [date, setDate] = useState(() => ask?.heldOn ?? new Date().toLocaleDateString('en-CA'))
   const [lectureId, setLectureId] = useState('')
   const [agree, setAgree] = useState(g.agreed)
   const [busy, setBusy] = useState(false)
@@ -164,7 +170,7 @@ function TypeNotes({ g, onClose, onAdded }: { g: GroupView; onClose: () => void;
     e.preventDefault()
     if (busy) return
     setBusy(true); setError('')
-    const { data, error: err } = await groupAction<{ id: string }>('type', { groupId: g.id, text, title, date, lectureId: lectureId || null, agree })
+    const { data, error: err } = await groupAction<{ id: string }>('type', { groupId: g.id, text, title, date, lectureId: lectureId || null, requestId: ask?.id ?? null, agree })
     if (data) onAdded(data.id); else { setError(groupError(err ?? '')); setBusy(false) }
   }
   return (

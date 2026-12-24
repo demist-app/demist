@@ -15,6 +15,7 @@ import { LostMoments } from '@/components/LostMoments'
 import { ListenBack, ListenBackChip, useLectureAudioIds } from '@/components/ListenBack'
 import { LectureNotes } from '@/components/LectureNotes'
 import { useFeature } from '@/lib/useFeature'
+import { SearchLectures } from '@/components/SearchLectures'
 import { removeLectureAudio } from '@/lib/lectureAudio'
 
 const SummaryViewer = dynamic(() => import('../summary-viewer').then(m => ({ default: m.SummaryViewer })), { ssr: false })
@@ -97,6 +98,8 @@ export default function History() {
   // "your Cardiac physiology lecture is locked" is a reason to pay, a list
   // that silently got shorter is not (and reads as data loss).
   const lecturePage = useFeature('lecture_page')
+  const searchOn = useFeature('search') && lecturePage // results open the lecture page
+  const [searching, setSearching] = useState(false)
   const [lockedSessions, setLockedSessions] = useState<{ id: string; name: string | null; subject: string | null; started_at: string; termCount: number }[]>([])
   const [loadingTerms, setLoadingTerms] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -555,7 +558,7 @@ export default function History() {
               </button>
             </>
           ) : (
-            !loading && sessions.length > 0 && (
+            !loading && !searching && sessions.length > 0 && (
               <button
                 onClick={() => setSelectMode(true)}
                 className="text-[13px] text-gray-600 hover:dark:text-white/70 hover:text-gray-900 transition-colors px-2 py-1"
@@ -567,7 +570,11 @@ export default function History() {
         </div>
       </header>
 
-      {!loading && subjectOptions.length > 1 && (
+      {searchOn && !loading && !selectMode && (sessions.length > 0 || lockedSessions.length > 0) && (
+        <SearchLectures known={sessions} historyDays={limits.historyDays} onActive={setSearching} />
+      )}
+
+      {!loading && !searching && subjectOptions.length > 1 && (
         <div className="shrink-0 px-4 sm:px-6 py-2 border-b dark:border-white/[0.05] border-black/[0.06]">
           <div className="flex gap-1.5 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
             {subjectOptions.map(s => (
@@ -583,7 +590,7 @@ export default function History() {
         </div>
       )}
 
-      {!loading && !selectMode && notesModule && (
+      {!loading && !selectMode && !searching && notesModule && (
         <div className="shrink-0 px-4 sm:px-6 py-2 border-b dark:border-white/[0.05] border-black/[0.06]">
           <Link
             href={`/notes?module=${encodeURIComponent(notesModule)}`}
@@ -594,7 +601,7 @@ export default function History() {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto" hidden={searching}>
         <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-4 animate-step opacity-0" style={{ animationFillMode: 'forwards' }}>
           {loading && (
             <div className="animate-pulse space-y-6">

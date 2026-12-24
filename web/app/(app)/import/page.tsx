@@ -9,6 +9,8 @@ import { checkWebTrialLimit, type TrialGateResult } from '@/lib/webTrial'
 import { TrialLimitModal } from '@/components/TrialLimitModal'
 import { PaywallModal } from '@/components/PaywallModal'
 import { needsRepack, repackForImport } from '@/lib/importRepack'
+import { useFeature } from '@/lib/useFeature'
+import { CaptionImport } from '@/components/CaptionImport'
 
 const FETCH_TIMEOUT_MS = 300_000 // 5 min: long audio files take time
 
@@ -113,6 +115,8 @@ export default function ImportPage() {
   // with the second.
   const [onDevice, setOnDevice] = useState(false)
   useEffect(() => { setOnDevice(nativeImportSupported()) }, [])
+
+  const captionsOn = useFeature('caption_import')
 
   const [userId, setUserId] = useState<string | null>(null)
   const [profile, setProfile] = useState<{ course: string | null; year_of_study: number | null } | null>(null)
@@ -434,6 +438,31 @@ export default function ImportPage() {
 
   // ---- Text/PPTX upload ----
 
+  // Text that has already been read out of a file, turned into a lecture with
+  // its words explained. Slides, documents and captions all come through here.
+  const sendText = async (text: string, fileName: string, source: string, onProgress?: (pct: number) => void): Promise<UploadResult> => {
+    const sessionName = fileName.replace(/\.[^.]+$/, '').slice(0, 100)
+    const subject = profile?.course?.slice(0, 100) ?? null
+    const year = profile?.year_of_study ?? null
+
+    // Desktop: the text was extracted in this browser already, so the only
+    // thing the edge function was still adding was OpenAI. Run it through the
+    // resident local model instead and the slides never leave the machine.
+    if (onDevice) return nativeImportText({ text, userId: userId!, sessionName, subject, year, source, onProgress })
+
+    const { data: { session } } = await createClient().auth.getSession()
+    const token = session?.access_token
+    if (!token) throw new Error('Not authenticated')
+    const res = await fetchWithTimeout(`${process.env.NEXT_PUBLIC_SUPABASE_URL!}/functions/v1/process-text-upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, session_name: sessionName, subject, year_of_study: year, source }),
+    })
+    const data = await res.json()
+    if (!res.ok || !data.ok) throw new Error(data.error ?? 'Processing failed')
+    return data
+  }
+
   const handleTextUpload = async () => {
     if (!textFile || !userId) return
     if (!(await checkTrial())) return
@@ -460,53 +489,12 @@ export default function ImportPage() {
 
       setTextStatus('processing')
 
-      const supabase = createClient()
-
       const sourceMap: Record<string, string> = { pptx: 'pptx_upload', docx: 'docx_upload', txt: 'transcript_upload' }
-
-      // Desktop: the text was extracted in this browser already, so the only
-      // thing the edge function was still adding was OpenAI. Run it through the
-      // resident local model instead and the slides never leave the machine.
-      if (onDevice) {
-        const result = await nativeImportText({
-          text,
-          userId,
-          sessionName: textFile.name.replace(/\.[^.]+$/, '').slice(0, 100),
-          subject: profile?.course?.slice(0, 100) ?? null,
-          year: profile?.year_of_study ?? null,
-          source: sourceMap[ext ?? ''] ?? 'text_upload',
-          onProgress: pct => setTextProgress(pct),
-        })
-        setTextResult(result)
-        setTextStatus('done')
-        capture('import_text_completed', { file_type: ext, terms_detected: result.term_count, on_device: true })
-        return
-      }
-
-      const { data: { session } } = await supabase.auth.getSession()
-      const token = session?.access_token
-      const base = process.env.NEXT_PUBLIC_SUPABASE_URL!
-
-      if (!token) throw new Error('Not authenticated')
-
-      const res = await fetchWithTimeout(`${base}/functions/v1/process-text-upload`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text,
-          session_name: textFile.name.replace(/\.[^.]+$/, '').slice(0, 100),
-          subject: profile?.course?.slice(0, 100) ?? null,
-          year_of_study: profile?.year_of_study ?? null,
-          source: sourceMap[ext ?? ''] ?? 'text_upload',
-        }),
-      })
-
-      const data = await res.json()
-      if (!res.ok || !data.ok) throw new Error(data.error ?? 'Processing failed')
+      const data = await sendText(text, textFile.name, sourceMap[ext ?? ''] ?? 'text_upload', pct => setTextProgress(pct))
 
       setTextResult(data)
       setTextStatus('done')
-      capture('import_text_completed', { file_type: ext, terms_detected: data.term_count ?? 0 })
+      capture('import_text_completed', { file_type: ext, terms_detected: data.term_count ?? 0, ...(onDevice ? { on_device: true } : {}) })
     } catch (err) {
       setTextError(err instanceof Error ? err.message : 'Something went wrong')
       setTextStatus('error')
@@ -874,6 +862,8 @@ export default function ImportPage() {
             )}
           </div>
         </section>
+
+        {captionsOn && userId && <CaptionImport checkTrial={checkTrial} sendText={sendText} />}
 
         {/* Section 2: PPTX / Transcript */}
         <section className="mb-5 animate-step opacity-0" style={{ animationDelay: '150ms', animationFillMode: 'forwards' }}>

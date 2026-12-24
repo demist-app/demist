@@ -8,6 +8,8 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
 import { useEntitlements } from '@/lib/entitlements'
+import { isElectronNative } from '@/lib/electronNative'
+import { markOpened } from '@/lib/studyPlan'
 import { useFeature } from '@/lib/useFeature'
 import { LectureNotes } from '@/components/LectureNotes'
 import { ListenBack } from '@/components/ListenBack'
@@ -20,7 +22,7 @@ import { card, day, link, primary, Problem, Waiting } from '@/components/GroupUi
 
 interface Lecture {
   id: string; name: string | null; subject: string | null; transcript: string | null
-  transcript_translation: string | null; translation_lang: string | null; started_at: string
+  transcript_translation: string | null; translation_lang: string | null; started_at: string; source: string | null
 }
 interface Word { id: string; term: string; definition: string; context: string | null }
 type Tab = 'notes' | 'ask' | 'quiz' | 'words' | 'transcript'
@@ -30,7 +32,9 @@ export default function LecturePage() {
   const router = useRouter()
   const params = useSearchParams()
   const { limits, loaded } = useEntitlements()
-  const askOn = useFeature('ask'), quizOn = useFeature('note_quiz')
+  // Both need our server's model, and in the Windows app lectures never leave the computer.
+  const native = isElectronNative()
+  const askOn = useFeature('ask') && !native, quizOn = useFeature('note_quiz') && !native
   const [lecture, setLecture] = useState<Lecture | null>(null)
   const [words, setWords] = useState<Word[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading')
@@ -39,7 +43,7 @@ export default function LecturePage() {
   const load = useCallback(async () => {
     const sb = createClient()
     const [s, t] = await Promise.all([
-      sb.from('sessions').select('id, name, subject, transcript, transcript_translation, translation_lang, started_at').eq('id', id).maybeSingle(),
+      sb.from('sessions').select('id, name, subject, transcript, transcript_translation, translation_lang, started_at, source').eq('id', id).maybeSingle(),
       sb.from('terms').select('id, term, definition, context').eq('session_id', id).order('created_at'),
     ])
     // A badly formed address reads as "not there", not as a fault.
@@ -64,10 +68,12 @@ export default function LecturePage() {
 
   // The same free window as History: older lectures are kept, not shown.
   const locked = !!lecture && loaded && limits.historyDays != null && Date.parse(lecture.started_at) < Date.now() - limits.historyDays * 86_400_000
+  const openable = !!lecture && loaded && !locked
+  useEffect(() => { if (openable) markOpened(id) }, [openable, id])
   const title = lecture?.name || lecture?.subject || 'Lecture'
 
   return (
-    <main className="min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
+    <main className="ph-no-capture min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6">
         <Link href="/history" className={`${link} print:hidden`}>← History</Link>
         {state === 'missing' ? <Problem>This lecture is not here. It may have been deleted.</Problem>
@@ -105,7 +111,7 @@ export default function LecturePage() {
                       <LectureNotes sessionId={lecture.id} title={title} transcript={lecture.transcript} />
                       <ListenBack sessionId={lecture.id} transcript={lecture.transcript} />
                       <LostMoments sessionId={lecture.id} startedAt={lecture.started_at} transcript={lecture.transcript} />
-                      {!hasTranscript && <p className="mt-6 text-[15px] leading-relaxed dark:text-white/70 text-gray-700">This lecture kept its words but not a transcript, so there are no notes to make from it.</p>}
+                      {!hasTranscript && lecture.source !== 'shared_copy' && <p className="mt-6 text-[15px] leading-relaxed dark:text-white/70 text-gray-700">This lecture kept its words but not a transcript, so there are no notes to make from it.</p>}
                     </>
                   )}
                   {tab === 'ask' && <AskLecture sessionId={lecture.id} title={title} transcript={lecture.transcript!} />}

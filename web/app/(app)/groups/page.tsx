@@ -35,7 +35,7 @@ export default function GroupsPage() {
   }
 
   return (
-    <main className="min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
+    <main className="ph-no-capture min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-8">
         <div className="flex items-start justify-between gap-4 mb-6 pr-16 sm:pr-0">
           <div>

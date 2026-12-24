@@ -9,24 +9,30 @@ import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { capture, reportWriteFailure } from '@/lib/analytics'
 import { collidesWith } from '@/lib/termSimilarity'
-import { groupAction, groupError, groupRead, type SheetView } from '@/lib/groups'
+import { groupAction, groupError, groupRead, type SectionAsk, type SheetView } from '@/lib/groups'
 import { PaywallModal } from '@/components/PaywallModal'
 import { ReadAloudButton } from '@/components/ReadAloudButton'
+import { AskMore } from '@/components/GroupAsks'
 import { Report } from '@/components/GroupReport'
 import { card, day, input, label, link, primary, Problem, quiet, Sheet, Waiting } from '@/components/GroupUi'
 
 function asText(v: SheetView): string {
   const out = [`${v.title} (${day(v.heldAt)})`, `${v.groupName}, notes from ${v.people} ${v.people === 1 ? 'person' : 'people'}`, '']
   if (v.reminders.length) out.push('Dates and reminders, in the lecturer’s words', ...v.reminders.map(r => `- ${r}`), '')
-  for (const s of v.sections) {
+  for (const [i, s] of v.sections.entries()) {
     if (s.heading) out.push(s.heading)
     for (const p of s.points) { out.push(`- ${p.text}`); for (const a of p.also) out.push(`  - ${a}`); for (const c of p.conflict) out.push(`  - Check this. Someone else wrote: ${c}`) }
+    for (const a of v.asks ?? []) if (a.section === i) for (const p of a.points) out.push(`- Added: ${p.text}`)
     out.push('')
   }
   if (v.words.length) out.push('Words', ...v.words.map(w => `${w.term}: ${w.definition}`), '')
   out.push('Made from students’ own notes. Check anything important against your course materials.')
   return out.join('\n')
 }
+
+// Two questions can end up in one part when notes are combined again: the
+// first shows there, the other below.
+const shownAsk = (v: SheetView, a: SectionAsk) => a.section !== null && v.asks?.find(x => x.section === a.section) === a
 
 export default function ClassNotesPage() {
   const { id, lecture } = useParams<{ id: string; lecture: string }>()
@@ -88,7 +94,7 @@ export default function ClassNotesPage() {
   }
 
   return (
-    <main className="min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
+    <main className="ph-no-capture min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 nav-bottom-pad">
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6">
         <Link href={`/groups/${id}`} className={`${link} print:hidden`}>← {v?.groupName ?? 'Group'}</Link>
         {error ? <Problem retry={error === 'not_found' ? undefined : () => void load()}>{groupError(error)}</Problem> : !v ? <div className="mt-6"><Waiting /></div> : (
@@ -141,9 +147,17 @@ export default function ClassNotesPage() {
                           </li>
                         ))}
                       </ul>
+                      {v.asks && <AskMore lectureId={v.id} sectionKey={v.keys[i] || null} ask={v.asks.find(a => a.section === i) ?? null} agreed={v.agreed} owner={v.owner} reload={load} say={say} />}
                     </section>
                   ))}
                 </article>
+                {/* Asked about notes that have since been taken back. The answers still stand. */}
+                {v.asks?.some(a => !shownAsk(v, a) && a.points.length > 0) && (
+                  <section className="mt-6">
+                    <h2 className={label}>Added by classmates</h2>
+                    {v.asks.filter(a => !shownAsk(v, a) && a.points.length > 0).map(a => <AskMore key={a.id} lectureId={v.id} sectionKey={null} ask={a} agreed={v.agreed} owner={v.owner} reload={load} say={say} />)}
+                  </section>
+                )}
 
                 {v.words.length > 0 && (
                   <section className="mt-8">

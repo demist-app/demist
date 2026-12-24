@@ -7,6 +7,7 @@ export const GROUP_NAME_MAX = 80
 export const SHOWN_NAME_MAX = 40
 export const TYPED_MAX = 12_000
 export const GROUP_MEMBERS_MAX = 30
+export const POINT_MAX = 600
 
 export interface GroupCard { id: string; name: string; members: number; lectures: number; latest: string | null; fresh: number }
 export interface GroupLecture { id: string; title: string; heldAt: string; people: number; mine: boolean; fresh: boolean; locked: boolean }
@@ -14,12 +15,21 @@ export interface GroupMember { id: string; name: string | null; owner: boolean; 
 export interface GroupView {
   id: string; name: string; inviteCode: string; refCode: string | null; owner: boolean; agreed: boolean
   shownName: string | null; members: GroupMember[]; lectures: GroupLecture[]; historyDays: number | null
+  asks: LectureAsk[] | null   // null: asking is not available (migration 051)
 }
+// "Did anyone get this lecture?" Answered by someone adding their notes.
+export interface LectureAsk { id: string; title: string; heldOn: string; by: string | null; mine: boolean; answer: { id: string; title: string } | null }
+// "Can anyone add more on this?" section: where it belongs now, or null when
+// the notes it was about have been taken back.
+export interface SectionAsk { id: string; section: number | null; mine: boolean; points: { id: string; text: string; by: string | null; mine: boolean }[] }
 export interface ClassWord { term: string; definition: string }
 export interface SheetView {
   id: string; groupId: string; groupName: string; title: string; heldAt: string; locked: boolean
   people: number; names: string[]; mine: 'demist' | 'typed' | null
   sections: SheetSection[]; reminders: string[]; words: ClassWord[]
+  keys: string[]              // names each section when asking about it
+  asks: SectionAsk[] | null
+  agreed: boolean; owner: boolean
   // True when the notes have changed since they were last combined.
   stale: boolean
 }
@@ -47,6 +57,34 @@ export function parseTyped(raw: string): NotesSection[] {
     if (points.length) out.push({ heading: '', points })
   }
   return out
+}
+
+// Sections have no id of their own and move when notes are combined again, so
+// a question about one is kept as the points that were in it.
+export function sectionRefs(sections: SheetSection[], points: { ref: string; by: string; text: string }[]): string[][] {
+  return sections.map(s => {
+    const said = new Set<string>()
+    for (const p of s.points) for (const t of [p.text, ...p.also, ...p.conflict]) for (const by of p.by) said.add(`${by} ${t}`)
+    return points.filter(p => said.has(`${p.by} ${p.text}`)).map(p => p.ref)
+  })
+}
+/** The section that now holds most of those points. */
+export function placeAsk(refs: string[][], asked: string[]): number | null {
+  const want = new Set(asked)
+  let best: number | null = null, most = 0
+  refs.forEach((r, i) => { const n = r.filter(x => want.has(x)).length; if (n > most) { most = n; best = i } })
+  return best
+}
+
+// Which open request a newly added lecture answers. The only one for that
+// day, or, if there are several, the one whose name shares the most with it.
+// No clear answer means none: the asker can always say it has arrived.
+const titleWords = (t: string) => new Set(t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 3))
+export function askAnswered<T extends { title: string }>(open: T[], title: string): T | null {
+  if (open.length <= 1) return open[0] ?? null
+  const mine = titleWords(title)
+  const scored = open.map(a => ({ a, n: [...titleWords(a.title)].filter(w => mine.has(w)).length })).sort((x, y) => y.n - x.n)
+  return scored[0].n > scored[1].n ? scored[0].a : null
 }
 
 export const inviteUrl = (code: string, ref: string | null) => `https://www.demist.app/g/${code}${ref ? `?from=${ref}` : ''}`
@@ -79,8 +117,12 @@ export const GROUP_ERRORS: Record<string, string> = {
   too_many: 'You are in 20 groups already. Leave one to make room.',
   full: `This group is full. Groups hold ${GROUP_MEMBERS_MAX} people.`,
   unknown: 'This invite link does not work. Ask your classmate for a new one.',
+  notes_changed: 'Your notes changed since this opened. Close it and open it again to see what would be shared.',
+  too_long: 'These notes are too long to add to a group. Shorten them first.',
   no_notes: 'Make the notes for this lecture first, then add them.',
   nothing_left: 'Everything is hidden, so there is nothing to add.',
+  asks_full: 'There are a lot of open questions here already. Answer or take back one first.',
+  has_answers: 'Someone has answered this, so it stays.',
   rate_limited: 'That is a lot in a short time. Try again in a little while.',
 }
 export const groupError = (code: string) => GROUP_ERRORS[code] ?? 'That did not work. Try again.'

@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { AppNav } from '@/components/AppNav'
 import { InstallPrompt } from '@/components/InstallPrompt'
 import { AgeCheck } from '@/components/AgeCheck'
+import { CopyReturn } from '@/components/CopyReturn'
 import { GroupReturn } from '@/components/GroupReturn'
 import { NativeTranslateProvider, useNativeTranslate } from '@/lib/useNativeTranslate'
 import { RecordingSessionProvider } from '@/lib/recordingSession'
@@ -82,6 +83,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <AppNav />
         <InstallPrompt />
         <AgeCheck />
+        <CopyReturn />
         <GroupReturn />
 
         {/* Content */}

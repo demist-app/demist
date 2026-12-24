@@ -28,6 +28,7 @@ export function ShareRules({ checked, onChange }: { checked: boolean; onChange: 
 }
 
 interface Preview {
+  version: string
   agreed: boolean; sections: NotesSection[]; reminders: string[]; words: number; title: string
   suggested: string | null; already: boolean; lectures: { id: string; title: string; heldAt: string }[]
 }
@@ -65,7 +66,7 @@ export function AddToGroup({ sessionId, onClose }: { sessionId: string; onClose:
   const add = async () => {
     if (!group || busy) return
     setBusy(true); setError('')
-    const { data, error: e } = await groupAction<{ id: string }>('contribute', { groupId: group.id, sessionId, lectureId: lectureId || null, hide: [...hidden], agree })
+    const { data, error: e } = await groupAction<{ id: string }>('contribute', { groupId: group.id, sessionId, lectureId: lectureId || null, hide: [...hidden], version: preview?.version, agree })
     setBusy(false)
     if (data) setAdded(data.id); else setError(groupError(e ?? ''))
   }

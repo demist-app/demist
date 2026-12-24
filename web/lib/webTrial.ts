@@ -150,7 +150,8 @@ export async function checkWebTrialLimit(supabase: SupabaseClient, userId: strin
   // on a second round trip to discover they are not exempt would be the wrong
   // trade.
   const [{ count }, { data: profile }, entitlement] = await Promise.all([
-    supabase.from('sessions').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+    // A saved copy of a classmate's notes is not a recording.
+    supabase.from('sessions').select('id', { count: 'exact', head: true }).eq('user_id', userId).or('source.is.null,source.neq.shared_copy'),
     supabase.from('profiles').select('web_trial_exempt').eq('id', userId).maybeSingle(),
     // The same resolver the UI uses, so the gate and the upgrade prompt can
     // never disagree about whether someone has Pro.
