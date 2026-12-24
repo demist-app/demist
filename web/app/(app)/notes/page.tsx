@@ -161,8 +161,8 @@ function MasterNotes() {
     const lines: string[] = [`${moduleName}: master notes`, '']
     lines.push('WHAT THIS MODULE HAS COVERED', '')
     for (const l of lectures ?? []) {
-      lines.push(`${lectureTitle(l)} (${fmtDate(l.started_at)})`, l.synopsis || 'No summary for this lecture.', '')
       const n = notesById.get(l.id)
+      lines.push(`${lectureTitle(l)} (${fmtDate(l.started_at)})`, ...(l.synopsis || !n ? [l.synopsis || 'No summary for this lecture.'] : []), '')
       for (const s of n?.sections ?? []) lines.push(s.heading, ...s.points.map(p => `- ${p}`), '')
       if (n?.remind.length) lines.push('In the lecturer’s words', ...n.remind.map(r => `- ${r}`), '')
     }
@@ -189,7 +189,7 @@ function MasterNotes() {
 
   return (
     <main className="min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 flex flex-col nav-bottom-pad">
-      <header className="relative z-10 shrink-0 flex items-center justify-between px-4 sm:px-6 h-14 border-b dark:border-white/[0.05] border-black/[0.06] print:hidden">
+      <header className="relative z-10 shrink-0 flex items-center justify-between pl-4 pr-[108px] sm:px-6 h-14 border-b dark:border-white/[0.05] border-black/[0.06] print:hidden">
         <Link href="/history" className="text-[13px] text-gray-600 hover:dark:text-white/70 hover:text-gray-900 transition-colors">
           ← History
         </Link>
@@ -267,12 +267,12 @@ function MasterNotes() {
                         </p>
                         <span className="shrink-0 text-[12px] text-gray-500">{fmtDate(l.started_at)}</span>
                       </div>
-                      <div className="flex items-start gap-2 mt-1.5">
+                      {(l.synopsis || !notesById.get(l.id)) && <div className="flex items-start gap-2 mt-1.5">
                         <p className="flex-1 text-[calc(0.875rem*var(--df-scale))] leading-relaxed dark:text-white/75 text-gray-800">
                           {l.synopsis || <span className="text-gray-500">No summary for this lecture.</span>}
                         </p>
                         {l.synopsis && <ReadAloudButton text={l.synopsis} label="Read this summary aloud" className="print:hidden" />}
-                      </div>
+                      </div>}
                       {notesById.get(l.id) && (
                         <div className="mt-3 pt-3 border-t dark:border-white/[0.06] border-black/[0.06] space-y-3">
                           {notesById.get(l.id)!.sections.map((s, k) => (

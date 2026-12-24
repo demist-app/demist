@@ -90,7 +90,7 @@ export default function LecturePage() {
               </div>
             ) : (
               <>
-                <div role="tablist" aria-label="Parts of this lecture" className="flex gap-1 mt-5 border-b dark:border-white/[0.08] border-black/[0.1] overflow-x-auto print:hidden">
+                <div role="tablist" aria-label="Parts of this lecture" className="flex gap-1 mt-5 border-b dark:border-white/[0.08] border-black/[0.1] overflow-x-auto overflow-y-hidden print:hidden">
                   {tabs.map((t, i) => (
                     <button
                       key={t.key} role="tab" id={`tab-${t.key}`} aria-selected={tab === t.key} aria-controls="lecture-part" tabIndex={tab === t.key ? 0 : -1}

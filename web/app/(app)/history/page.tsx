@@ -533,7 +533,7 @@ export default function History() {
         <div className="absolute -top-32 -left-32 w-[500px] h-[500px] rounded-full bg-brand-700/[0.05] blur-[120px]" />
       </div>
 
-      <header className="relative z-10 shrink-0 flex items-center justify-between px-4 sm:px-6 h-14 border-b dark:border-white/[0.05] border-black/[0.06]">
+      <header className="relative z-10 shrink-0 flex items-center justify-between pl-4 pr-[108px] sm:px-6 h-14 border-b dark:border-white/[0.05] border-black/[0.06]">
         <span className="font-semibold tracking-tight text-[15px]">
           {selectMode
             ? selectedIds.size > 0
