@@ -8,30 +8,31 @@ export type FeatureState = 'off' | 'internal' | 'on'
 
 export const FEATURES = {
   // Study groups and class notes (docs/designs/study-groups-master-sheet-plan.md).
-  // Before 'on': privacy policy and terms, Online Safety Act risk assessment,
-  // and a run on real notes.
+  // The one feature not open to everyone (the rest opened 2026-12-24). Before
+  // 'on': the six missing controls in docs/launch-drafts/online-safety-assessments.md,
+  // the groups wording in the privacy policy and terms, and a run on real notes.
   groups: 'internal',
   // One page per lecture (/history/<id>) with Notes, Ask, Quiz, Words and
   // Transcript. The features below that live on it need it on too.
-  lecture_page: 'internal',
-  edit_notes: 'internal',        // change notes, add your own lines
-  save_notes: 'internal',        // Word and PDF
-  note_lengths: 'internal',      // one minute, short, full
-  note_source: 'internal',       // from a note to where it was said
-  notes_language: 'internal',    // notes in your own language
-  simpler: 'internal',           // explain one point more simply
-  ask: 'internal',               // ask your lecture
-  note_quiz: 'internal',         // quiz and flashcards from the notes
-  search: 'internal',            // across every lecture
-  weak_spots: 'internal',
-  exam_sheet: 'internal',
-  deadlines: 'internal',
-  timetable: 'internal',
-  pick_up: 'internal',           // Home: where you left off, and the recap
-  video_mode: 'internal',        // online lectures that pause
-  caption_import: 'internal',    // Panopto, Zoom and Teams caption files
-  save_copy: 'internal',         // keep a copy of a shared sheet
-  rep_pack: 'internal',          // poster and message for a course rep
+  lecture_page: 'on',
+  edit_notes: 'on',        // change notes, add your own lines
+  save_notes: 'on',        // Word and PDF
+  note_lengths: 'on',      // one minute, short, full
+  note_source: 'on',       // from a note to where it was said
+  notes_language: 'on',    // notes in your own language
+  simpler: 'on',           // explain one point more simply
+  ask: 'on',               // ask your lecture
+  note_quiz: 'on',         // quiz and flashcards from the notes
+  search: 'on',            // across every lecture
+  weak_spots: 'on',
+  exam_sheet: 'on',
+  deadlines: 'on',
+  timetable: 'on',
+  pick_up: 'on',           // Home: where you left off, and the recap
+  video_mode: 'on',        // online lectures that pause
+  caption_import: 'on',    // Panopto, Zoom and Teams caption files
+  save_copy: 'on',         // keep a copy of a shared sheet
+  rep_pack: 'on',          // poster and message for a course rep
 } as const satisfies Record<string, FeatureState>
 
 export type Feature = keyof typeof FEATURES

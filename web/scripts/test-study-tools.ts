@@ -111,7 +111,7 @@ function freeChecks() {
       const plan = resolveEntitlement(sub ? { stripe_customer_id: null, stripe_subscription_id: null, ...sub } : null, c, new Date(now)).plan
       assert.deepEqual(L.planOf(sub, c, now), { pro: plan === 'pro', historyDays: limitsFor(plan, c).historyDays }, `${c} ${JSON.stringify(sub)}`)
     }
-  assert(L.actionAllowed('ask', true)); assert(!L.actionAllowed('ask', false))
+  assert(L.actionAllowed('ask', true)); assert.equal(L.actionAllowed('ask', false), FEATURES.ask as string === 'on')
 
   // Quotes.
   const q = (...x: string[]) => L.findQuotes(x, PSYCH)

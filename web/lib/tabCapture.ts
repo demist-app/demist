@@ -15,7 +15,11 @@ export const tabCaptureSupported = (): boolean => {
 export const startTabCapture = async (): Promise<MediaStream | null> => {
   try {
     const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: false, // audio only, no screen video
+      // Browsers refuse to share a tab's sound without its picture ("Not
+      // supported"), so until 2026-12-24 this never worked on the website. The
+      // picture is asked for and dropped below, before anything uses it. The
+      // desktop app's own loopback takes sound alone.
+      video: isElectronNative() ? false : { displaySurface: 'browser' },
       audio: {
         echoCancellation: false,
         noiseSuppression: false,
@@ -35,7 +39,11 @@ export const startTabCapture = async (): Promise<MediaStream | null> => {
         : 'No audio track found. Make sure to share a tab, not a window or screen.')
     }
 
-    return stream
+    if (!stream.getVideoTracks().length) return stream
+    // The recorder refuses a stream with a picture in it, and nothing on
+    // screen is ever wanted.
+    stream.getVideoTracks().forEach(t => t.stop())
+    return new MediaStream(audioTracks)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (err: any) {
     if (err?.name === 'NotAllowedError') {

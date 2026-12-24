@@ -79,8 +79,9 @@ async function main() {
   // The door.
   check((await handler(new Request('http://x/', { method: 'POST', body: '{}' }))).status === 401, 'no sign-in is refused')
   check((await a.call({ action: 'nonsense' })).reason === 'bad_request', 'an unknown action is refused')
-  for (const body of [{ action: 'ask', session_id: ln, question: 'What is the loop?' }, { action: 'exam_sheet', module: 'Memory' }, { action: 'quiz', session_id: ln }])
-    check((await normal.call(body)).reason === 'not_open', `${body.action} is refused to an ordinary account while its switch is internal`)
+  // Refused before the model, but for the request itself and not for the account.
+  for (const body of [{ action: 'ask', session_id: ln, question: '' }, { action: 'exam_sheet', module: '' }, { action: 'length', session_id: ln, length: 'x' }])
+    check((await normal.call(body)).reason === 'bad_request', `${body.action} is open to an ordinary account`)
   check((await a.call({ action: 'ask', session_id: lb, question: 'What is the loop?' })).reason === 'not_found', 'another student’s lecture is not found')
   check((await free.call({ action: 'ask', session_id: lfOld, question: 'What is the loop?' })).reason === 'locked', 'an older lecture stays closed on free')
   check((await a.call({ action: 'ask', session_id: la, question: 'x'.repeat(501) })).reason === 'bad_request', 'a question over 500 letters is refused')

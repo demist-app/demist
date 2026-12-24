@@ -14,10 +14,10 @@ export type Action = typeof ACTIONS[number]
 
 // Mirrors web/lib/features.ts. Change both together, and deploy this function.
 export const FEATURES: Record<string, 'off' | 'internal' | 'on'> = {
-  lecture_page: 'internal', ask: 'internal', note_quiz: 'internal', note_lengths: 'internal',
-  notes_language: 'internal', simpler: 'internal', exam_sheet: 'internal',
+  lecture_page: 'on', ask: 'on', note_quiz: 'on', note_lengths: 'on',
+  notes_language: 'on', simpler: 'on', exam_sheet: 'on',
   // Not a tool here, but it decides which notes the student is looking at.
-  edit_notes: 'internal',
+  edit_notes: 'on',
 }
 export const ACTION_FEATURE: Record<Action, string> = {
   ask: 'ask', quiz: 'note_quiz', length: 'note_lengths', translate: 'notes_language', simpler: 'simpler', exam_sheet: 'exam_sheet',

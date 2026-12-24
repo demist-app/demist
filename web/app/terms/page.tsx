@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 }
 
 export default function Terms() {
-  const updated = '16 September 2026'
+  const updated = '24 December 2026'
 
   return (
     <main className="min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 px-6 py-16">
@@ -41,7 +41,7 @@ export default function Terms() {
           <section>
             <h2 className="text-[17px] font-semibold mb-3">Acceptable use</h2>
             <p className="dark:text-gray-400 text-gray-600">
-              Demist is for your personal study only. You are responsible for ensuring you have any permissions required to record or process lectures at your institution: in microphone mode, transcripts are only saved if you've declared a support need in your profile or your lecturer has given written consent. Do not use Demist to redistribute others&apos; lecture content publicly or in any way that infringes copyright or performers&apos; rights.
+              Demist is for your own study, and for sharing study notes with classmates on your course. Share only notes you are allowed to share: your university or lecturer may have rules about this. You are responsible for ensuring you have any permissions required to record or process lectures at your institution: in microphone mode, transcripts are only saved if you've declared a support need in your profile or your lecturer has given written consent. Do not use Demist to redistribute others&apos; lecture content publicly or in any way that infringes copyright or performers&apos; rights.
             </p>
             <p className="dark:text-gray-400 text-gray-600 mt-4">
               Separately from that: it is your own responsibility, not Demist&apos;s, to obtain any consent required by law before recording another person, including a lecturer or other speakers, in your jurisdiction and at your institution. Demist does not verify or enforce this on your behalf, whatever your device or account settings say about what happens to a transcript afterward.
@@ -51,7 +51,7 @@ export default function Terms() {
           <section>
             <h2 className="text-[17px] font-semibold mb-3">Automatically generated content &amp; no professional advice</h2>
             <p className="dark:text-gray-400 text-gray-600">
-              Term definitions and summaries are generated automatically and may occasionally be inaccurate, incomplete, or misleading. They are not professional, medical, legal, or academic advice. Always verify anything important against your course materials, textbooks, or a qualified professional.
+              Term definitions, summaries, notes, translations, quizzes, exam sheets and answers to your questions are generated automatically and may occasionally be inaccurate, incomplete, or misleading. Dates Demist suggests are guesses from what was said, so confirm every deadline with your university. They are not professional, medical, legal, or academic advice. Always verify anything important against your course materials, textbooks, or a qualified professional.
             </p>
           </section>
 

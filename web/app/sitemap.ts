@@ -47,6 +47,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     })),
     { url: `${base}/for-lecturers`, lastModified: new Date(LECTURER_PAGE_REVIEWED), changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${base}/course-rep`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${base}/lecture-notes`, lastModified: new Date(NOTES_PAGE_REVIEWED), changeFrequency: 'monthly', priority: 0.9 },
     { url: `${base}/lecture-recordings`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${base}/privacy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },

@@ -52,7 +52,7 @@ try {
   const short = await share([{ heading: '', points: ['SV x HR', `${'A very long point written by hand. '.repeat(22)}`.trim()] }], [])
 
   check((await save(null, plain.id)).status === 401, 'signed out is refused')
-  check((await save(normal, plain.id)).status === 403, 'an ordinary account is refused while the switch is internal')
+  check((await save(normal, plain.id)).saved === true, 'an ordinary account can save a copy')
   check((await save(mate, 'nope')).status === 404 && (await save(mate, 'x'.repeat(24))).status === 404, 'a made-up link is refused')
 
   const [a, b] = await Promise.all([save(mate, plain.id), save(mate, plain.id)])
