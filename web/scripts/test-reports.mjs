@@ -70,6 +70,10 @@ try {
   check((await desk(r1.id, null, 'wrong')).status === 404 && (await desk(r1.id, null, key(randomUUID()))).status === 404, 'the report cannot be opened without its key')
   const d1 = await desk(r1.id)
   check(d1.share?.sections?.length === 1 && !JSON.stringify(d1).includes(a.id), 'the link shows what was reported, without account ids', d1)
+  if (process.env.CRON_SECRET) {
+    const remind = h => fetch(`${BASE}/api/cron/open-reports?dry=1`, { headers: h }).then(read)
+    check((await remind({})).error === 'unauthorized' && (await remind({ authorization: `Bearer ${process.env.CRON_SECRET}` })).open >= 1, 'an open report is in the daily reminder')
+  }
   check((await desk(r1.id, { action: 'hide_share' })).error === 'name_needed', 'a decision needs a name')
   const t0 = Date.now()
   check((await desk(r1.id, { action: 'hide_share', by })).share.hidden === true, 'take it down')

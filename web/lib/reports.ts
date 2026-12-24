@@ -29,13 +29,33 @@ export async function fileReport(admin: Admin, r: {
   }).select('id').single()
   if (error || !data) { console.error('report:', error?.code, error?.message); return null }
   const id = data.id as string, url = reportUrl(id)
-  const lines = [`About: ${r.about}`, `From: ${r.contact || (r.reporterId ? 'someone signed in to Demist' : 'someone without an account')}`]
-  // Saved first: a mail failure must not lose a report.
-  const mail = await sendEmail({
-    to: 'hello@demist.app', subject: 'Demist report: please look at this today', tag: 'content_report',
-    text: `${lines.join('\n')}\n\n${r.reason}\n\nSee it, and take it down if needed:\n${url}\n\nIf someone may be in danger, call 999. Keep this link private.`,
-    html: `<p>${lines.map(esc).join('<br>')}</p><p style="white-space:pre-wrap">${esc(r.reason)}</p><p><a href="${url}">See it, and take it down if needed</a></p><p>If someone may be in danger, call 999. Keep this link private.</p>`,
-  })
+  // Saved first: a mail failure must not lose a report. Plain wording and an
+  // unalarming subject, so it is not taken for spam.
+  const mail = await toUs(`New report in Demist (${id.slice(0, 8)})`, [
+    'Someone used the report button in Demist.',
+    `What it is about: ${r.about}\nWho sent it: ${r.contact || (r.reporterId ? 'someone signed in to Demist' : 'someone without an account')}`,
+    `What they wrote:\n${r.reason}`,
+    `Open the report:\n${url}`,
+    'The page shows what was reported and has the buttons to take it down. If someone may be in danger, call 999 first. Please do not forward this email: anyone with the link can open the report.',
+  ])
   if (!mail.ok) console.error('report: email', mail.error)
   return id
+}
+
+function toUs(subject: string, parts: string[]) {
+  const link = (t: string) => esc(t).replace(/https:\/\/\S+/g, u => u.startsWith(`${APP_URL}/reports/`) ? `<a href="${u}">${u.split('#')[0]}</a>` : u).replace(/\n/g, '<br>')
+  return sendEmail({ to: 'hello@demist.app', subject, tag: 'content_report', text: parts.join('\n\n'), html: parts.map(p => `<p>${link(p)}</p>`).join('') })
+}
+
+/** The daily reminder (app/api/cron/open-reports). */
+export async function remindOpenReports(admin: Admin, dry = false): Promise<{ open: number; sent: boolean; error?: string }> {
+  const { data, error } = await admin.from('content_reports').select('id, about, created_at').is('closed_at', null).order('created_at').limit(50)
+  if (error) { console.error('report reminder:', error.code); return { open: 0, sent: false, error: 'read_failed' } }
+  if (!data.length || dry) return { open: data.length, sent: false }
+  const mail = await toUs(`${data.length} open ${data.length === 1 ? 'report' : 'reports'} in Demist`, [
+    'These reports are still waiting for a decision. We promise an answer within 2 working days.',
+    ...data.map(r => `${new Date(r.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })}: ${r.about}\n${reportUrl(r.id)}`),
+  ])
+  if (!mail.ok) { console.error('report reminder: email', mail.error); return { open: data.length, sent: false, error: 'email_failed' } }
+  return { open: data.length, sent: true }
 }
