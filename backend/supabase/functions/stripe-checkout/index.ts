@@ -35,6 +35,16 @@ const PRICE_BY_INTERVAL: Record<string, string | undefined> = {
   year: Deno.env.get('STRIPE_PRICE_ID_ANNUAL'),
 }
 
+// The price rise (owner decision 2026-12-27): new customers pay GBP 14.99 a
+// month or 99.99 a year from here on. Subscriptions keep the price they
+// started on. Price ids are not secret. Must match web/lib/pricing.ts and
+// stripe-prices; midday UTC so "until 31 January" holds in every time zone.
+const PRICE_CHANGE_AT = Date.UTC(2027, 1, 1, 12)
+const NEXT_PRICES: Record<string, string> = {
+  month: 'price_1Ur4Mi1Yz5yA5xMzI3s3aQCS',
+  year: 'price_1Ur4Mj1Yz5yA5xMzawXsqoAw',
+}
+
 // Same origin used across every platform this app runs in - the desktop app
 // (Windows Store, Mac beta) loads this exact deployed site inside Electron
 // per its own architecture, so a checkout started there returns to the same
@@ -71,7 +81,7 @@ serve(async (req) => {
 
   try {
     const { interval } = await req.json()
-    const priceId = PRICE_BY_INTERVAL[interval]
+    const priceId = (Date.now() < PRICE_CHANGE_AT ? PRICE_BY_INTERVAL : NEXT_PRICES)[interval]
     if (!priceId) {
       return new Response(JSON.stringify({ error: 'invalid_interval' }), {
         status: 400,

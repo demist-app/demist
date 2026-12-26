@@ -23,7 +23,7 @@ Skip There's An AI For That, Futurepedia and topai.tools. They label Demist as t
 
 **Long:** Demist is for students who lose the thread in lectures. It writes the lecture down live, explains unfamiliar words on screen while the lecturer is still talking, and writes full notes when it ends. It builds flashcards from your own lectures, and an "I'm lost" button marks the moment so you can go back to it. In the Windows app, live lectures are transcribed on your own computer, so the audio is never uploaded. The Windows app understands lectures in English; the browser version also handles other languages. Made by Graceful Minds, a charity for neurodivergent young people.
 
-**Price:** Free. Pro is £4.99 a month or £19.99 a year ($6.99 or $26.99). New accounts get Pro free for 7 days, no card.
+**Price:** Free. Pro is £4.99 a month or £19.99 a year ($6.99 or $26.99) until 31 January 2027, then £14.99 or £99.99 ($20.99 or $134.99). New accounts get Pro free for 7 days, no card.
 
 **Platforms:** Windows, iPhone, web (Mac in beta)
 

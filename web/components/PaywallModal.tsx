@@ -19,6 +19,7 @@ import { getDemistNative } from '@/lib/electronNative'
 import { notesEngine } from '@/lib/makeNotes'
 import { firstWeekEndsAt, offerAmount, endsText, type FirstWeekCoupon } from '@/lib/firstWeek'
 import { localPrice, type LivePrice } from '@/lib/localPrice'
+import { priceChangeLine, type LivePrices } from '@/lib/priceChange'
 
 // Led by what builds up over a term, not by volume. "Unlimited summaries" sold
 // a cap nobody was near (4 summary calls across all users in two days), and
@@ -57,7 +58,7 @@ const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   : null
 
 type PriceInfo = { unitAmount: number; currency: string } | null
-type Prices = { month: LivePrice; year: LivePrice; firstWeek?: FirstWeekCoupon }
+type Prices = { month: LivePrice; year: LivePrice; firstWeek?: FirstWeekCoupon; next?: LivePrices['next'] }
 
 function formatPrice(p: PriceInfo): string | null {
   if (!p?.unitAmount) return null
@@ -227,8 +228,8 @@ export function PaywallModal({
 
   const monthText = formatPrice(month)
   const yearText = formatPrice(year)
-  // The yearly plan at 19.99 is offered to everyone as the student price
-  // (agreed 2026-11-25). Labelled from the Stripe price itself.
+  // Labelled from the Stripe price itself: the 19.99 plan is the student price
+  // for everyone (agreed 2026-11-25), the one from February 2027 is not.
   const studentPrice = !!prices?.year?.student
   const firstWeekEnd = firstWeekEndsAt(createdAt)
   // Percentage coupons only on screen: an amount off would need the right
@@ -236,6 +237,7 @@ export function PaywallModal({
   const offer = firstWeekEnd && year && prices?.firstWeek?.percentOff ? offerAmount(year.unitAmount, prices.firstWeek) : null
   const offerText = offer !== null && year ? formatPrice({ unitAmount: offer, currency: year.currency }) : null
   const shownYearText = offerText ?? yearText
+  const changeLine = priceChangeLine(prices)
   const selectedPriceText = checkoutInterval === 'year' ? shownYearText : monthText
 
   return (
@@ -343,6 +345,11 @@ export function PaywallModal({
               {offerText && firstWeekEnd && (
                 <p className="text-[12px] dark:text-white/60 text-gray-600 text-center leading-relaxed">
                   {offerText} for your first year if you join in your first week, then {yearText} a year. The offer {endsText(firstWeekEnd)}.
+                </p>
+              )}
+              {changeLine && (
+                <p className="text-[12px] dark:text-white/60 text-gray-600 text-center leading-relaxed">
+                  <span className="font-semibold">{changeLine}</span> Join before then and it stays at that price when it renews.
                 </p>
               )}
               <button

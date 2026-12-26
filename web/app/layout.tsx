@@ -60,6 +60,10 @@ export const metadata: Metadata = {
   },
 };
 
+// Static pages rebuild at most hourly, so a dated price (lib/pricing.ts)
+// changes on the day without anyone deploying.
+export const revalidate = 3600
+
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,

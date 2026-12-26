@@ -14,6 +14,9 @@ import { BEST_PAGES, BEST_PAGES_REVIEWED, TOOLS } from '@/lib/bestPages'
 import { LECTURER_PAGE, LECTURER_PAGE_URL } from '@/lib/lecturerPage'
 
 export const dynamic = 'force-static'
+// Its prices are dated too (lib/pricing.ts). public/llms.txt is traced into the
+// function in next.config.ts, or an hourly rebuild could not read it.
+export const revalidate = 3600
 
 const SITE = 'https://www.demist.app'
 

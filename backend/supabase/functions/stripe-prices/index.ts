@@ -27,27 +27,50 @@ const PRICE_BY_INTERVAL: Record<string, string | undefined> = {
   year: Deno.env.get('STRIPE_PRICE_ID_ANNUAL'),
 }
 
+// The price rise (owner decision 2026-12-27): new customers pay GBP 14.99 a
+// month or 99.99 a year from here on. Subscriptions keep the price they
+// started on. Price ids are not secret. Must match web/lib/pricing.ts and
+// stripe-checkout; midday UTC so "until 31 January" holds in every time zone.
+const PRICE_CHANGE_AT = Date.UTC(2027, 1, 1, 12)
+const NEXT_PRICES: Record<string, string> = {
+  month: 'price_1Ur4Mi1Yz5yA5xMzI3s3aQCS',
+  year: 'price_1Ur4Mj1Yz5yA5xMzawXsqoAw',
+}
+
+async function describe(ids: Record<string, string | undefined>) {
+  return Object.fromEntries(await Promise.all(
+    Object.entries(ids).map(async ([interval, id]) => {
+      if (!id) return [interval, null] as const
+      // With every currency it is sold in: Checkout charges a UK student in
+      // pounds and a Greek one in euros, so the page has to be able to show
+      // the same (lib/localPrice.ts).
+      const price = await stripe.prices.retrieve(id, { expand: ['currency_options'] })
+      const options: Record<string, number> = {}
+      for (const [cur, o] of Object.entries(price.currency_options ?? {})) if (o.unit_amount != null) options[cur] = o.unit_amount
+      return [interval, {
+        unitAmount: price.unit_amount, currency: price.currency, options,
+        student: /student/i.test(price.nickname ?? ''),
+      }] as const
+    }),
+  ))
+}
+
 serve(async (req) => {
   const origin = req.headers.get('origin')
   const CORS = corsHeaders(origin)
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS })
 
   try {
-    const entries = await Promise.all(
-      Object.entries(PRICE_BY_INTERVAL).map(async ([interval, id]) => {
-        if (!id) return [interval, null] as const
-        // With every currency it is sold in: the base is US dollars, but
-        // Checkout charges a UK student in pounds and a Greek one in euros, so
-        // the page has to be able to show the same (lib/localPrice.ts).
-        const price = await stripe.prices.retrieve(id, { expand: ['currency_options'] })
-        const options: Record<string, number> = {}
-        for (const [cur, o] of Object.entries(price.currency_options ?? {})) if (o.unit_amount != null) options[cur] = o.unit_amount
-        return [interval, {
-          unitAmount: price.unit_amount, currency: price.currency, options,
-          student: /student/i.test(price.nickname ?? ''),
-        }] as const
+    const changed = Date.now() >= PRICE_CHANGE_AT
+    // `next` is what the price becomes, so the page can give an honest, dated
+    // notice in the buyer's own currency. Gone once the change has happened.
+    const [now, next] = await Promise.all([
+      describe(changed ? NEXT_PRICES : PRICE_BY_INTERVAL),
+      changed ? null : describe(NEXT_PRICES).catch(e => {
+        console.error('stripe-prices: next prices', (e as Error).message)
+        return null
       }),
-    )
+    ])
     let firstWeek = null
     if (FIRST_WEEK_COUPON) {
       try {
@@ -58,7 +81,9 @@ serve(async (req) => {
         console.error('stripe-prices: first-week coupon', (e as Error).message)
       }
     }
-    return new Response(JSON.stringify({ ...Object.fromEntries(entries), firstWeek }), {
+    return new Response(JSON.stringify({
+      ...now, firstWeek, next: next ? { from: new Date(PRICE_CHANGE_AT).toISOString(), ...next } : null,
+    }), {
       headers: { ...CORS, 'Content-Type': 'application/json' },
     })
   } catch (e) {

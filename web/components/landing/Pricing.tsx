@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
-import { localPrice, type LivePrice } from '@/lib/localPrice'
+import { money, priceChangeLine } from '@/lib/priceChange'
 import { PRO_PRICE_TEXT } from '@/lib/pricing'
 import { LIMITS, NEW_FREE_HISTORY_DAYS } from '@/lib/entitlementRules'
 import { FREE_LECTURE_MINUTES, FREE_WEEK_WEB_HOURS } from '@/lib/webTrial'
@@ -18,18 +18,11 @@ const ROWS: { what: string; free: string; pro: string }[] = [
   { what: 'Export flashcards to Anki', free: 'No', pro: 'Yes' },
 ]
 
-function money(p: LivePrice): string | null {
-  const local = localPrice(p)
-  if (!local) return null
-  try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: local.currency, minimumFractionDigits: 2 }).format(local.unitAmount / 100)
-  } catch { return null }
-}
-
 /** Free and Pro side by side, every limit stated. Prices are what Checkout
  *  charges this visitor; the list price in pounds shows until they load. */
 export function Pricing({ authed, onStart }: { authed: boolean; onStart: () => void }) {
   const [price, setPrice] = useState<{ month: string; year: string }>({ month: PRO_PRICE_TEXT.monthly, year: PRO_PRICE_TEXT.yearly })
+  const [change, setChange] = useState<string | null>(null)
   const ref = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -37,6 +30,7 @@ export function Pricing({ authed, onStart }: { authed: boolean; onStart: () => v
       const month = money(data?.month ?? null), year = money(data?.year ?? null)
       // Both or neither, so the two can never be in different currencies.
       if (month && year) setPrice({ month, year })
+      setChange(priceChangeLine(data))
     }).catch(() => {})
   }, [])
 
@@ -87,6 +81,13 @@ export function Pricing({ authed, onStart }: { authed: boolean; onStart: () => v
           </tbody>
         </table>
       </div>
+
+      {change && (
+        <p className="text-[14px] leading-relaxed text-center mt-6 max-w-md mx-auto">
+          <strong className="font-semibold">Pro is {change}</strong>{' '}
+          <span style={{ color: 'var(--fg-muted)' }}>Join before then and it stays at that price when it renews.</span>
+        </p>
+      )}
 
       <div className="text-center mt-8">
         <button

@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // app/llms-full.txt rebuilds hourly on the server, where public/ is not on disk.
+  outputFileTracingIncludes: { '/llms-full.txt': ['./public/llms.txt'] },
   experimental: {
     optimizePackageImports: ['@supabase/supabase-js', '@supabase/ssr'],
   },
