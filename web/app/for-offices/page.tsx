@@ -37,7 +37,7 @@ const sections: { heading: string; points: string[] }[] = [
   {
     heading: 'How student data is handled',
     points: [
-      'In the Windows app, transcription, word explanations, translation and notes run on the student\'s own computer. The lecture audio never leaves that computer and is not stored by us.',
+      'In the Windows app, transcription, word explanations, translation and notes run on the student\'s own computer. The lecture audio never leaves that computer and is not stored by us. The optional study tools, such as asking a question or making a quiz, send lecture text to our server and OpenAI, and the app asks the student first.',
       'Saved to the student\'s account: the words detected and their explanations, flashcards and the list of lectures. A written transcript, and the notes made from it, are kept only if the student has told Demist about a support need, or the lecturer has given permission for that module.',
       'Accounts are stored with Supabase in the EU (Ireland).',
       'In the browser version, and for recordings a student uploads, audio is transcribed by Groq or OpenAI, and word explanations and notes are written by OpenAI, all in the United States under their data processing agreements. Audio is not stored by us, and nothing sent is used to train their systems.',

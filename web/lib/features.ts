@@ -8,10 +8,10 @@ export type FeatureState = 'off' | 'internal' | 'on'
 
 export const FEATURES = {
   // Study groups and class notes (docs/designs/study-groups-master-sheet-plan.md).
-  // The one feature not open to everyone (the rest opened 2026-12-24). Before
-  // 'on': the six missing controls in docs/launch-drafts/online-safety-assessments.md,
-  // the groups wording in the privacy policy and terms, and a run on real notes.
-  groups: 'internal',
+  // Open to everyone since 2026-12-26, with reports, take-downs and the age rule
+  // (migration 053, lib/reports.ts, lib/sharingRules.ts). If it has to close
+  // quickly, 'off' hides it and the server refuses it; nobody's notes are deleted.
+  groups: 'on',
   // One page per lecture (/history/<id>) with Notes, Ask, Quiz, Words and
   // Transcript. The features below that live on it need it on too.
   lecture_page: 'on',
@@ -29,8 +29,8 @@ export const FEATURES = {
   // The six above that need our server's model (ask, note_quiz, note_lengths,
   // notes_language, simpler, exam_sheet), inside the Windows app too. They send
   // lecture text off the computer, so the app asks first (lib/serverAgreement.ts)
-  // and the privacy policy says so once this is 'on'.
-  desktop_study_tools: 'internal',
+  // and the privacy policy says so while this is 'on'.
+  desktop_study_tools: 'on',
   deadlines: 'on',
   timetable: 'on',
   pick_up: 'on',           // Home: where you left off, and the recap
