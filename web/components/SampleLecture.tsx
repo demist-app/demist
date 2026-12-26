@@ -37,7 +37,7 @@ const NOTES: { heading: string; points: string[] }[] = [
 ]
 const REMINDER = 'The essay is due on the 12th of December, and it goes through Turnitin.'
 
-export function SampleLecture({ source, onClose, onRecord }: { source: string; onClose: () => void; onRecord?: () => void }) {
+export function SampleLecture({ source, onClose, onRecord, recordLabel = 'Record a lecture' }: { source: string; onClose: () => void; onRecord?: () => void; recordLabel?: string }) {
   const [t, setT] = useState(0)
   const startRef = useRef(0)
   const listRef = useRef<HTMLDivElement | null>(null)
@@ -63,6 +63,13 @@ export function SampleLecture({ source, onClose, onRecord }: { source: string; o
 
   const skip = () => { startRef.current = Date.now() - NOTES_AT * 1000; setT(NOTES_AT); capture('sample_lecture_skipped', { source }) }
   const close = () => { capture('sample_lecture_closed', { source, seconds: Math.round(t) }); onClose() }
+  const closeRef = useRef(close)
+  useEffect(() => { closeRef.current = close })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   return (
     <div className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center sm:px-4 bg-black/30" style={{ backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }} role="dialog" aria-modal="true" aria-label="Sample lecture">
@@ -134,8 +141,8 @@ export function SampleLecture({ source, onClose, onRecord }: { source: string; o
                 Close
               </button>
               {onRecord && (
-                <button onClick={() => { capture('sample_lecture_record_clicked', { source }); onRecord() }} className="flex-1 py-3 rounded-2xl bg-brand-600 hover:brightness-110 text-white text-[14px] font-semibold active:scale-[0.97] transition-[filter,transform] duration-150">
-                  Record a lecture
+                <button onClick={() => { capture('sample_lecture_record_clicked', { source }); onRecord() }} className="flex-[2] px-3 py-3 rounded-2xl bg-brand-600 hover:brightness-110 text-white text-[14px] font-semibold active:scale-[0.97] transition-[filter,transform] duration-150">
+                  {recordLabel}
                 </button>
               )}
             </>
