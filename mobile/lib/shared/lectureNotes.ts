@@ -257,7 +257,7 @@ export function reminders(transcript: string | null, max = 8): string[] {
   return out
 }
 
-export function notesAsText(title: string, sections: NotesSection[], remind: string[]): string {
+export function notesAsText(title: string, sections: NotesSection[], remind: string[], edited = false): string {
   const lines = [title, '']
   for (const s of sections) {
     if (s.heading) lines.push(s.heading)
@@ -265,6 +265,6 @@ export function notesAsText(title: string, sections: NotesSection[], remind: str
     lines.push('')
   }
   if (remind.length) lines.push('Dates and reminders, in the lecturer’s words', ...remind.map(r => `- ${r}`), '')
-  lines.push('Made automatically from the transcript. Check anything important against your lecture.')
+  lines.push(`Made automatically from the transcript${edited ? ', then changed by the student' : ''}. Check anything important against your lecture.`)
   return lines.join('\n')
 }

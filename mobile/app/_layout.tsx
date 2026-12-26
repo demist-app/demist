@@ -57,6 +57,11 @@ function Gate() {
           <Stack.Screen name="pro" options={{ presentation: 'modal' }} />
           {/* Opened from the profile button on every tab (it was a tab). */}
           <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="dates" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="timetable" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="captions" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="again" />
+          <Stack.Screen name="exam" />
         </Stack.Protected>
       </Stack>
     </>

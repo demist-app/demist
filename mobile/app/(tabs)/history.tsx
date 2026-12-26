@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { supabase } from '../../lib/supabase'
 import { useAccount } from '../../lib/account'
 import { usePrefs } from '../../lib/prefs'
+import { SearchLectures } from '../../components/SearchLectures'
+import { Link } from '../../components/bits'
 import { Card, Empty, Loading, ProfileButton, T, Title } from '../../components/ui'
 import { ChevronIcon } from '../../components/icons'
 import { lectureTitle, minutes } from '../../lib/format'
@@ -33,6 +35,7 @@ export default function History() {
   const { c } = usePrefs()
   const [rows, setRows] = useState<SessionRow[] | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [searching, setSearching] = useState(false)
 
   const load = useCallback(async () => {
     const uid = session?.user.id
@@ -57,7 +60,9 @@ export default function History() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>
       <FlatList
-        data={rows.reduce<Item[]>((out, s) => {
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        data={searching ? [] : rows.reduce<Item[]>((out, s) => {
           const label = bucket(s.started_at)
           const last = [...out].reverse().find(i => i.kind === 'head') as { label: string } | undefined
           if (last?.label !== label) out.push({ kind: 'head', label })
@@ -72,9 +77,12 @@ export default function History() {
             {/* Plain statement, no upgrade prompt: the iOS app does not sell
                 anything (App Store 3.1.3(b)). Older lectures are not deleted. */}
             <Title right={<ProfileButton />} sub={limits.historyDays != null ? `Showing the last ${limits.historyDays} days.` : undefined}>Lectures</Title>
+            {/* Also when recent ones are none: older lectures can still match. */}
+            <SearchLectures version={rows.map(r => `${r.id}${r.name ?? ''}`).join('|')} onActive={setSearching} />
+            {searching ? null : <Link label="Add captions from a recorded lecture" onPress={() => router.push('/captions')} />}
           </View>
         }
-        ListEmptyComponent={<Empty title="No lectures yet" body="Your recordings will be listed here, with their words and summaries." action={{ label: 'Record a lecture', onPress: () => router.navigate('/') }} />}
+        ListEmptyComponent={searching ? null : <Empty title="No lectures yet" body="Your recordings will be listed here, with their words and summaries." action={{ label: 'Record a lecture', onPress: () => router.navigate('/') }} />}
         renderItem={({ item }) => {
           if (item.kind === 'head') return <View accessibilityRole="header" style={{ marginTop: 14, marginLeft: 4 }}><T size={13} weight={600} tone="muted">{item.label}</T></View>
           const s = item.s

@@ -27,6 +27,7 @@ import { capture, reportWriteFailure, reportError } from './analytics'
 import { detectTerms, splitSentences, type DetectState, type DetectedTerm } from './detect'
 import { analyzer, analyzerReady, type SpeechEngine } from './speech'
 import { autoNotes } from './notes'
+import { recordingName } from './shared/classNow'
 import { MicMeter, type MicReport } from './micMeter'
 
 export type RecStatus = 'idle' | 'starting' | 'recording' | 'stopping'
@@ -394,6 +395,8 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     for (let attempt = 1; attempt <= 3; attempt++) {
       const { data, error } = await supabase.from('sessions').insert({
         user_id: uid,
+        // The class it belongs to, when the timetable has it on now.
+        name: recordingName(subjectFor() ?? ''),
         subject: subjectFor(),
         year_of_study: profileRef.current?.year_of_study ?? null,
         capture_mode: 'microphone',

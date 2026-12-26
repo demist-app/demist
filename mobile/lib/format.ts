@@ -35,3 +35,21 @@ export function clockFromMs(ms: number) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`
 }
+
+// The words around a marked moment, as web/components/LostMoments.tsx.
+const BEFORE_CHARS = 420
+const AFTER_CHARS = 260
+export function excerpt(text: string, offset: number): string | null {
+  if (!text) return null
+  const at = Math.min(offset, text.length)
+  let start = Math.max(0, at - BEFORE_CHARS)
+  let end = Math.min(text.length, at + AFTER_CHARS)
+  if (start > 0) { const sp = text.indexOf(' ', start); if (sp !== -1 && sp < at) start = sp + 1 }
+  if (end < text.length) { const sp = text.lastIndexOf(' ', end); if (sp > at) end = sp }
+  const body = text.slice(start, end).trim()
+  if (!body) return null
+  return `${start > 0 ? '… ' : ''}${body}${end < text.length ? ' …' : ''}`
+}
+
+/** "Mon 4 Jan" */
+export const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })

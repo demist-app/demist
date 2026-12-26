@@ -1,12 +1,12 @@
 // Who is signed in, their profile, and whether they have Pro, through the same
 // rule the web uses. Pro can be bought in the app through Apple (app/pro.tsx,
 // lib/purchases.ts); one bought on the web or Windows shows up here too.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { identify, resetAnalytics } from './analytics'
 import { startPurchases, stopPurchases } from './purchases'
-import { resolveEntitlement, LIMITS, type Entitlement, type SubscriptionRow } from './shared/entitlementRules'
+import { resolveEntitlement, limitsFor, type LIMITS, type Entitlement, type SubscriptionRow } from './shared/entitlementRules'
 
 export interface Profile {
   id: string
@@ -88,9 +88,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     setProfile(null)
   }, [])
 
+  // By sign-up date, as on the web and the server: free keeps lectures open
+  // for 3 days on accounts made since 2 December 2026, 7 before that.
+  const limits = useMemo(() => limitsFor(entitlement.plan, session?.user.created_at ?? null), [entitlement.plan, session?.user.created_at])
+
   return (
     <AccountContext.Provider value={{
-      session, profile, profileLoaded, entitlement, limits: LIMITS[entitlement.plan], refreshProfile, signOut, showStorePro,
+      session, profile, profileLoaded, entitlement, limits, refreshProfile, signOut, showStorePro,
     }}>
       {children}
     </AccountContext.Provider>

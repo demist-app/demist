@@ -214,7 +214,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
     // making a wrapped row of chips look loose.
     <Pressable onPress={() => { haptic.tap(); onPress() }} hitSlop={4} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={label}
       style={{
-        paddingHorizontal: 14, minHeight: 36, justifyContent: 'center', borderRadius: 999,
+        paddingHorizontal: 14, paddingVertical: 7, minHeight: 36, justifyContent: 'center', borderRadius: 999,
         backgroundColor: selected ? c.accentSolid : c.surface2,
         borderWidth: c.dark && !selected ? 1 : 0, borderColor: c.border,
       }}>

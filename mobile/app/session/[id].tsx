@@ -1,17 +1,28 @@
-// One lecture: summary, the moments marked "I'm lost" (with the words around
-// them, as web/components/LostMoments.tsx), the words explained, and the
-// transcript where consent allowed it to be saved.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Alert, Modal, Pressable, Text, View } from 'react-native'
+// One lecture in five parts, as web/app/(app)/history/[id]: Notes, Ask, Quiz,
+// Words and Transcript. Notes holds the summary, the moments marked "I'm lost" (with the words
+// around them). The transcript is there only where consent allowed it.
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { supabase } from '../../lib/supabase'
 import { usePrefs } from '../../lib/prefs'
-import { reportWriteFailure } from '../../lib/analytics'
-import { lectureTitle, minutes, clockFromMs, paragraphs } from '../../lib/format'
+import { capture, reportWriteFailure } from '../../lib/analytics'
+import { useAccount } from '../../lib/account'
+import { markOpened } from '../../lib/studyPlan'
+import { seePro } from '../../lib/studyTools'
+import { notesState, subscribeNotes } from '../../lib/notes'
+import { lectureTitle, minutes, clockFromMs, excerpt, paragraphs } from '../../lib/format'
 import { radius } from '../../lib/theme'
-import { Button, Card, Loading, ReadAloud, Screen, SectionLabel, T, Input, ListGroup, ListRow, haptic } from '../../components/ui'
+import { Button, Card, Chip, Loading, ReadAloud, Screen, SectionLabel, T, Input, ListGroup, ListRow, haptic } from '../../components/ui'
 import { BackIcon, CloseIcon } from '../../components/icons'
 import { LectureNotes } from '../../components/LectureNotes'
+import { Ask } from '../../components/lecture/Ask'
+import { Quiz } from '../../components/lecture/Quiz'
+
+type Tab = 'notes' | 'ask' | 'quiz' | 'words' | 'transcript'
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'notes', label: 'Notes' }, { key: 'ask', label: 'Ask' }, { key: 'quiz', label: 'Quiz' }, { key: 'words', label: 'Words' }, { key: 'transcript', label: 'Transcript' },
+]
 
 interface Lecture {
   id: string; name: string | null; subject: string | null; started_at: string; ended_at: string | null
@@ -20,22 +31,8 @@ interface Lecture {
 interface Term { id: string; term: string; definition: string; created_at: string }
 interface Mark { at_ms: number; transcript_offset: number }
 
-const BEFORE_CHARS = 420
-const AFTER_CHARS = 260
 const TERM_WINDOW_BEFORE_MS = 3 * 60_000
 const TERM_WINDOW_AFTER_MS = 2 * 60_000
-
-function excerpt(text: string, offset: number): string | null {
-  if (!text) return null
-  const at = Math.min(offset, text.length)
-  let start = Math.max(0, at - BEFORE_CHARS)
-  let end = Math.min(text.length, at + AFTER_CHARS)
-  if (start > 0) { const sp = text.indexOf(' ', start); if (sp !== -1 && sp < at) start = sp + 1 }
-  if (end < text.length) { const sp = text.lastIndexOf(' ', end); if (sp > at) end = sp }
-  const body = text.slice(start, end).trim()
-  if (!body) return null
-  return `${start > 0 ? '… ' : ''}${body}${end < text.length ? ' …' : ''}`
-}
 
 const escapeRe = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -62,7 +59,14 @@ function withExplainedWords(p: string, matcher: RegExp | null, byWord: Map<strin
 }
 
 export default function LectureScreen() {
-  const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>()
+  const { id, fresh, tab: wanted } = useLocalSearchParams<{ id: string; fresh?: string; tab?: string }>()
+  const { limits, profileLoaded } = useAccount()
+  const [tab, setTab] = useState<Tab>(TABS.some(t => t.key === wanted) ? wanted as Tab : 'notes')
+  // Parts stay in place once opened, so an answer on its way is not lost by
+  // looking at the notes meanwhile.
+  const [visited, setVisited] = useState<Set<Tab>>(() => new Set([tab]))
+  const show = (t: Tab) => { capture('lecture_tab_opened', { tab: t, platform: 'ios' }); setTab(t); setVisited(v => new Set([...v, t])) }
+  const made = useSyncExternalStore(subscribeNotes, () => notesState(id))
   const { c, font, size, prefs } = usePrefs()
   const [lecture, setLecture] = useState<Lecture | null>(null)
   const [terms, setTerms] = useState<Term[]>([])
@@ -92,7 +96,7 @@ export default function LectureScreen() {
     setMarks((m as Mark[]) ?? [])
   }, [id])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { void load(); void markOpened(id) }, [load, id])
 
   // The summary is written a few seconds after a recording stops. Look again
   // a couple of times rather than showing an empty space forever.
@@ -110,7 +114,11 @@ export default function LectureScreen() {
       </Screen>
     )
   }
-  if (!lecture) return <Loading />
+  if (!lecture || !profileLoaded) return <Loading />
+
+  // Older than the plan opens. Nothing is deleted, and words stay free.
+  const locked = limits.historyDays != null && Date.parse(lecture.started_at) < Date.now() - limits.historyDays * 86_400_000
+  const hasNotes = !!lecture.summary || made.status === 'done'
 
   const t0 = new Date(lecture.started_at).getTime()
   const mins = minutes(lecture)
@@ -165,6 +173,21 @@ export default function LectureScreen() {
         ))}
       </View>
 
+      {locked ? (
+        <>
+          <Card style={{ marginTop: 24, padding: 20, gap: 12 }}>
+            <T size={17} weight={700}>This lecture is older than your free plan opens</T>
+            <T tone="muted">Free opens the last {limits.historyDays} days. Nothing has been deleted, and Pro opens every lecture. Its words are still in your glossary.</T>
+            <Button label="See Pro" onPress={() => seePro('lecture_locked')} />
+          </Card>
+        </>
+      ) : (
+        <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginTop: 18, marginHorizontal: -20, flexGrow: 0 }}
+            contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 4 }} accessibilityRole="tablist" accessibilityLabel="Parts of this lecture">
+            {TABS.map(t => <Chip key={t.key} label={t.label} selected={tab === t.key} onPress={() => show(t.key)} />)}
+          </ScrollView>
+          <View style={{ display: tab === 'notes' ? 'flex' : 'none' }}>
       <SectionLabel>Summary</SectionLabel>
       {lecture.synopsis ? (
         <Card>
@@ -214,10 +237,21 @@ export default function LectureScreen() {
         </>
       )}
 
+          </View>
+          {visited.has('ask') ? (
+            <View style={{ display: tab === 'ask' ? 'flex' : 'none' }}>
+              {lecture.transcript ? <Ask sessionId={lecture.id} /> : <T tone="muted" style={{ marginTop: 20 }}>The transcript for this lecture was not saved, so there is nothing to ask.</T>}
+            </View>
+          ) : null}
+          {visited.has('quiz') ? (
+            <View style={{ display: tab === 'quiz' ? 'flex' : 'none' }}>
+              {hasNotes ? <Quiz sessionId={lecture.id} /> : <T tone="muted" style={{ marginTop: 20 }}>A quiz is made from the lecture’s notes. Make them first, on the Notes tab.</T>}
+            </View>
+          ) : null}
+          <View style={{ display: tab === 'words' ? 'flex' : 'none' }}>
       {terms.length > 0 && (
         <>
-          <SectionLabel>Words from this lecture</SectionLabel>
-          <ListGroup>
+          <ListGroup style={{ marginTop: 20 }}>
             {terms.map(t => (
               <View key={t.id} style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
                 <View style={{ flex: 1 }}>
@@ -230,10 +264,11 @@ export default function LectureScreen() {
           </ListGroup>
         </>
       )}
-
-      <SectionLabel>Transcript</SectionLabel>
+      {!terms.length ? <T tone="muted" style={{ marginTop: 20 }}>No new words came up in this lecture.</T> : null}
+          </View>
+          <View style={{ display: tab === 'transcript' ? 'flex' : 'none' }}>
       {lecture.transcript ? (
-        <>
+        <View style={{ marginTop: 20 }}>
           <Card style={{ gap: 14 }}>
             {(showTranscript ? paras : paras.slice(0, 2)).map((p, i) => (
               <T key={i} size={16}>
@@ -245,11 +280,15 @@ export default function LectureScreen() {
           {paras.length > 2 ? (
             <Button kind="quiet" label={showTranscript ? 'Show less' : 'Show the whole transcript'} onPress={() => setShowTranscript(s => !s)} />
           ) : null}
-        </>
+        </View>
       ) : (
-        <T tone="muted">
+        <T tone="muted" style={{ marginTop: 20 }}>
           Not saved. Transcripts are kept when your lecturer has said yes to recording this module, or when you have told us about a support need. You can add either in Settings.
         </T>
+      )}
+
+          </View>
+        </>
       )}
 
       <ListGroup style={{ marginTop: 32 }}>

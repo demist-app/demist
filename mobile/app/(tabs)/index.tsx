@@ -12,6 +12,8 @@ import { clockFromMs, paragraphs } from '../../lib/format'
 import { CheckIcon, ChevronIcon, CloseIcon, FlagIcon, MicIcon, StopIcon } from '../../components/icons'
 import { supabase } from '../../lib/supabase'
 import { capture, reportWriteFailure } from '../../lib/analytics'
+import { noteSubjectChoice } from '../../lib/shared/classNow'
+import { HomeCards } from '../../components/home/HomeCards'
 
 function greeting(d = new Date()) {
   const h = d.getHours()
@@ -77,6 +79,7 @@ export default function Record() {
   const [permSaving, setPermSaving] = useState(false)
   const [permError, setPermError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
+  const [typing, setTyping] = useState(false)
   const pressStart = async () => {
     const need = profile?.support_need
     if (need && need !== 'none') { void rec.start(); return }
@@ -163,7 +166,8 @@ export default function Record() {
                 <T weight={500} style={{ width: 70 }}>Module</T>
                 <Input
                   value={rec.subject}
-                  onChangeText={rec.setSubject}
+                  onChangeText={v => { noteSubjectChoice(); rec.setSubject(v) }}
+                  onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
                   placeholder="e.g. Cell Biology"
                   style={{ flex: 1, paddingVertical: 14, color: c.fg, fontSize: size(16), fontFamily: font(400), textAlign: 'right' }}
                   returnKeyType="done"
@@ -174,6 +178,8 @@ export default function Record() {
               <ListRow title="Lecture language" detail={langLabel} onPress={() => { haptic.tap(); setLangOpen(true) }}
                 accessibilityHint="Changes the language the lecture is written down in" />
             </ListGroup>
+
+            <HomeCards busy={busy || typing || askPermission || langOpen} subject={rec.subject} setSubject={rec.setSubject} />
 
             <Modal visible={langOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setLangOpen(false)}>
               <View style={{ flex: 1, backgroundColor: c.bg, padding: 20 }}>
