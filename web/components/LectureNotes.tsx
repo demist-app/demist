@@ -15,11 +15,11 @@ import { groundedNotes, notesAsText, parseNotes, reminders, NOTES_MIN_CHARS } fr
 import { freeNotesLeft, makeNotes, notesEngine, notesState, subscribeNotes, type NotesFailure } from '@/lib/makeNotes'
 import { LIMITS } from '@/lib/entitlements'
 import { useFeature } from '@/lib/useFeature'
+import { useStudyTool } from '@/lib/useStudyTool'
 import { useNoteEdits } from '@/lib/useNoteEdits'
 import { tidy } from '@/lib/noteEdits'
 import { makeSourceFinder, type NoteSource } from '@/lib/noteSource'
 import { printNotes, saveAsWord, withDateAndWords } from '@/lib/saveNotes'
-import { isElectronNative } from '@/lib/electronNative'
 import { groupError } from '@/lib/groups'
 import { AddToGroup } from '@/components/AddToGroup'
 import { AskAge } from '@/components/AskAge'
@@ -49,7 +49,7 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
   const [askAge, setAskAge] = useState(false)
   const [takenDown, setTakenDown] = useState(false)
   const editOn = useFeature('edit_notes'), saveOn = useFeature('save_notes')
-  const sourceOn = useFeature('note_source'), simplerOn = useFeature('simpler')
+  const sourceOn = useFeature('note_source'), simplerOn = useStudyTool('simpler')
   const { state: edits, store } = useNoteEdits(sessionId, editOn)
   const [editing, setEditing] = useState(false)
   const [other, setOther] = useState(false)            // a shorter or translated version is showing
@@ -225,7 +225,6 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
     const ready = edits.phase === 'ready'
     const conflict = edits.status === 'conflict'
     const trouble = conflict || edits.status === 'failed' || edits.status === 'too_long'
-    const native = isElectronNative()
     const canShare = shown.some(s => s.points.length > 0)
     const done = <button onClick={doneEditing} disabled={closing} className="min-h-10 px-4 rounded-xl bg-brand-600 hover:brightness-110 text-white text-[13px] font-semibold disabled:opacity-50 transition-[filter]">{closing ? 'Saving…' : 'Done'}</button>
 
@@ -325,7 +324,7 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
               {s.heading && <p className="text-[calc(0.9375rem*var(--df-scale))] font-semibold dark:text-white/90 text-gray-900 mb-1">{s.heading}</p>}
               <ul className="space-y-1.5 list-disc pl-5 marker:text-brand-500/60">
                 {s.points.map((p, j) => (
-                  <NotePoint key={`${j}:${p}`} sessionId={sessionId} point={p} source={sourceOn && transcript && madePoints.has(p) ? () => findSource(p) : null} extras={simplerOn && !native} />
+                  <NotePoint key={`${j}:${p}`} sessionId={sessionId} point={p} source={sourceOn && transcript && madePoints.has(p) ? () => findSource(p) : null} extras={simplerOn} />
                 ))}
               </ul>
             </div>

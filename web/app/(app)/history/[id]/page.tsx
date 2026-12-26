@@ -8,9 +8,8 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
 import { useEntitlements } from '@/lib/entitlements'
-import { isElectronNative } from '@/lib/electronNative'
 import { markOpened } from '@/lib/studyPlan'
-import { useFeature } from '@/lib/useFeature'
+import { useStudyTool } from '@/lib/useStudyTool'
 import { LectureNotes } from '@/components/LectureNotes'
 import { ListenBack } from '@/components/ListenBack'
 import { LostMoments } from '@/components/LostMoments'
@@ -32,9 +31,7 @@ export default function LecturePage() {
   const router = useRouter()
   const params = useSearchParams()
   const { limits, loaded } = useEntitlements()
-  // Both need our server's model, and in the Windows app lectures never leave the computer.
-  const native = isElectronNative()
-  const askOn = useFeature('ask') && !native, quizOn = useFeature('note_quiz') && !native
+  const askOn = useStudyTool('ask'), quizOn = useStudyTool('note_quiz')
   const [lecture, setLecture] = useState<Lecture | null>(null)
   const [words, setWords] = useState<Word[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading')

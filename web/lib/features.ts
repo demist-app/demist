@@ -26,6 +26,11 @@ export const FEATURES = {
   search: 'on',            // across every lecture
   weak_spots: 'on',
   exam_sheet: 'on',
+  // The six above that need our server's model (ask, note_quiz, note_lengths,
+  // notes_language, simpler, exam_sheet), inside the Windows app too. They send
+  // lecture text off the computer, so the app asks first (lib/serverAgreement.ts)
+  // and the privacy policy says so once this is 'on'.
+  desktop_study_tools: 'internal',
   deadlines: 'on',
   timetable: 'on',
   pick_up: 'on',           // Home: where you left off, and the recap

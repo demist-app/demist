@@ -1,8 +1,7 @@
 'use client'
 
 // Places inside a lecture's notes (components/LectureNotes.tsx) for the study
-// tools. Each returns nothing when its switches are off or in the Windows app,
-// and asks the server for nothing until a button is pressed.
+// tools. Each returns nothing when its switches are off, and asks the server for nothing until a button is pressed.
 import { useEffect, useMemo, useState } from 'react'
 import type { NotesSection } from '@/lib/lectureNotes'
 import { createClient } from '@/lib/supabase'

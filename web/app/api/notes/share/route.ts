@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
+import { requestUser } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabaseAdmin'
 import { captureServer } from '@/lib/serverCapture'
 import { groundedNotes, parseNotes, reminders } from '@/lib/lectureNotes'
@@ -31,8 +31,7 @@ export async function POST(req: NextRequest) {
   const sessionId = await sessionIdFrom(req)
   if (!sessionId) return NextResponse.json({ error: 'bad_session' }, { status: 400 })
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user } = await requestUser(req)
   if (!user) return NextResponse.json({ error: 'signed_out' }, { status: 401 })
 
   const admin = createAdminClient()
@@ -82,8 +81,7 @@ export async function DELETE(req: NextRequest) {
   const sessionId = await sessionIdFrom(req)
   if (!sessionId) return NextResponse.json({ error: 'bad_session' }, { status: 400 })
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { user } = await requestUser(req)
   if (!user) return NextResponse.json({ error: 'signed_out' }, { status: 401 })
 
   const { error } = await createAdminClient().from('shared_notes').delete().eq('session_id', sessionId).eq('user_id', user.id).is('hidden_at', null)

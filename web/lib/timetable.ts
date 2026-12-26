@@ -86,7 +86,7 @@ function offsetAt(moment: number, iana: string): number {
 function readOffset(moment: number, iana: string): number {
   const p: Record<string, number> = {}
   for (const x of format(iana)!.formatToParts(moment)) p[x.type] = Number(x.value)
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(moment / 1000) * 1000
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - Math.floor(moment / 1000) * 1000
 }
 
 const nthDay = (y: number, month: number, day: number, nth: number): number => {

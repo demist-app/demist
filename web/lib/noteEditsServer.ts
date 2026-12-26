@@ -1,4 +1,4 @@
-import type { createClient } from '@/lib/supabase-server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { featureAllowed, FEATURES, type FeatureState } from '@/lib/features'
 import type { NotesSection } from '@/lib/lectureNotes'
 import { readEdit } from '@/lib/noteEdits'
@@ -8,7 +8,7 @@ import { readEdit } from '@/lib/noteEdits'
 // original. Read as the student (owner-only by row level security; the service
 // role has no grant on this table). null: no changes, use the original.
 // A heading with nothing under it is left out, as those readers expect points.
-export async function editedSections(supabase: Awaited<ReturnType<typeof createClient>>, sessionId: string, userId: string): Promise<{ sections: NotesSection[] | null; failed: boolean }> {
+export async function editedSections(supabase: SupabaseClient, sessionId: string, userId: string): Promise<{ sections: NotesSection[] | null; failed: boolean }> {
   if ((FEATURES.edit_notes as FeatureState) === 'off') return { sections: null, failed: false }
   const [p, e] = await Promise.all([
     supabase.from('profiles').select('is_internal').eq('id', userId).maybeSingle(),

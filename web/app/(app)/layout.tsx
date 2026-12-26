@@ -7,6 +7,7 @@ import { AppNav } from '@/components/AppNav'
 import { InstallPrompt } from '@/components/InstallPrompt'
 import { AgeCheck } from '@/components/AgeCheck'
 import { CopyReturn } from '@/components/CopyReturn'
+import { ServerAgreement } from '@/components/ServerAgreement'
 import { GroupReturn } from '@/components/GroupReturn'
 import { NativeTranslateProvider, useNativeTranslate } from '@/lib/useNativeTranslate'
 import { RecordingSessionProvider } from '@/lib/recordingSession'
@@ -85,6 +86,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <AgeCheck />
         <CopyReturn />
         <GroupReturn />
+        <ServerAgreement />
 
         {/* Content */}
         <div className="sm:pt-14">

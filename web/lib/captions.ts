@@ -21,21 +21,37 @@ interface Cue { start: number; end: number; lines: string[] }
 // ── Reading the bytes ────────────────────────────────────────────────────────
 
 const CP1252 = [...'€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ']
+// By hand, as the iPhone's own decoder only knows UTF-8.
+const CHUNK = 8192
+function utf16(bytes: Uint8Array, start: number, big: boolean): string {
+  let out = ''
+  const codes: number[] = []
+  for (let i = start; i + 1 < bytes.length; i += 2) {
+    codes.push(big ? (bytes[i] << 8) | bytes[i + 1] : (bytes[i + 1] << 8) | bytes[i])
+    if (codes.length === CHUNK) { out += String.fromCharCode(...codes); codes.length = 0 }
+  }
+  return out + String.fromCharCode(...codes)
+}
+function cp1252(bytes: Uint8Array): string {
+  let out = ''
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    let part = ''
+    for (const b of bytes.subarray(i, i + CHUNK)) part += b >= 0x80 && b <= 0x9f ? CP1252[b - 0x80] : String.fromCharCode(b)
+    out += part
+  }
+  return out
+}
 export function decodeText(bytes: Uint8Array): string {
-  const as = (label: string) => new TextDecoder(label).decode(bytes)
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return as('utf-16le')
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return as('utf-16be')
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return utf16(bytes, 2, false)
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return utf16(bytes, 2, true)
   // UTF-16 without its marker: nearly every other byte of ordinary text is 0.
   const n = Math.min(bytes.length, 2000)
   let even = 0, odd = 0
   for (let i = 0; i < n; i++) if (bytes[i] === 0) { if (i % 2) odd++; else even++ }
-  if (n >= 8 && odd > n * 0.3 && even < n * 0.05) return as('utf-16le')
-  if (n >= 8 && even > n * 0.3 && odd < n * 0.05) return as('utf-16be')
+  if (n >= 8 && odd > n * 0.3 && even < n * 0.05) return utf16(bytes, 0, false)
+  if (n >= 8 && even > n * 0.3 && odd < n * 0.05) return utf16(bytes, 0, true)
   // Older Windows programs save plain Western text that is not valid UTF-8.
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch {
-    // Some runtimes read windows-1252 as latin1 and lose the curly quotes.
-    return as('windows-1252').replace(/[\u0080-\u009f]/g, c => CP1252[c.charCodeAt(0) - 0x80] ?? '')
-  }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch { return cp1252(bytes) }
 }
 
 const looksBinary = (s: string) => {
