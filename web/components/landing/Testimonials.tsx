@@ -70,6 +70,7 @@ export function Testimonials({ reviews, compact = false, title = 'What students 
             )}
           </div>
         )}
+        <p lang="en" className={`text-[14px] mt-3 ${compact ? '' : 'text-center'}`} style={{ color: 'var(--fg-muted)' }}>Used Demist? <a href="/review" className="inline-block py-2 underline underline-offset-4">Leave a review</a></p>
       </div>
     </section>
   )

@@ -150,6 +150,16 @@ const JUNK_NOTE_HTML = P(
 )
 const JUNK_NOTE_TEXT = 'Add hello@demist.app to your contacts now, so the next one doesn’t end up in spam.'
 
+/** To the owner. Says nothing of what was written: it has not been read yet. */
+export function newReviewEmail() {
+  const url = 'https://www.demist.app/admin/reviews'
+  return {
+    subject: 'A new Demist review is waiting',
+    html: shell(H('Someone has left a review') + P('It is not on the website yet. Read it, then approve or delete it.') + button(url, 'Read it'), 'It is waiting for you to approve.'),
+    text: `Someone has left a review. It is not on the website yet. Read it, then approve or delete it: ${url}`,
+  }
+}
+
 export function verificationEmail(confirmUrl: string) {
   return {
     subject: 'Confirm your place on the Demist Pro waitlist',

@@ -31,6 +31,24 @@ export async function saveReview(_: Result | null, form: FormData): Promise<Resu
   }
 }
 
+/** Puts a review someone sent in on the website, exactly as they wrote it. */
+export async function approveReview(id: string): Promise<Result> {
+  try {
+    const admin = await adminOnly()
+    if (!admin) return say(false, 'You are signed out.')
+    const { data, error } = await admin.from('testimonials').update({ pending: false, shown: true }).eq('id', id).eq('pending', true).select('id')
+    if (error || !data?.length) {
+      console.error('reviews: approve', error?.code, error?.message)
+      return say(false, 'It was not approved. Reload the page and try again.')
+    }
+    revalidatePath('/', 'layout')
+    return say(true, 'Approved. It is on the website.')
+  } catch (e) {
+    console.error('reviews: approve', (e as Error).message)
+    return say(false, 'It was not approved. Try again.')
+  }
+}
+
 export async function deleteReview(id: string): Promise<Result> {
   try {
     const admin = await adminOnly()

@@ -1,8 +1,8 @@
 import { cache } from 'react'
 import { createAdminClient } from '@/lib/supabaseAdmin'
 
-// What students have said about Demist (migration 055), added at
-// /admin/reviews. Server only.
+// What students have said about Demist (migrations 055 and 056): sent in at
+// /review and approved, or added, at /admin/reviews. Server only.
 //
 // Real quotes only, word for word, from people who agreed to be shown here.
 // Never written, tidied into something they did not say, or filled in as a

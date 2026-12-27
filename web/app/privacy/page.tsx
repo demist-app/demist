@@ -169,6 +169,13 @@ export default function Privacy() {
           </section>
 
           <section>
+            <h2 className="text-[17px] font-semibold mb-3">Reviews</h2>
+            <p className="dark:text-gray-400 text-gray-700">
+              If you send us a review, we store what you wrote, the name and course you gave, and whether you were signed in, but not which account is yours. We read it first, and if we approve it, it is shown publicly on our website. Reviews are not linked to your account, so they are not deleted with it. Email us at any time and we will remove yours. To stop spam we keep a one-way mark of your internet address for about a day, never the address itself.
+            </p>
+          </section>
+
+          <section>
             <h2 className="text-[17px] font-semibold mb-3">Data sharing</h2>
             <p className="dark:text-gray-400 text-gray-700">
               We do not sell, rent, or share your personal data with any third party outside of the services listed above, except where the law requires it or someone is at risk, as described above.
