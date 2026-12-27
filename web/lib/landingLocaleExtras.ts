@@ -22,6 +22,8 @@ export interface LandingExtras {
   /** `browser` and `note` are left out: they are `cta` and `ctaNote`. */
   device: Omit<DeviceLabels, 'browser' | 'note'>
   sampleButton: string
+  /** Heading over the students' quotes. */
+  students: string
   sample: SampleCopy
   /** `note` says which lectures the apps understand. */
   pricing: PricingCopy & { note: string }
@@ -38,6 +40,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       appNote: 'Gratuit, sans carte bancaire.',
     },
     sampleButton: 'Voir un exemple de 30 secondes',
+    students: 'Ce que disent les étudiants.',
     sample: {
       label: 'Exemple de cours',
       whileTitle: 'Pendant que l’enseignant parle',
@@ -101,6 +104,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       appNote: 'Gratis y sin tarjeta.',
     },
     sampleButton: 'Ver un ejemplo de 30 segundos',
+    students: 'Lo que dicen los estudiantes.',
     sample: {
       label: 'Clase de ejemplo',
       whileTitle: 'Mientras habla el profesor',
@@ -164,6 +168,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       appNote: 'Gratis e senza carta.',
     },
     sampleButton: 'Guarda un esempio di 30 secondi',
+    students: 'Cosa dicono gli studenti.',
     sample: {
       label: 'Lezione di esempio',
       whileTitle: 'Mentre il docente parla',
@@ -227,6 +232,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       appNote: 'Kostenlos und ohne Kreditkarte.',
     },
     sampleButton: 'Beispiel ansehen (30 Sekunden)',
+    students: 'Was Studierende sagen.',
     sample: {
       label: 'Beispielvorlesung',
       whileTitle: 'Während die Lehrperson spricht',
@@ -290,6 +296,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       appNote: 'Grátis e sem cartão.',
     },
     sampleButton: 'Ver um exemplo de 30 segundos',
+    students: 'O que dizem os estudantes.',
     sample: {
       label: 'Aula de exemplo',
       whileTitle: 'Enquanto o professor fala',
@@ -353,6 +360,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       appNote: 'Gratis en zonder betaalkaart.',
     },
     sampleButton: 'Bekijk een voorbeeld van 30 seconden',
+    students: 'Wat studenten zeggen.',
     sample: {
       label: 'Voorbeeldcollege',
       whileTitle: 'Terwijl de docent praat',
@@ -416,6 +424,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       appNote: 'Za darmo i bez karty.',
     },
     sampleButton: 'Zobacz 30-sekundowy przykład',
+    students: 'Co mówią studenci.',
     sample: {
       label: 'Przykładowy wykład',
       whileTitle: 'Gdy wykładowca mówi',
@@ -479,6 +488,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       appNote: 'Δωρεάν και χωρίς κάρτα.',
     },
     sampleButton: 'Δες ένα παράδειγμα 30 δευτερολέπτων',
+    students: 'Τι λένε οι φοιτητές.',
     sample: {
       label: 'Παράδειγμα διάλεξης',
       whileTitle: 'Όσο μιλάει ο διδάσκων',
@@ -542,6 +552,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       appNote: 'Ücretsiz, kart gerekmez.',
     },
     sampleButton: '30 saniyelik örneği izle',
+    students: 'Öğrenciler ne diyor?',
     sample: {
       label: 'Örnek ders',
       whileTitle: 'Hoca anlatırken',
@@ -605,6 +616,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       appNote: 'Gratuit și fără card.',
     },
     sampleButton: 'Vezi un exemplu de 30 de secunde',
+    students: 'Ce spun studenții.',
     sample: {
       label: 'Curs de exemplu',
       whileTitle: 'În timp ce profesorul vorbește',

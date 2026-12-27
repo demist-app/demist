@@ -7,6 +7,7 @@ import { PRO_PRICE_GBP, PRO_PRICE_TEXT } from '@/lib/pricing'
 import { LANGUAGE_ALTERNATES, LOCALES } from '@/lib/siteLanguage'
 import { extrasFor } from '@/lib/landingLocaleExtras'
 import { BrowserInstead, HeroButtons, LandingProvider, MainButton, SampleButton, SignInLink, StartNote } from '@/components/landing/DeviceStart'
+import { Testimonials } from '@/components/landing/Testimonials'
 import { Pricing } from '@/components/landing/Pricing'
 import { PageLanguage } from './locale-client'
 
@@ -135,6 +136,8 @@ export default async function LocalLanding({ params }: Props) {
           ))}
         </div>
       </section>
+
+      <Testimonials title={more.students} />
 
       <Pricing copy={more.pricing} />
 
