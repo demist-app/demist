@@ -2,11 +2,12 @@ import Link from 'next/link'
 import { BrowserInstead, HeroButtons, LandingProvider, MainButton, OtherPlatforms, SampleButton, StartNote } from '@/components/landing/DeviceStart'
 import { Pricing } from '@/components/landing/Pricing'
 import { Testimonials } from '@/components/landing/Testimonials'
+import { getTestimonials } from '@/lib/testimonials'
 import { NEED_PAGES, NEED_PAGES_REVIEWED, type NeedPage } from '@/lib/needPages'
 
 // Plain server-rendered HTML for the same reason as the subject pages beside
 // it: search crawlers and assistants read this without running JavaScript.
-export function NeedLanding({ page }: { page: NeedPage }) {
+export async function NeedLanding({ page }: { page: NeedPage }) {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -104,7 +105,7 @@ export function NeedLanding({ page }: { page: NeedPage }) {
             </p>
           </section>
 
-          <Testimonials compact />
+          <Testimonials reviews={await getTestimonials()} compact />
 
           <Pricing compact />
         </div>

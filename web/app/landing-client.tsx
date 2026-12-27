@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { capture } from '@/lib/analytics'
 import { FAQ as FAQS } from '@/lib/faq'
+import type { Testimonial } from '@/lib/testimonials'
 import { APP_STORE_URL, MAC_SUPPORT_URL, MS_STORE_URL } from '@/lib/links'
 import { SUBJECT_PAGES } from '@/lib/subjectPages'
 import { NEED_PAGES } from '@/lib/needPages'
@@ -64,11 +65,11 @@ const WHO: Record<string, { title: string; body: string }> = {
 const FIRST_FAQS = 6
 
 // Which app or browser each device is sent to: components/landing/DeviceStart.tsx.
-export default function LandingClient() {
-  return <LandingProvider><Home /></LandingProvider>
+export default function LandingClient({ reviews }: { reviews: Testimonial[] }) {
+  return <LandingProvider><Home reviews={reviews} /></LandingProvider>
 }
 
-function Home() {
+function Home({ reviews }: { reviews: Testimonial[] }) {
   const router = useRouter()
   const { authed, openBrowser, play } = useLanding()
   const [allFaqs, setAllFaqs] = useState(false)
@@ -174,7 +175,7 @@ function Home() {
         </ul>
       </section>
 
-      <Testimonials />
+      <Testimonials reviews={reviews} />
 
       {/* ── Who it is for ── */}
       <section id="who" className="relative z-10 px-5 sm:px-12 py-16 sm:py-20 max-w-6xl mx-auto">

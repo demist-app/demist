@@ -34,7 +34,8 @@ export function proxy(request: NextRequest) {
     pathname.startsWith('/study') ||
     pathname.startsWith('/quiz') ||
     pathname.startsWith('/leaderboard') ||
-    pathname.startsWith('/groups')
+    pathname.startsWith('/groups') ||
+    pathname.startsWith('/admin')
 
   if (!isAppRoute) return NextResponse.next()
 
@@ -70,5 +71,6 @@ export const config = {
     '/leaderboard/:path*',
     '/space/:path*',
     '/groups/:path*',
+    '/admin/:path*',
   ],
 }

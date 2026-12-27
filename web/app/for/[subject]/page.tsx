@@ -6,6 +6,7 @@ import { NEED_PAGES, getNeedPage } from '@/lib/needPages'
 import { BrowserInstead, HeroButtons, LandingProvider, MainButton, OtherPlatforms, SampleButton, StartNote } from '@/components/landing/DeviceStart'
 import { Pricing } from '@/components/landing/Pricing'
 import { Testimonials } from '@/components/landing/Testimonials'
+import { getTestimonials } from '@/lib/testimonials'
 import { NeedLanding } from './need-landing'
 
 // Statically generated at build time, one page per subject. These are
@@ -138,7 +139,7 @@ export default async function SubjectLanding(props: PageProps<'/for/[subject]'>)
             </p>
           </section>
 
-          <Testimonials compact />
+          <Testimonials reviews={await getTestimonials()} compact />
 
           <Pricing compact />
 

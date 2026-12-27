@@ -8,6 +8,7 @@ import { LANGUAGE_ALTERNATES, LOCALES } from '@/lib/siteLanguage'
 import { extrasFor } from '@/lib/landingLocaleExtras'
 import { BrowserInstead, HeroButtons, LandingProvider, MainButton, SampleButton, SignInLink, StartNote } from '@/components/landing/DeviceStart'
 import { Testimonials } from '@/components/landing/Testimonials'
+import { getTestimonials } from '@/lib/testimonials'
 import { Pricing } from '@/components/landing/Pricing'
 import { PageLanguage } from './locale-client'
 
@@ -137,7 +138,7 @@ export default async function LocalLanding({ params }: Props) {
         </div>
       </section>
 
-      <Testimonials title={more.students} />
+      <Testimonials reviews={await getTestimonials()} title={more.students} />
 
       <Pricing copy={more.pricing} />
 

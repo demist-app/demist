@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { PRO_PRICE_GBP } from '@/lib/pricing'
 import LandingClient from './landing-client'
 import { FAQ } from '@/lib/faq'
+import { getTestimonials } from '@/lib/testimonials'
 import { LANGUAGE_ALTERNATES } from '@/lib/siteLanguage'
 
 export const metadata: Metadata = {
@@ -105,14 +106,15 @@ const jsonLd = {
   ],
 }
 
-export default function Home() {
+export default async function Home() {
+  const reviews = await getTestimonials()
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
-      <LandingClient />
+      <LandingClient reviews={reviews} />
     </>
   )
 }
