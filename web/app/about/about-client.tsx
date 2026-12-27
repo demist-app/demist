@@ -56,6 +56,19 @@ export function AboutClient() {
           Demist explains unfamiliar terms the moment they&apos;re said, then turns every lecture into a personal glossary and a set of flashcards. No manual note-taking required. The core of it is free for students, with an optional paid plan that keeps your whole term&apos;s history.
         </p>
 
+        {/* The founder's own account (27 December 2026). Keep to what was said. */}
+        <section className="mb-16">
+          <h2 className="text-[13px] font-bold tracking-[0.16em] uppercase mb-6" style={{ color: 'var(--fg-faint)' }}>
+            Why I built it
+          </h2>
+          <p className="text-[16px] leading-relaxed mb-4">
+            I built Demist to help me in my own meetings and classes. Then I realised it could help in many other situations too.
+          </p>
+          <p className="text-[13px]" style={{ color: 'var(--fg-muted)' }}>
+            <span className="font-semibold" style={{ color: 'var(--fg)' }}>Shivam Chopra</span>, Technical Director
+          </p>
+        </section>
+
         <section className="mb-16">
           <h2 className="text-[13px] font-bold tracking-[0.16em] uppercase mb-6" style={{ color: 'var(--fg-faint)' }}>
             Who this helps
