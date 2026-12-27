@@ -92,6 +92,7 @@ export function noteEditStore(db: EditBackend, drafts: DraftStore, opts: { waitM
   let loading: Promise<void> | null = null
   const subs = new Set<() => void>()
 
+  const state = () => s
   const set = (p: Partial<EditState>) => { s = { ...s, ...p }; subs.forEach(f => f()) }
   const dirty = () => s.status === 'unsaved' || s.status === 'saving' || s.status === 'failed' || s.status === 'too_long'
   const stop = () => { if (timer) clearTimeout(timer); timer = null }
@@ -139,8 +140,11 @@ export function noteEditStore(db: EditBackend, drafts: DraftStore, opts: { waitM
   async function refresh() {
     if (s.phase === 'failed') return load()
     if (s.phase !== 'ready' || dirty() || s.status === 'conflict' || running) return
+    const was = base
     const { row, failed } = await db.read()
-    if (failed || dirty() || running || sameTime(row?.updated_at ?? null, base)) return
+    // On a slow connection the student may have typed and saved while this was
+    // on its way. The answer is then older than what they see: ignored.
+    if (failed || dirty() || running || state().status === 'conflict' || base !== was || sameTime(row?.updated_at ?? null, base)) return
     base = row?.updated_at ?? null
     lastSaved = row ? readEdit(row.doc) : null
     set({ sections: lastSaved, status: 'idle', version: s.version + 1 })
@@ -237,5 +241,5 @@ export function noteEditStore(db: EditBackend, drafts: DraftStore, opts: { waitM
     }
   }
 
-  return { state: () => s, subscribe: fn => { subs.add(fn); return () => { subs.delete(fn) } }, load, refresh, change, flush, revert, settle }
+  return { state, subscribe: fn => { subs.add(fn); return () => { subs.delete(fn) } }, load, refresh, change, flush, revert, settle }
 }

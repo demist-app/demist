@@ -34,6 +34,7 @@ import { ListenBack, ListenBackChip, useLectureAudioIds } from '@/components/Lis
 import { LectureNotes } from '@/components/LectureNotes'
 import { SampleLecture } from '@/components/SampleLecture'
 import { FirstRecordingGuide, firstGuideEligible } from '@/components/FirstRecordingGuide'
+import { useProOffer } from '@/lib/proOffer'
 import { LaunchProCard } from '@/components/LaunchProCard'
 import { AfterLectureInvite } from '@/components/AfterLectureInvite'
 import { FirstWeekOffer } from '@/components/FirstWeekOffer'
@@ -89,6 +90,7 @@ export default function Dashboard() {
     vizAnalyserRef, chunkPeakRef, startRecording, stopRecording, dismissTerm, pinTerm, markKnown,
     retrySessionSummarize, toggleExpandSession, lostMarks, markLost,
   } = useRecordingSession()
+  const offer = useProOffer()
 
   // Deep link into the paywall, from the Pro expiry emails:
   // /dashboard?upgrade=pro_expiry&via=email_minus7. Read once, then removed
@@ -457,7 +459,8 @@ export default function Dashboard() {
         {/* Guests only, and never mid-recording: the one moment this must not
             appear is while someone is trying to follow a lecture. */}
         {!isRecording && <GuestBackupPrompt />}
-        {!isRecording && <ProExpiryNotice onUpgrade={() => setPaywall('pro_expiry')} />}
+        {/* One Pro message at a time: an offer replaces the notice. */}
+        {!isRecording && offer === null && <ProExpiryNotice onUpgrade={() => setPaywall('pro_expiry')} />}
         {!isRecording && <div className="px-4"><FirstWeekOffer onOpen={() => setPaywall('first_week_offer')} /></div>}
         {/* Tried it, but not yet in a real lecture: most first recordings are a
             few seconds with nothing playing (components/NextLectureReminder). */}
@@ -468,7 +471,8 @@ export default function Dashboard() {
           <LaunchProCard
             key={afterLecture ? 'after' : 'launch'}
             trigger={afterLecture ? 'after_lecture' : 'launch'}
-            lastLectureAt={recentSessions[0]?.started_at ?? null}
+            offer={offer}
+            sessions={recentSessions}
             onOpen={() => setPaywall(afterLecture ? 'after_lecture_card' : 'launch_card')}
           />
         )}

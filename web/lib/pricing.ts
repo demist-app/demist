@@ -20,6 +20,9 @@ export const PRICE_CHANGE_AT = Date.UTC(2027, 1, 1, 12)
 const BEFORE = { monthly: 4.99, yearly: 19.99 }
 const AFTER = { monthly: 14.99, yearly: 99.99 }
 
+/** What the price becomes, for the emails sent before it does. */
+export const NEXT_YEARLY_TEXT = '£99.99'
+
 export const listPrice = (now = Date.now()) => now < PRICE_CHANGE_AT ? BEFORE : AFTER
 const pounds = (n: number) => `£${n.toFixed(2)}`
 

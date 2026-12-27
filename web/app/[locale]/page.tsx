@@ -5,7 +5,10 @@ import { LanguageLinks, LanguageMenu } from '@/components/LanguageMenu'
 import { LANDING } from '@/lib/landingLocales'
 import { PRO_PRICE_GBP, PRO_PRICE_TEXT } from '@/lib/pricing'
 import { LANGUAGE_ALTERNATES, LOCALES } from '@/lib/siteLanguage'
-import { PageLanguage, StartButton } from './locale-client'
+import { extrasFor } from '@/lib/landingLocaleExtras'
+import { BrowserInstead, HeroButtons, LandingProvider, MainButton, SampleButton, SignInLink, StartNote } from '@/components/landing/DeviceStart'
+import { Pricing } from '@/components/landing/Pricing'
+import { PageLanguage } from './locale-client'
 
 // The home page in other languages (copy in lib/landingLocales.ts). Anything
 // that is not one of those languages is still a 404.
@@ -31,12 +34,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-const PRIMARY = 'rounded-2xl text-white font-semibold transition-all duration-200 active:scale-[0.97] hover:brightness-[1.1] select-none'
-
 export default async function LocalLanding({ params }: Props) {
   const { locale } = await params
   const t = LANDING[locale]
-  if (!t) notFound()
+  const more = extrasFor(locale)
+  if (!t || !more) notFound()
   const faq = t.faq.map(([q, a]) => [q, a.replace('{m}', PRO_PRICE_TEXT.monthly).replace('{y}', PRO_PRICE_TEXT.yearly)])
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -63,6 +65,7 @@ export default async function LocalLanding({ params }: Props) {
   }
 
   return (
+    <LandingProvider locale={locale} labels={{ ...more.device, browser: t.cta, note: t.ctaNote }} sample={more.sample}>
     <main lang={locale} className="relative overflow-x-hidden" style={{ background: 'var(--bg)', color: 'var(--fg)' }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <PageLanguage locale={locale} />
@@ -71,9 +74,7 @@ export default async function LocalLanding({ params }: Props) {
         <BrandMark />
         <div className="flex items-center gap-3 sm:gap-4">
           <LanguageMenu current={locale} label={t.languageLabel} />
-          <StartButton locale={locale} className="text-[13px] font-medium whitespace-nowrap hover:opacity-70 transition-opacity" style={{ color: 'var(--fg-muted)' }}>
-            {t.signIn}
-          </StartButton>
+          <SignInLink className="text-[13px] font-medium whitespace-nowrap hover:opacity-70 transition-opacity">{t.signIn}</SignInLink>
         </div>
       </header>
 
@@ -82,8 +83,12 @@ export default async function LocalLanding({ params }: Props) {
           <span style={{ color: 'var(--accent)' }}>{t.h1[0]}</span> {t.h1[1]}
         </h1>
         <p className="text-[16px] sm:text-[18px] leading-relaxed mb-9 max-w-[560px]" style={{ color: 'var(--fg-muted)' }}>{t.sub}</p>
-        <StartButton locale={locale} className={`${PRIMARY} px-8 py-4 text-[15px]`} style={{ background: 'var(--accent-solid)' }}>{t.cta} →</StartButton>
-        <p className="text-[13px] mt-4 mb-14" style={{ color: 'var(--fg-faint)' }}>{t.ctaNote}</p>
+        <HeroButtons className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 mb-3 w-full sm:w-auto">
+          <MainButton placement="hero_main" />
+          <SampleButton from="hero">{more.sampleButton}</SampleButton>
+        </HeroButtons>
+        <StartNote className="mb-1" />
+        <div className="max-w-[420px] mb-12"><BrowserInstead placement="hero" /></div>
 
         <div className="w-full max-w-[380px] rounded-3xl p-5 text-left" style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-md)' }}>
           <div className="flex items-center justify-between mb-4 text-[12px]" style={{ color: 'var(--fg-faint)' }}>
@@ -131,6 +136,8 @@ export default async function LocalLanding({ params }: Props) {
         </div>
       </section>
 
+      <Pricing copy={more.pricing} />
+
       <section id="faq" className="px-6 sm:px-12 py-16 max-w-3xl mx-auto">
         <h2 className="text-[28px] sm:text-[36px] font-bold tracking-tight text-center mb-8">{t.faqTitle}</h2>
         {faq.map(([q, a]) => (
@@ -143,11 +150,13 @@ export default async function LocalLanding({ params }: Props) {
 
       <section className="px-6 py-24 text-center">
         <h2 className="text-[30px] sm:text-[44px] font-bold tracking-tight mb-8 leading-[1.12] max-w-xl mx-auto text-balance">{t.finalTitle}</h2>
-        <StartButton locale={locale} className={`${PRIMARY} px-10 py-5 text-[16px]`} style={{ background: 'var(--accent-solid)' }}>{t.cta} →</StartButton>
+        <MainButton placement="final_main" />
+        <div className="mt-3 max-w-[420px] mx-auto"><BrowserInstead placement="final" /></div>
         <div className="flex justify-center mt-20"><GracefulMindsLogo width={260} /></div>
       </section>
 
-      <footer className="px-6 sm:px-12 py-8 flex flex-col gap-4 text-[12px]" style={{ borderTop: '1px solid var(--border)', color: 'var(--fg-faint)' }}>
+      {/* Bottom padding on phones clears the fixed button. */}
+      <footer className="px-6 sm:px-12 pt-8 pb-28 sm:pb-8 flex flex-col gap-4 text-[12px]" style={{ borderTop: '1px solid var(--border)', color: 'var(--fg-faint)' }}>
         <LanguageLinks current={locale} />
         <div className="flex flex-wrap items-center gap-5">
           <a href="/about" hrefLang="en">{t.footer.about}</a>
@@ -157,5 +166,6 @@ export default async function LocalLanding({ params }: Props) {
         </div>
       </footer>
     </main>
+    </LandingProvider>
   )
 }

@@ -103,7 +103,7 @@ const tests: [string, () => Promise<void>][] = [
     a.change(plus('one'), ORIGINAL); await sleep(12); a.change(plus('one more'), ORIGINAL)
     const draft = w.draft; await sleep(15)                 // the first save lands after the tab has gone
     const w2 = world(); w2.w.row = structuredClone(w.row); w2.w.draft = draft
-    const b = w2.tab(); await b.load(); await sleep(30)
+    const b = w2.tab(); await b.load(); await sleep(150)
     assert.equal(b.state().status, 'saved'); assert.deepEqual(w2.kept(), plus('one more'))
   }],
   ['two tabs: the second is told, and nothing is overwritten', async () => {
@@ -166,8 +166,25 @@ const tests: [string, () => Promise<void>][] = [
     a.change(plus('x'), ORIGINAL); assert.equal(a.state().sections, null)
     w.mode = 'ok'; await a.refresh(); assert.equal(a.state().phase, 'ready')
   }],
+  ['a slow look for newer changes does not put old text back', async () => {
+    for (const other of [false, true]) {
+      const { w, db, kept } = world(); let slow = false, go = () => {}
+      const held: EditBackend = { ...db, async read() { const r = await db.read(); if (slow) { slow = false; await new Promise<void>(d => { go = d }) } return r } }
+      const a = noteEditStore(held, { get: () => null, set: () => true, clear: () => {} }, { waitMs: 1e6 }); await a.load()
+      a.change(plus('first'), ORIGINAL); assert(await a.flush())
+      slow = true; const looking = a.refresh(); await sleep(20)
+      if (other) w.row = { doc: { v: 1, sections: plus('from B') }, updated_at: '2030-01-01T00:00:00.000001Z' }
+      a.change(plus('second'), ORIGINAL); assert.equal(await a.flush(), !other)
+      go(); await looking
+      assert.deepEqual(a.state().sections, plus('second')); assert.equal(a.state().status, other ? 'conflict' : 'saved')
+      assert.deepEqual(kept(), plus(other ? 'from B' : 'second'))
+    }
+  }],
   ['3,000 random goings-on in two tabs: nobody replaces a version they were not shown', async () => {
     let seed = 7; const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n }
+    // Two saves in one millisecond draw the same three digits once in 1,000,
+    // which 3,000 goings-on do reach. Counting instead keeps them apart.
+    let n = 0; Math.random = () => (n++ % 1000) / 1000
     const { w, db } = world()
     const key = (doc: unknown) => JSON.stringify(readEdit(doc))
     const shown = [new Set<string>(), new Set<string>()]

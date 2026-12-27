@@ -20,7 +20,66 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
 // so it needs no Stripe subscription object at all).
 const ACTIVE_STATUSES = new Set(['active', 'trialing'])
 
-async function syncFromSubscription(sub: Stripe.Subscription) {
+// The public (publishable) key, the same one every page of the site carries.
+const POSTHOG_KEY = Deno.env.get('POSTHOG_KEY')
+
+// Purchases counted here as well as on the page: the page's own event is lost
+// when a tab closes early or a blocker is on. Stripe may deliver an event more
+// than once, so the session id makes the repeat a duplicate.
+async function recordPurchase(session: Stripe.Checkout.Session, sub: Stripe.Subscription) {
+  const userId = session.client_reference_id ?? sub.metadata?.supabase_user_id
+  if (!POSTHOG_KEY || !userId) return
+  try {
+    await fetch('https://eu.i.posthog.com/capture/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        api_key: POSTHOG_KEY, event: 'pro_purchased', distinct_id: userId,
+        properties: {
+          $insert_id: session.id, interval: sub.items.data[0]?.price?.recurring?.interval ?? null,
+          amount: session.amount_total, currency: session.currency, offer: sub.metadata?.offer ?? null,
+        },
+      }),
+    })
+  } catch { /* analytics must never fail the webhook */ }
+}
+
+// The heavy-user offer (migration 054): the year is paid for today, then the
+// next payment moves a month later. Stripe's way to move a renewal date is a
+// trial that ends on the new date, with nothing prorated. Runs on every
+// subscription event until it has worked, and the stamp plus the idempotency
+// key mean it can only ever happen once.
+async function applyOffer(sub: Stripe.Subscription): Promise<Stripe.Subscription> {
+  const kind = sub.metadata?.offer
+  const userId = sub.metadata?.supabase_user_id
+  if (!kind || !userId || sub.metadata.offer_applied || !ACTIVE_STATUSES.has(sub.status)) return sub
+  try {
+    let fresh = sub
+    if (kind === 'bonus_month') {
+      const end = sub.current_period_end
+        ?? (sub.items?.data?.[0] as { current_period_end?: number } | undefined)?.current_period_end
+      if (typeof end !== 'number') throw new Error('no period end')
+      const later = new Date(end * 1000)
+      later.setUTCDate(later.getUTCDate() + 31)
+      fresh = await stripe.subscriptions.update(sub.id, {
+        trial_end: Math.floor(later.getTime() / 1000), proration_behavior: 'none',
+        metadata: { ...sub.metadata, offer_applied: '1' },
+      }, { idempotencyKey: `bonus-month-${sub.id}` })
+    } else {
+      fresh = await stripe.subscriptions.update(sub.id, { metadata: { ...sub.metadata, offer_applied: '1' } }, { idempotencyKey: `offer-${sub.id}` })
+    }
+    const { error } = await admin.from('pro_offers').update({ redeemed_at: new Date().toISOString() }).eq('user_id', userId).eq('kind', kind)
+    if (error) console.error('pro_offers redeem failed:', error.message)
+    return fresh
+  } catch (e) {
+    // Pro still starts; the next event for this subscription tries again.
+    console.error('applyOffer failed:', kind, sub.id, (e as Error).message)
+    return sub
+  }
+}
+
+async function syncFromSubscription(original: Stripe.Subscription) {
+  const sub = await applyOffer(original)
   const status = sub.status
   const plan = ACTIVE_STATUSES.has(status) ? 'pro' : 'free'
   // Since Stripe's 2025-03-31 API version the period lives on each item, not
@@ -100,6 +159,7 @@ serve(async (req) => {
           typeof session.subscription === 'string' ? session.subscription : session.subscription.id,
         )
         await syncFromSubscription(sub)
+        await recordPurchase(session, sub)
         break
       }
       // Covers renewals, plan/interval switches, and Stripe's own dunning

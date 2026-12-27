@@ -57,6 +57,7 @@ export function useEntitlements() {
     // trial-ending notice says what will lock.
     freeHistoryDays: freeHistoryDaysFor(createdAt),
     loaded,
+    createdAt,
     isPro: ent.plan === 'pro',
     isTrial: ent.source === 'trial',
     periodEnd: ent.periodEnd,

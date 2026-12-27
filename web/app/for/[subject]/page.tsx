@@ -1,10 +1,11 @@
 import type { Metadata } from 'next'
-import { PRO_PRICE_TEXT } from '@/lib/pricing'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { SUBJECT_PAGES, getSubjectPage } from '@/lib/subjectPages'
 import { NEED_PAGES, getNeedPage } from '@/lib/needPages'
-import { APP_STORE_URL, MS_STORE_URL } from '@/lib/links'
+import { BrowserInstead, HeroButtons, LandingProvider, MainButton, OtherPlatforms, SampleButton, StartNote } from '@/components/landing/DeviceStart'
+import { Pricing } from '@/components/landing/Pricing'
+import { Testimonials } from '@/components/landing/Testimonials'
 import { NeedLanding } from './need-landing'
 
 // Statically generated at build time, one page per subject. These are
@@ -53,7 +54,8 @@ export default async function SubjectLanding(props: PageProps<'/for/[subject]'>)
   }
 
   return (
-    <main className="min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 px-6 py-16">
+    <LandingProvider page={page.slug}>
+    <main className="min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 px-6 pt-16 pb-28 sm:pb-16">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <div className="max-w-[680px] mx-auto">
@@ -61,38 +63,22 @@ export default async function SubjectLanding(props: PageProps<'/for/[subject]'>)
           ← Demist
         </Link>
 
-        <h1 className="text-[34px] sm:text-[40px] font-bold tracking-tight leading-[1.1] mt-8 mb-4">
-          {page.title}
+        <p className="text-[14px] font-semibold dark:text-brand-300 text-brand-700 mt-8 mb-2">For {page.audience}</p>
+        <h1 className="text-[34px] sm:text-[44px] font-bold tracking-tight leading-[1.08] text-balance mb-4">
+          {page.headline}
         </h1>
 
-        <p className="text-[17px] leading-relaxed dark:text-gray-300 text-gray-700 mb-10">
+        <p className="text-[17px] leading-relaxed dark:text-gray-300 text-gray-700 mb-8">
           {page.problem}
         </p>
 
-        <div className="flex flex-col sm:flex-row gap-3 mb-14">
-          <Link
-            href="/login"
-            className="px-7 py-4 rounded-2xl bg-brand-600 hover:brightness-[1.1] text-white font-semibold text-[15px] text-center transition-all active:scale-[0.97]"
-          >
-            Try it free →
-          </Link>
-          <a
-            href={MS_STORE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-7 py-4 rounded-2xl font-semibold text-[15px] text-center transition-all active:scale-[0.97] dark:bg-white/[0.05] bg-[#FFFFFF] border dark:border-white/[0.08] border-black/[0.12] dark:text-white text-gray-900"
-          >
-            Get the Windows app
-          </a>
-          <a
-            href={APP_STORE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-7 py-4 rounded-2xl font-semibold text-[15px] text-center transition-all active:scale-[0.97] dark:bg-white/[0.05] bg-[#FFFFFF] border dark:border-white/[0.08] border-black/[0.12] dark:text-white text-gray-900"
-          >
-            Get the iPhone app
-          </a>
-        </div>
+        <HeroButtons className="flex flex-col sm:flex-row gap-3 mb-3">
+          <MainButton placement="hero_main" />
+          <SampleButton from="hero" className="whitespace-nowrap">Watch a sample lecture</SampleButton>
+        </HeroButtons>
+        <StartNote />
+        <BrowserInstead placement="hero" />
+        <OtherPlatforms className="mb-14" />
 
         <div className="space-y-12 text-[15px] leading-relaxed">
           <section>
@@ -152,17 +138,9 @@ export default async function SubjectLanding(props: PageProps<'/for/[subject]'>)
             </p>
           </section>
 
-          <section>
-            <h2 className="text-[19px] font-semibold mb-3">What it costs</h2>
-            <p className="dark:text-gray-400 text-gray-700">
-              Live explanations, translation, your glossary and your flashcards are free, with no
-              advertising, and so are full lecture notes for three lectures a month. Recording is free and
-              unlimited in the Windows and iPhone apps; in the browser, free accounts get three recordings of up to ten minutes. Free
-              accounts keep lecture history for three days. Demist Pro writes notes for every lecture, keeps your
-              whole term, records in the browser with no limit and adds Anki export for {PRO_PRICE_TEXT.monthly} a month. New accounts get Pro
-              free for their first 7 days, with no card; browser recordings stay at ten minutes each until you subscribe.
-            </p>
-          </section>
+          <Testimonials compact />
+
+          <Pricing compact />
 
           <section>
             <h2 className="text-[19px] font-semibold mb-3">Built for students who find lectures harder to follow</h2>
@@ -178,12 +156,8 @@ export default async function SubjectLanding(props: PageProps<'/for/[subject]'>)
         </div>
 
         <div className="mt-14 pt-10 border-t dark:border-white/[0.08] border-black/[0.1]">
-          <Link
-            href="/login"
-            className="inline-block px-7 py-4 rounded-2xl bg-brand-600 hover:brightness-[1.1] text-white font-semibold text-[15px] transition-all active:scale-[0.97]"
-          >
-            Try Demist free →
-          </Link>
+          <MainButton placement="final_main" />
+          <div className="mt-3"><BrowserInstead placement="final" /></div>
           <p className="text-[13px] dark:text-gray-600 text-gray-500 mt-6">
             Also for{' '}
             {SUBJECT_PAGES.filter(p => p.slug !== page.slug).map((p, i, arr) => (
@@ -198,5 +172,6 @@ export default async function SubjectLanding(props: PageProps<'/for/[subject]'>)
         </div>
       </div>
     </main>
+    </LandingProvider>
   )
 }

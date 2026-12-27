@@ -72,6 +72,13 @@ export async function freeNotesLeft(): Promise<number | null> {
   return Math.max(0, limit - (count ?? 0))
 }
 
+// Counted from the saved record, not this device, so a second computer does
+// not make someone's notes their first again.
+async function firstNotes(props: Record<string, unknown>) {
+  const { count } = await createClient().from('usage_events').select('id', { count: 'exact', head: true }).eq('event_type', 'lecture_notes')
+  if (count === 1) capture('first_notes_made', props)
+}
+
 export async function makeNotes(opts: { sessionId: string; transcript: string; language?: string | null; auto?: boolean }): Promise<void> {
   const { sessionId, transcript } = opts
   if (running) return
@@ -92,6 +99,7 @@ export async function makeNotes(opts: { sessionId: string; transcript: string; l
       })
       if (data?.ok && data.notes) {
         set(sessionId, { status: 'done', raw: data.notes })
+        void firstNotes(base)
         capture('lecture_notes_made', { ...base, seconds: Math.round((Date.now() - startedAt) / 1000) })
         return
       }
@@ -161,6 +169,7 @@ export async function makeNotes(opts: { sessionId: string; transcript: string; l
       const { error } = await sb.from('usage_events').insert({ user_id: session.user.id, event_type: 'lecture_notes', provider: 'device', session_id: sessionId, cost_usd: 0 })
       reportWriteFailure('usage.lecture_notes', error)
     }
+    void firstNotes(base)
     capture('lecture_notes_made', { ...base, pieces: pieces.length, failed_pieces: sections.length - kept.length, seconds: Math.round((Date.now() - startedAt) / 1000) })
   } catch (e) {
     console.error('lecture notes failed:', e)

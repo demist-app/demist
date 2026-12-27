@@ -2913,6 +2913,14 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
       supabase.from('sessions').select('id', { count: 'exact', head: true }).eq('user_id', userIdRef.current!).or('source.is.null,source.neq.shared_copy'),
     ])
     totalSessionCountRef.current = newTotal ?? totalSessionCountRef.current
+    // The first and second REAL lecture (5 minutes or more), which is what the
+    // funnel is judged on. Tests of a few seconds are most first recordings.
+    if (wasRecording && elapsed >= 300) {
+      const { data: past, error: pastErr } = await supabase.from('sessions').select('started_at, ended_at')
+        .eq('user_id', userIdRef.current!).eq('source', 'live').not('ended_at', 'is', null).order('started_at', { ascending: true }).limit(60)
+      const real = (past ?? []).filter((s: { started_at: string; ended_at: string }) => Date.parse(s.ended_at) - Date.parse(s.started_at) >= 300_000).length
+      if (!pastErr && (real === 1 || real === 2)) capture(real === 1 ? 'first_lecture_completed' : 'second_lecture_completed', { duration_seconds: elapsed, capture_mode: captureModeRef.current })
+    }
     // The count the user is shown has to move when the count it describes
     // does. Without this the trial counter was only ever correct until the
     // first recording of a page load.

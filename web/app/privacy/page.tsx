@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 }
 
 export default function Privacy() {
-  const updated = '26 December 2026'
+  const updated = '27 December 2026'
   const desktopTools = (FEATURES.desktop_study_tools as FeatureState) === 'on'
 
   return (
@@ -40,7 +40,7 @@ export default function Privacy() {
           <section>
             <h2 className="text-[17px] font-semibold mb-3">Data we collect</h2>
             <ul className="space-y-3 dark:text-gray-400 text-gray-700">
-              <li><span className="dark:text-white text-gray-900 font-medium">Email address</span>: used for authentication via a one-time code, to contact you if you join the Pro waitlist, and to tell you before a free Pro trial or free month of Pro ends and on the day it does. We do not send marketing emails. On the desktop app an email is optional, as described above.</li>
+              <li><span className="dark:text-white text-gray-900 font-medium">Email address</span>: used for authentication via a one-time code, to contact you if you join the Pro waitlist, and to tell you before a free Pro trial or free month of Pro ends and on the day it does. We also send offers and news, but only to people who have agreed to them, as set out under Offers and news emails below. On the desktop app an email is optional, as described above.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">Audio recordings</span>: in the web app, microphone audio is captured in short chunks, sent to Groq or OpenAI for transcription, and immediately discarded. In the desktop app audio never leaves your device at all, as set out in the desktop section below. We never store audio files on our servers. The one exception to keeping no audio at all is listen back in the Windows desktop app, described in the desktop section: that recording is kept on your own computer, never uploaded.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">Transcripts</span>: for live microphone sessions we save a transcript only if you&apos;ve declared a support need in your profile, or your lecturer has consented for your module. For recordings you upload or capture from an officially provided source, transcripts are saved to your account.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">Lecture notes</span>: on the website and in the iPhone app (version 1.0.2 and later), when notes are made for a lecture (when you press Make notes, or automatically after a lecture you record there), that lecture&apos;s saved transcript is sent to OpenAI to write them. This only happens for a lecture whose transcript was saved under the consent rules above. The notes are saved with the lecture and deleted with it. In the Windows desktop app notes are written on your own computer and nothing is sent.</li>
@@ -51,7 +51,7 @@ export default function Privacy() {
               <li><span className="dark:text-white text-gray-900 font-medium">Caption files</span>: if you import captions or a transcript for a recorded lecture, the file is read on your own device and the names of speakers are removed where Demist can recognise them. The text is then saved as that lecture&apos;s transcript. On the website and in the iPhone app (version 1.0.5 and later) it is also sent to OpenAI to find and explain words. In the Windows app that happens on your computer.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">Term definitions</span>: in the web app, to define a term we send the flagged term and a short excerpt of surrounding context to OpenAI: a single sentence per term, not the transcript. Nothing sent for definitions is stored by us. In the desktop app definitions are generated on your device and nothing is sent. If you&apos;ve set a translation language and your browser can translate on your device (Chrome), the definition is translated on your device automatically; otherwise the same OpenAI request that generates the definition also translates it.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">Detected terms</span>: the terms and definitions picked up from your sessions are stored in your account so you can review them later.</li>
-              <li><span className="dark:text-white text-gray-900 font-medium">Profile information</span>: course, year of study, and date of birth. Course and year of study are used to tailor term explanations to your level. Date of birth is used only to check that you meet the minimum age of 16 set out in our Terms, including before you share notes or use a group, and to decide whether we may email you study reminders and updates. It is never shared and is not used for anything else.</li>
+              <li><span className="dark:text-white text-gray-900 font-medium">Profile information</span>: course, year of study, and date of birth. Course and year of study are used to tailor term explanations to your level. Date of birth is used only to check that you meet the minimum age of 16 set out in our Terms, including before you share notes or use a group, and to decide whether we may email you study reminders, offers and updates. It is never shared and is not used for anything else.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">Support need</span>: an optional, self-declared category (hearing, reading/dyslexia, focus/attention, language, none of these, or unspecified) used only to unlock full transcript saving without requiring lecturer consent each time. Choosing &quot;none of these&quot; means microphone transcripts are saved only where your lecturer has consented for the module, which is the stricter setting. You choose whether to set this, can change it any time in your profile, and it is never shared or used for any other purpose.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">Session data</span>: timestamps and duration of recording sessions. Used to calculate your streak and weekly stats.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">Flashcard history</span>: your grading responses (Again / Hard / Good / Easy) used to schedule spaced repetition reviews.</li>
@@ -63,6 +63,19 @@ export default function Privacy() {
             </ul>
           </section>
 
+          <section id="offers" className="scroll-mt-8">
+            <h2 className="text-[17px] font-semibold mb-3">Offers and news emails</h2>
+            <p className="dark:text-gray-400 text-gray-700 mb-3">
+              From 27 December 2026 we send marketing emails about Demist: offers on Demist Pro, price changes and news. You get them only if you created your account on our website or in the Windows app on or after that date and did not tick &quot;No thanks&quot;, or if you turned them on yourself. If your account is older than that, you get none unless you turn them on. We send at most one a week, and never to anyone who has told us they are under 18.
+            </p>
+            <p className="dark:text-gray-400 text-gray-700 mb-3">
+              You can stop them at any time, with the link in every email or the switch in your Profile. Stopping them changes nothing else about your account. We do not give your email address to anyone else to market to you.
+            </p>
+            <p className="dark:text-gray-400 text-gray-700">
+              To decide whether to show or send you an offer we look at whether you have paid, how many lectures of five minutes or more you have recorded, and whether you opened our payment form without finishing. We do not look at what was said in your lectures.
+            </p>
+          </section>
+
           <section>
             <h2 className="text-[17px] font-semibold mb-3">Third-party services</h2>
             <ul className="space-y-3 dark:text-gray-400 text-gray-700">
@@ -71,7 +84,7 @@ export default function Privacy() {
               <li><span className="dark:text-white text-gray-900 font-medium">PostHog</span>: product analytics, as described above.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">Stripe</span>: payment processing for Demist Pro. Stripe receives your email address and the card details you enter into its own form, and is the only party that sees those details. Stripe is based in the United States and is PCI DSS Level 1 certified; data is transferred under its data processing agreement and standard contractual clauses. If you do not subscribe, nothing is sent to Stripe.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">RevenueCat</span>: manages subscriptions bought in the iPhone app. It receives your Demist account identifier (a random ID, not your name or email) and Apple&apos;s record of the purchase, and tells us when Pro starts, renews or ends. RevenueCat is based in the United States; data is transferred under its data processing agreement and standard contractual clauses. If you never buy Pro in the iPhone app, nothing is sent to RevenueCat.</li>
-              <li><span className="dark:text-white text-gray-900 font-medium">Resend</span>: sends the emails Demist has to send you, which is your sign-in code, the Pro waitlist confirmation if you joined it, and notices that a free Pro trial or free month of Pro is ending. Resend receives your email address and the contents of that email, nothing else.</li>
+              <li><span className="dark:text-white text-gray-900 font-medium">Resend</span>: sends the emails Demist has to send you, which is your sign-in code, the Pro waitlist confirmation if you joined it, notices that a free Pro trial or free month of Pro is ending, study reminders, and offers and news if you agreed to them. Resend receives your email address and the contents of that email, nothing else.</li>
               <li><span className="dark:text-white text-gray-900 font-medium">Hugging Face</span>: the desktop app&apos;s speech recognition files are bundled in the app, so they are not normally fetched at all. If they are ever missing from an install, the app downloads them from Hugging Face rather than failing outright. From version 1.0.7 its standard term detection files are bundled too. Its translation files, and the optional larger term detection models you can choose in Settings, are downloaded from Hugging Face the first time they are needed and cached on your computer. These are ordinary file downloads. No lecture audio, transcript or personal data is sent, and nothing is uploaded.</li>
             </ul>
           </section>

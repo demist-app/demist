@@ -8,7 +8,7 @@
 // prefix, so importing it from a client component fails the build rather than
 // leaking the key, which is the outcome we want.
 
-import { PRO_PRICE_TEXT, priceChangeNote } from './pricing'
+import { PRO_PRICE_TEXT, priceChangeNote, NEXT_YEARLY_TEXT } from './pricing'
 import { MS_STORE_URL } from './links'
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails'
@@ -387,4 +387,54 @@ export function studyReminderEmail(d: { due: number; subject: string | null; uns
     html: shell(H(heading) + P(body(fromHtml)) + button(link, 'Revise now') + stopLine(d.unsubUrl, why), `${words}${fromHtml} ready to revise.`),
     text: [heading, '', body(from), '', `Revise now: ${link}`, '', `${why} Stop these emails: ${d.unsubUrl}`].join('\n'),
   }
+}
+
+// ── Offer emails (2026-12-27) ────────────────────────────────────────────────
+// Only for people who agreed to them (app/api/cron/offers). The link opens the
+// Pro screen, which shows the same offer and the price in their own currency.
+
+const OFFER_WHY = 'You get these because you agreed to offers from Demist. At most one a week.'
+const offerMail = (d: { subject: string; heading: string; paras: string[]; cta: string; link: string; unsubUrl: string }) => ({
+  subject: d.subject,
+  html: shell(H(d.heading) + d.paras.map(p => P(p)).join('') + button(d.link.replace(/&/g, '&amp;'), d.cta) + stopLine(d.unsubUrl.replace(/&/g, '&amp;'), OFFER_WHY), d.paras[0]),
+  text: [d.heading, '', ...d.paras.flatMap(p => [p, '']), `${d.cta}: ${d.link}`, '', `${OFFER_WHY} Stop these emails: ${d.unsubUrl}`].join('\n'),
+})
+
+export function proOfferEmail(d: { kind: 'bonus_month' | 'month_10'; ends: Date; unsubUrl: string }) {
+  const ends = d.ends.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }).replace(',', '')
+  return d.kind === 'bonus_month'
+    ? offerMail({
+      subject: 'A free month of Demist Pro when you get a year',
+      heading: 'A free month, for using Demist so much',
+      paras: [
+        'You have recorded at least five lectures with Demist. If you get a year of Pro, we add an extra month free, so you pay again in 13 months.',
+        'Pro writes notes for every lecture and keeps every lecture you record.',
+        `The offer ends on ${ends}. A year renews each year until you cancel, which you can do from your profile at any time.`,
+      ],
+      cta: 'See the offer', link: `${APP_URL}/dashboard?upgrade=offer_bonus_month&via=email_offer`, unsubUrl: d.unsubUrl,
+    })
+    : offerMail({
+      subject: '10% off your first month of Demist Pro',
+      heading: '10% off your first month of Pro',
+      paras: [
+        'You had a look at Demist Pro but did not finish. If you still want it, your first month is 10% off.',
+        'Pro writes notes for every lecture and keeps every lecture you record.',
+        `The offer ends on ${ends}. After the first month it is the normal monthly price until you cancel, which you can do from your profile at any time.`,
+      ],
+      cta: 'See the offer', link: `${APP_URL}/dashboard?upgrade=offer_month_10&via=email_offer`, unsubUrl: d.unsubUrl,
+    })
+}
+
+export function foundersEmail(d: { last: boolean; unsubUrl: string }) {
+  const now = PRO_PRICE_TEXT.yearly
+  return offerMail({
+    subject: d.last ? `Last days: Demist Pro is ${now} a year until 31 January` : `Demist Pro is ${now} a year until 31 January`,
+    heading: d.last ? 'The founders’ price ends on 31 January' : `Founders’ price: ${now} a year`,
+    paras: [
+      `Demist Pro is ${now} a year until 31 January. After that it is ${NEXT_YEARLY_TEXT} a year for new customers.`,
+      `If you join before then, yours stays at ${now} when it renews. You can cancel from your profile at any time.`,
+      'Pro writes notes for every lecture and keeps every lecture you record. The free plan is not changing.',
+    ],
+    cta: 'See Demist Pro', link: `${APP_URL}/dashboard?upgrade=founders&via=${d.last ? 'email_founders_last' : 'email_founders'}`, unsubUrl: d.unsubUrl,
+  })
 }

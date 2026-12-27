@@ -3,11 +3,22 @@ import { PRO_PRICE_TEXT, priceChangeNote } from './pricing'
 // These answers are read by search engines and AI assistants and quoted word
 // for word (they are also the FAQPage JSON-LD on the home page), so every one
 // must be true of the product as it ships. Checked against the code on
-// 2026-11-26; recheck when pricing, limits or capture modes change.
+// 2026-11-26 (the recording and cancelling answers on 2026-12-26); recheck when pricing, limits or capture modes change.
 export const FAQ = [
   {
     q: 'Is Demist free?',
     a: `The core of it is. Live explanations, translation, your glossary and flashcards are free, and so is unlimited recording in the Windows and iPhone apps. Free accounts also get full lecture notes for 3 lectures a month. In the browser, free accounts get 3 recordings of up to 10 minutes each, and free accounts keep lecture history for 3 days. Demist Pro writes notes for every lecture, keeps every lecture, lets you listen back to lectures in the Windows app, removes the browser limit and adds Anki export, for ${PRO_PRICE_TEXT.monthly} a month or ${PRO_PRICE_TEXT.yearly} a year.${priceChangeNote()} New accounts get Pro free for their first 7 days, with no card. In that free week, recordings in the browser are also up to 10 minutes each, 5 hours in total; the Windows and iPhone apps have no limit.`,
+  },
+  {
+    // Rules from MicCheck.tsx and the terms. Record of permission: per module.
+    q: 'Am I allowed to record my lectures?',
+    a: 'That is up to your lecturer and your university, so ask before you record. Ask your lecturer, and check your university\'s policy on recording. If you have a disability or another support need, your university may agree recording as a support adjustment, so ask its disability or student support team. Unless you have told Demist about a support need, it asks whether you have permission before it keeps the transcript of a lecture you record with the microphone. Without permission, words are still explained live, but the transcript is not kept. Never use Demist on placements, or anywhere a patient could be recorded.',
+  },
+  {
+    // The 14 days are the law's, not a promise of ours: the terms say nothing
+    // about refunds, so do not add to this without changing them.
+    q: 'Can I cancel, and can I get a refund?',
+    a: 'Yes, if you pay on our website you can cancel at any time from your profile. You are not charged again, and you keep Pro until the end of the period you have paid for. The free 7 days need no card, so there is nothing to cancel. If you buy in the UK, you also have a legal right to change your mind within 14 days, as the law sets out. To ask for a refund, email hello@demist.app.',
   },
   {
     q: 'Does Demist write lecture notes?',

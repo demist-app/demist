@@ -12,6 +12,7 @@ import { useNativeTranslate } from '@/lib/useNativeTranslate'
 import { FontScale, FONT_SCALE_LABELS, getFontScale, setFontScale } from '@/lib/fontScale'
 import { ComfortSettings } from '@/components/ComfortSettings'
 import { StudyEmailsToggle } from '@/components/StudyEmailsToggle'
+import { OfferEmailsToggle } from '@/components/OfferEmailsToggle'
 import { InviteFriends } from '@/components/InviteFriends'
 import { removeAllLectureAudio } from '@/lib/lectureAudio'
 import { getDemistNative, isElectronNative } from '@/lib/electronNative'
@@ -813,6 +814,8 @@ export default function Profile() {
           <ComfortSettings />
 
           <StudyEmailsToggle />
+
+          <OfferEmailsToggle />
 
           <InviteFriends />
 

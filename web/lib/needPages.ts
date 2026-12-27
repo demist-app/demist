@@ -27,6 +27,8 @@ export interface NeedPage {
   slug: string
   /** How the reader would describe themselves, e.g. "students with ADHD". */
   audience: string
+  /** The <h1>: what the reader gets. Metadata keeps `title`. */
+  headline: string
   title: string
   description: string
   /** Two or three sentences that answer the question on their own. */
@@ -43,6 +45,7 @@ export const NEED_PAGES: NeedPage[] = [
   {
     slug: 'adhd',
     audience: 'students with ADHD',
+    headline: 'Lost track of the lecture? Pick up where you left off.',
     title: 'A lecture app for students with ADHD',
     description:
       'Demist keeps a live transcript of your lecture, explains unfamiliar words as they are said, and lets you mark the moment you got lost, so a lapse in attention does not cost you the rest of the lecture. Free on Windows and iPhone.',
@@ -85,6 +88,7 @@ export const NEED_PAGES: NeedPage[] = [
   {
     slug: 'deaf-and-hard-of-hearing',
     audience: 'deaf and hard of hearing students',
+    headline: 'Follow the lecture as text on your own screen.',
     title: 'Live lecture transcription for deaf and hard of hearing students',
     description:
       'Demist turns a lecture into live text on your screen, explains unfamiliar words as they appear, and keeps the transcript afterwards. Free on Windows, where live lecture audio stays on your own computer.',
@@ -124,6 +128,7 @@ export const NEED_PAGES: NeedPage[] = [
   {
     slug: 'dyslexia',
     audience: 'students with dyslexia',
+    headline: 'Focus on listening, not keeping up with writing.',
     title: 'A lecture app for students with dyslexia',
     description:
       'Demist writes your lecture notes for you, reads them back, and explains new words in plain English, with Atkinson Hyperlegible and Lexend fonts, extra spacing and coloured tints. Free on Windows and iPhone.',
@@ -162,6 +167,7 @@ export const NEED_PAGES: NeedPage[] = [
   {
     slug: 'english-as-an-additional-language',
     audience: 'students studying in English as an additional language',
+    headline: 'Do not let a language barrier hold back your education.',
     title: 'Understand lectures in English when it is not your first language',
     description:
       'Demist writes down what your lecturer says, explains difficult words in simple English as they are said, and can translate the transcript sentence by sentence into Mandarin, Arabic, Hindi, Spanish or French. Free on Windows and iPhone.',

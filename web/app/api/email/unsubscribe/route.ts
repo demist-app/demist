@@ -4,19 +4,21 @@
 
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabaseAdmin'
-import { validUnsubscribe } from '@/lib/emailPrefs'
+import { validUnsubscribe, type EmailKind } from '@/lib/emailPrefs'
 
 export const dynamic = 'force-dynamic'
+
+const kindOf = (req: Request): EmailKind => new URL(req.url).searchParams.get('k') === 'offers' ? 'offers' : 'study'
 
 async function turnOff(req: Request): Promise<boolean> {
   const url = new URL(req.url)
   const userId = url.searchParams.get('u')
-  if (!validUnsubscribe(userId, url.searchParams.get('t'))) return false
+  if (!validUnsubscribe(userId, url.searchParams.get('t'), kindOf(req))) return false
   const sb = createAdminClient()
   const { data, error } = await sb.auth.admin.getUserById(userId!)
   if (error || !data.user) return false
   const { error: upErr } = await sb.auth.admin.updateUserById(userId!, {
-    user_metadata: { ...(data.user.user_metadata ?? {}), study_emails: false },
+    user_metadata: { ...(data.user.user_metadata ?? {}), ...(kindOf(req) === 'offers' ? {} : { study_emails: false }), marketing_emails: false },
   })
   return !upErr
 }
@@ -31,8 +33,10 @@ const page = (title: string, body: string) => new NextResponse(
 
 export async function GET(req: Request) {
   return (await turnOff(req))
-    ? page('You won’t get these emails any more', 'Demist will not send you study reminders or news. You can turn reminders back on at any time in Profile.')
-    : page('That link did not work', 'Open Demist, go to Profile and switch off study reminders there. Or reply to any of our emails and we will do it for you.')
+    ? kindOf(req) === 'offers'
+      ? page('You won’t get offers any more', 'Demist will not email you offers or news. You can turn them back on at any time in Profile.')
+      : page('You won’t get these emails any more', 'Demist will not send you study reminders, offers or news. You can turn them back on at any time in Profile.')
+    : page('That link did not work', 'Open Demist, go to Profile and switch the emails off there. Or reply to any of our emails and we will do it for you.')
 }
 
 export async function POST(req: Request) {

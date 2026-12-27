@@ -7,7 +7,7 @@
 // packs cap, the post-session nudge) just wants "show the Pro pitch here"
 // and shouldn't need to know or care which era it's showing.
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { loadStripe } from '@stripe/stripe-js'
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from '@stripe/react-stripe-js'
 import { createClient } from '@/lib/supabase'
@@ -19,6 +19,7 @@ import { getDemistNative } from '@/lib/electronNative'
 import { notesEngine } from '@/lib/makeNotes'
 import { firstWeekEndsAt, offerAmount, endsText, type FirstWeekCoupon } from '@/lib/firstWeek'
 import { localPrice, type LivePrice } from '@/lib/localPrice'
+import { useProOffer, offerCopy, FIRST_MONTH_PERCENT } from '@/lib/proOffer'
 import { priceChangeLine, type LivePrices } from '@/lib/priceChange'
 
 // Led by what builds up over a term, not by volume. "Unlimited summaries" sold
@@ -81,6 +82,12 @@ export function PaywallModal({
   const [state, setState] = useState<'idle' | 'saving' | 'done' | 'already'>('idle')
   const [checkoutInterval, setCheckoutInterval] = useState<'month' | 'year'>('year')
   const { source: source_, daysLeft } = useEntitlements()
+  const proOffer = useProOffer()
+  // Open on the plan the offer is for, unless they have already chosen.
+  const choseRef = useRef(false)
+  useEffect(() => {
+    if (proOffer?.kind === 'month_10' && !choseRef.current) setCheckoutInterval('month')
+  }, [proOffer])
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [checkoutError, setCheckoutError] = useState(false)
   const [clientSecret, setClientSecret] = useState<string | null>(null)
@@ -176,7 +183,7 @@ export function PaywallModal({
       const sb = createClient()
       const { data, error } = await sb.functions.invoke('stripe-checkout', { body: { interval: checkoutInterval } })
       if (error || !data?.clientSecret) { setCheckoutError(true); setCheckoutLoading(false); return }
-      capture('paywall_checkout_started', { source, interval: checkoutInterval, first_week_offer: checkoutInterval === 'year' && !!offerText })
+      capture('paywall_checkout_started', { source, interval: checkoutInterval, first_week_offer: checkoutInterval === 'year' && !!offerText, offer: activeOffer })
       setClientSecret(data.clientSecret)
     } catch {
       setCheckoutError(true)
@@ -238,7 +245,10 @@ export function PaywallModal({
   const offerText = offer !== null && year ? formatPrice({ unitAmount: offer, currency: year.currency }) : null
   const shownYearText = offerText ?? yearText
   const changeLine = priceChangeLine(prices)
-  const selectedPriceText = checkoutInterval === 'year' ? shownYearText : monthText
+  const activeOffer = proOffer && proOffer.kind === (checkoutInterval === 'year' ? 'bonus_month' : 'month_10') ? proOffer.kind : null
+  const firstMonthText = proOffer?.kind === 'month_10' && month
+    ? formatPrice({ unitAmount: Math.round(month.unitAmount * (1 - FIRST_MONTH_PERCENT / 100)), currency: month.currency }) : null
+  const selectedPriceText = checkoutInterval === 'year' ? shownYearText : firstMonthText ?? monthText
 
   return (
     <div
@@ -319,20 +329,23 @@ export function PaywallModal({
                   return (
                     <button
                       key={i}
-                      onClick={() => setCheckoutInterval(i)}
+                      onClick={() => { choseRef.current = true; setCheckoutInterval(i) }}
                       className={`relative rounded-2xl p-3 text-left border transition-colors ${
                         active
                           ? 'bg-brand-600/[0.1] border-brand-600/40'
                           : 'dark:bg-white/[0.03] bg-black/[0.02] dark:border-white/[0.08] border-black/[0.08] hover:dark:bg-white/[0.05] hover:bg-black/[0.04]'
                       }`}
                     >
-                      {i === 'year' && (offerText || savingsPct) && (
+                      {i === 'month' && firstMonthText && (
+                        <span className="absolute -top-2 right-2 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-brand-600 text-white">{FIRST_MONTH_PERCENT}% off</span>
+                      )}
+                      {i === 'year' && (offerText || savingsPct || proOffer?.kind === 'bonus_month') && (
                         <span className="absolute -top-2 right-2 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-brand-600 text-white">
-                          {offerText ? 'First-week offer' : `Save ${savingsPct}%`}
+                          {offerText ? 'First-week offer' : proOffer?.kind === 'bonus_month' ? '1 month free' : `Save ${savingsPct}%`}
                         </span>
                       )}
                       <p className={`text-[12px] font-medium ${active ? 'text-brand-700 dark:text-brand-400' : 'dark:text-white/60 text-gray-600'}`}>
-                        {i === 'year' ? (studentPrice ? 'Student price' : 'Annual') : 'Monthly'}
+                        {i === 'year' ? (changeLine ? 'Founders’ price' : studentPrice ? 'Student price' : 'Annual') : 'Monthly'}
                       </p>
                       <p className="text-[17px] font-bold dark:text-white text-gray-900 mt-0.5 tabular-nums">
                         {i === 'year' && offerText && <span className="text-[13px] font-medium dark:text-white/40 text-gray-400 line-through mr-1.5">{price}</span>}
@@ -347,6 +360,14 @@ export function PaywallModal({
                   {offerText} for your first year if you join in your first week, then {yearText} a year. The offer {endsText(firstWeekEnd)}.
                 </p>
               )}
+              {proOffer?.kind === 'bonus_month' && (
+                <p className="text-[12px] dark:text-white/60 text-gray-600 text-center leading-relaxed">{offerCopy(proOffer).body}</p>
+              )}
+              {firstMonthText && proOffer && (
+                <p className="text-[12px] dark:text-white/60 text-gray-600 text-center leading-relaxed">
+                  Monthly: {firstMonthText} for your first month, then {monthText} a month. This offer {endsText(proOffer.ends)}.
+                </p>
+              )}
               {changeLine && (
                 <p className="text-[12px] dark:text-white/60 text-gray-600 text-center leading-relaxed">
                   <span className="font-semibold">{changeLine}</span> Join before then and it stays at that price when it renews.
@@ -357,7 +378,7 @@ export function PaywallModal({
                 disabled={checkoutLoading}
                 className="w-full py-3.5 rounded-2xl bg-brand-600 hover:brightness-110 text-white text-[14px] font-semibold active:scale-[0.97] transition-[filter,transform] duration-150 disabled:opacity-50"
               >
-                {checkoutLoading ? 'Loading checkout…' : `Continue${selectedPriceText ? ` · ${selectedPriceText}/${checkoutInterval === 'year' ? 'year' : 'month'}` : ''}`}
+                {checkoutLoading ? 'Loading checkout…' : `Continue${selectedPriceText ? ` · ${selectedPriceText}${checkoutInterval === 'year' ? '/year' : firstMonthText ? ' for the first month' : '/month'}` : ''}`}
               </button>
               {checkoutError && (
                 <p className="text-[12px] text-red-400 text-center">Couldn&apos;t start checkout. Try again in a moment.</p>

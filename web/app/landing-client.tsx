@@ -1,23 +1,20 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
 import { FAQ as FAQS } from '@/lib/faq'
 import { APP_STORE_URL, MAC_SUPPORT_URL, MS_STORE_URL } from '@/lib/links'
-import { detectDesktopPlatform } from '@/lib/platform'
-import { isElectronNative } from '@/lib/electronNative'
 import { SUBJECT_PAGES } from '@/lib/subjectPages'
 import { NEED_PAGES } from '@/lib/needPages'
 import { COMPARE_PAGES } from '@/lib/comparePages'
 import { BEST_PAGES } from '@/lib/bestPages'
-import { TESTIMONIALS } from '@/lib/testimonials'
 import { BrandMark, GracefulMindsLogo } from '@/components/BrandMark'
 import { LanguageLinks, LanguageMenu } from '@/components/LanguageMenu'
-import { SampleLecture } from '@/components/SampleLecture'
+import { BrowserInstead, HeroButtons, LandingProvider, MainButton, SampleButton, StartNote, useLanding } from '@/components/landing/DeviceStart'
 import { HeroPreview } from '@/components/landing/HeroPreview'
 import { Pricing } from '@/components/landing/Pricing'
+import { Testimonials } from '@/components/landing/Testimonials'
 import { ThemeToggle } from '@/components/landing/ThemeToggle'
 import { AppleIcon, BookIcon, ChevronIcon, HistoryIconFeat, ImportIcon, MicIcon, QuizIconFeat, SummaryIcon, WindowsIcon } from '@/components/landing/icons'
 
@@ -27,8 +24,6 @@ const rise = (delay: number) => ({ animation: `step-fade-up 560ms ${SPRING} ${de
 // Nothing below the first screen waits for a scroll to become visible. It
 // used to, which left the page blank for anyone whose browser, reader or link
 // preview never fired the animation.
-
-type Device = 'windows' | 'iphone' | 'mac' | 'other'
 
 // The same small example all the way down: heard, written up, revised.
 const STAGES = [
@@ -68,86 +63,15 @@ const WHO: Record<string, { title: string; body: string }> = {
 
 const FIRST_FAQS = 6
 
+// Which app or browser each device is sent to: components/landing/DeviceStart.tsx.
 export default function LandingClient() {
+  return <LandingProvider><Home /></LandingProvider>
+}
+
+function Home() {
   const router = useRouter()
-  const [authed, setAuthed] = useState(false)
-  // Windows on the server and first paint, because most visitors are, then
-  // whatever this device is.
-  const [device, setDevice] = useState<Device>('windows')
-  const [english, setEnglish] = useState(true)
-  const [demo, setDemo] = useState<string | null>(null)
+  const { authed, openBrowser, play } = useLanding()
   const [allFaqs, setAllFaqs] = useState(false)
-  const [pastHero, setPastHero] = useState(false)
-  const heroButtons = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const ua = navigator.userAgent
-    // Already inside the Windows app: never offer to install it again.
-    const desktop = isElectronNative() ? null : detectDesktopPlatform()
-    // An iPad says it is a Mac, but a Mac has no touch screen. The Mac app
-    // would not run there.
-    const iPad = desktop === 'mac' && navigator.maxTouchPoints > 1
-    setDevice(/iPhone|iPod/.test(ua) ? 'iphone' : iPad ? 'other' : desktop ?? 'other')
-    setEnglish(/^en\b/i.test(navigator.language || 'en'))
-    // getSession() reads the cookie; getUser() can take seconds on a cold start.
-    createClient().auth.getSession().then(({ data }) => { if (data.session) setAuthed(true) })
-  }, [])
-
-  useEffect(() => {
-    const el = heroButtons.current
-    if (!el) return
-    const obs = new IntersectionObserver(([e]) => setPastHero(!e.isIntersecting && e.boundingClientRect.top < 0))
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [])
-
-  // The app comes first on Windows (owner decision 2026-12-24) and iPhone
-  // (2026-12-26): recording there costs nothing per hour and has no limit.
-  // The Windows app understands English only, so another browser language
-  // starts in the browser there, as does every other device. The Mac build is an unsigned beta, so it
-  // stays a link further down rather than the main button.
-  const app = authed ? null : device === 'iphone' || (device === 'windows' && english) ? device : null
-  const label = authed ? 'Open Demist' : app === 'windows' ? 'Get the free Windows app' : app === 'iphone' ? 'Get the free iPhone app' : 'Start free in your browser'
-
-  const openBrowser = useCallback(() => {
-    capture('get_started_clicked')
-    router.push(authed ? '/dashboard' : '/login')
-  }, [authed, router])
-
-  const start = (placement: string) => {
-    if (!app) return openBrowser()
-    capture(app === 'windows' ? 'ms_store_clicked' : 'app_store_clicked', { placement })
-    // On the phone, leaving this tab is what opens the App Store itself.
-    if (app === 'iphone') window.location.href = APP_STORE_URL
-    else window.open(MS_STORE_URL, '_blank', 'noopener,noreferrer')
-  }
-
-  const mainButton = (placement: string, className = '') => {
-    const cls = `inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl bg-brand-600 hover:brightness-[1.1] text-white font-semibold text-[16px] whitespace-nowrap transition-[filter,transform] duration-200 active:scale-[0.97] select-none ${className}`
-    return app ? (
-      <a
-        href={app === 'windows' ? MS_STORE_URL : APP_STORE_URL}
-        target={app === 'windows' ? '_blank' : undefined}
-        rel="noopener noreferrer"
-        onClick={() => capture(app === 'windows' ? 'ms_store_clicked' : 'app_store_clicked', { placement })}
-        className={cls}
-      >
-        {app === 'windows' ? <WindowsIcon /> : <AppleIcon />}{label}
-      </a>
-    ) : <button onClick={openBrowser} className={cls}>{label}</button>
-  }
-
-  const browserInstead = (placement: string) => app && (
-    <button
-      onClick={() => { capture('browser_instead_clicked', { placement, device }); openBrowser() }}
-      className="text-[13px] leading-relaxed py-1 underline underline-offset-4 hover:opacity-70 transition-opacity"
-      style={{ color: 'var(--fg-muted)' }}
-    >
-      {app === 'iphone' ? 'Use it in your browser instead' : 'Can’t install it, or lectures not in English? Use your browser'}
-    </button>
-  )
-
-  const play = (from: string) => { capture('home_sample_clicked', { from }); setDemo(from) }
 
   const heading = 'text-[28px] sm:text-[38px] font-bold tracking-tight leading-tight text-balance'
   const card = { background: 'var(--surface)', border: '1px solid var(--border)' }
@@ -183,18 +107,12 @@ export default function LandingClient() {
           <p className="text-[17px] sm:text-[19px] leading-relaxed mb-7 max-w-[480px] mx-auto lg:mx-0" style={{ color: 'var(--fg-muted)' }}>
             Demist explains the hard words as your lecturer says them, then writes your notes and flashcards.
           </p>
-          <div ref={heroButtons} className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 mb-3" style={rise(120)}>
-            {mainButton('hero_main')}
-            <button
-              onClick={() => play('hero')}
-              className="px-6 py-4 rounded-2xl font-semibold text-[15px] whitespace-nowrap transition-transform duration-200 active:scale-[0.97] select-none"
-              style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--fg)' }}
-            >
-              See a 30-second sample
-            </button>
-          </div>
-          <p className="text-[13px] mb-1" style={{ color: 'var(--fg-muted)' }}>Free plan. No card needed.</p>
-          {browserInstead('hero')}
+          <HeroButtons className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 mb-3" style={rise(120)}>
+            <MainButton placement="hero_main" />
+            <SampleButton from="hero" className="whitespace-nowrap">See a 30-second sample</SampleButton>
+          </HeroButtons>
+          <StartNote className="mb-1" />
+          <BrowserInstead placement="hero" />
         </div>
         <HeroPreview onPlay={() => play('preview')} />
       </section>
@@ -256,21 +174,7 @@ export default function LandingClient() {
         </ul>
       </section>
 
-      {TESTIMONIALS.length > 0 && (
-        <section id="students" className="relative z-10 px-5 sm:px-12 py-16 sm:py-20 max-w-6xl mx-auto">
-          <h2 className={`${heading} text-center mb-10`}>What students say.</h2>
-          <div className="flex flex-wrap justify-center gap-4">
-            {TESTIMONIALS.map(t => (
-              <figure key={t.quote} className="rounded-3xl p-6 w-full sm:max-w-[340px] flex flex-col" style={card}>
-                <blockquote className="text-[15px] leading-relaxed mb-4">&ldquo;{t.quote}&rdquo;</blockquote>
-                <figcaption className="mt-auto text-[13px]" style={{ color: 'var(--fg-muted)' }}>
-                  <span className="font-semibold" style={{ color: 'var(--fg)' }}>{t.name}</span>{t.detail ? `, ${t.detail}` : ''}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
+      <Testimonials />
 
       {/* ── Who it is for ── */}
       <section id="who" className="relative z-10 px-5 sm:px-12 py-16 sm:py-20 max-w-6xl mx-auto">
@@ -285,7 +189,7 @@ export default function LandingClient() {
         </div>
       </section>
 
-      <Pricing authed={authed} onStart={() => start('pricing')} />
+      <Pricing />
 
       {/* ── Where to get it ──
           The Mac line says beta and points at the install guide, because the
@@ -303,7 +207,7 @@ export default function LandingClient() {
             <span className="block text-[13px] leading-relaxed mb-3" style={{ color: 'var(--fg-muted)' }}>Free, no limit on recording, and it keeps listening with the screen locked. iOS 16.4 or later.</span>
             <span className="text-[13px] font-semibold" style={{ color: 'var(--accent)' }}>App Store →</span>
           </a>
-          <button id="browser" onClick={openBrowser} className="rounded-2xl p-5 text-left flex flex-col items-start hover:brightness-[0.98] transition-[filter]" style={card}>
+          <button id="browser" onClick={() => openBrowser('section')} className="rounded-2xl p-5 text-left flex flex-col items-start hover:brightness-[0.98] transition-[filter]" style={card}>
             <span className="text-[15px] font-semibold mb-1.5">Any browser</span>
             <span className="block text-[13px] leading-relaxed mb-3" style={{ color: 'var(--fg-muted)' }}>Nothing to install, and it follows lectures in other languages. Works on Android, Mac and Chromebook.</span>
             <span className="text-[13px] font-semibold" style={{ color: 'var(--accent)' }}>{authed ? 'Open Demist →' : 'Start free →'}</span>
@@ -333,8 +237,8 @@ export default function LandingClient() {
       <section className="relative z-10 px-6 py-20 sm:py-28 text-center">
         <h2 className="text-balance text-[32px] sm:text-[48px] font-bold tracking-tight mb-4 leading-[1.08] max-w-lg mx-auto">Take it to your next lecture.</h2>
         <p className="text-[16px] mb-8" style={{ color: 'var(--fg-muted)' }}>Free plan. No card needed.</p>
-        {mainButton('final_main')}
-        <div className="mt-3">{browserInstead('final')}</div>
+        <MainButton placement="final_main" />
+        <div className="mt-3"><BrowserInstead placement="final" /></div>
       </section>
 
       {/* Demist is Graceful Minds, so this is the logo on its own, not a block
@@ -383,22 +287,6 @@ export default function LandingClient() {
           <p>© {new Date().getFullYear()} Graceful Minds</p>
         </div>
       </footer>
-
-      {/* ── Phone button ── only once the main one has scrolled away. */}
-      {pastHero && !demo && (
-        <div className="sm:hidden fixed inset-x-0 bottom-0 z-40 px-4 pt-3" style={{ background: 'var(--mobile-nav-bg)', borderTop: '1px solid var(--border)', paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-          {mainButton('sticky', 'w-full')}
-        </div>
-      )}
-
-      {demo && (
-        <SampleLecture
-          source={`home_${demo}`}
-          recordLabel={label}
-          onClose={() => setDemo(null)}
-          onRecord={() => { setDemo(null); start('sample') }}
-        />
-      )}
     </main>
   )
 }

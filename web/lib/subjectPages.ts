@@ -24,10 +24,12 @@
 
 export interface SubjectPage {
   slug: string
-  /** Used in the <h1> and throughout the copy, e.g. "a nursing lecture". */
+  /** Used throughout the copy, e.g. "a nursing lecture". */
   subject: string
   /** How students describe themselves, e.g. "nursing students". */
   audience: string
+  /** The <h1>: what the reader gets. Metadata keeps `title`. */
+  headline: string
   title: string
   description: string
   /** The specific pain, in that subject's language. Two sentences, no more. */
@@ -42,6 +44,7 @@ export const SUBJECT_PAGES: SubjectPage[] = [
     slug: 'medicine',
     subject: 'medical',
     audience: 'medical students',
+    headline: 'Understand complex medical terminology as it is taught.',
     title: 'Demist for medical students',
     description:
       'Demist listens to your medical lectures and explains the terminology as your lecturer says it, then builds a glossary and flashcards from what came up. Free, and the Windows app runs entirely on your own computer.',
@@ -63,6 +66,7 @@ export const SUBJECT_PAGES: SubjectPage[] = [
     slug: 'nursing',
     subject: 'nursing',
     audience: 'nursing students',
+    headline: 'Clinical words explained while your lecturer is still talking.',
     title: 'Demist for nursing students',
     description:
       'Demist explains clinical terminology during your nursing lectures, as it is said, and turns it into a glossary and flashcards afterwards. Free, and the Windows app runs entirely on your own computer.',
@@ -84,6 +88,7 @@ export const SUBJECT_PAGES: SubjectPage[] = [
     slug: 'psychology',
     subject: 'psychology',
     audience: 'psychology students',
+    headline: 'Keep up with the theory and the statistics.',
     title: 'Demist for psychology students',
     description:
       'Demist explains psychological and statistical terminology during your lectures, then builds a glossary and flashcards from it. Free, and the Windows app runs entirely on your own computer.',
@@ -105,6 +110,7 @@ export const SUBJECT_PAGES: SubjectPage[] = [
     slug: 'law',
     subject: 'law',
     audience: 'law students',
+    headline: 'Less note-taking. More understanding.',
     title: 'Demist for law students',
     description:
       'Demist explains legal terminology and case names during your lectures, then builds a glossary and flashcards from them. Free, and the Windows app runs entirely on your own computer.',
@@ -126,6 +132,7 @@ export const SUBJECT_PAGES: SubjectPage[] = [
     slug: 'business',
     subject: 'business and economics',
     audience: 'business and economics students',
+    headline: 'Do not let one unfamiliar term cost you the whole lecture.',
     title: 'Demist for business and economics students',
     description:
       'Demist explains economic and financial terminology during your lectures, then builds a glossary and flashcards from it. Free, and the Windows app runs entirely on your own computer.',
@@ -147,6 +154,7 @@ export const SUBJECT_PAGES: SubjectPage[] = [
     slug: 'pharmacy',
     subject: 'pharmacy',
     audience: 'pharmacy students',
+    headline: 'Keep up with drug names and mechanisms as they are taught.',
     title: 'Demist for pharmacy students',
     description:
       'Demist explains pharmacology and pharmaceutics terminology during your pharmacy lectures, then builds a glossary and flashcards from it. Free, and the Windows app runs entirely on your own computer.',
@@ -168,6 +176,7 @@ export const SUBJECT_PAGES: SubjectPage[] = [
     slug: 'engineering',
     subject: 'engineering',
     audience: 'engineering students',
+    headline: 'Catch the concept the first time it is named.',
     title: 'Demist for engineering students',
     description:
       'Demist explains engineering terminology during your lectures, as your lecturer says it, then builds a glossary and flashcards from it. Free, and the Windows app runs entirely on your own computer.',
@@ -189,6 +198,7 @@ export const SUBJECT_PAGES: SubjectPage[] = [
     slug: 'international-students',
     subject: 'university',
     audience: 'international students',
+    headline: 'Do not let a new language hold back your degree.',
     title: 'Demist for international students',
     description:
       'Demist helps international students follow lectures in English: it explains unfamiliar terms as they are said, can translate those explanations, and works alongside your university\'s lecture recordings. Free to start.',

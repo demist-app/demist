@@ -30,6 +30,11 @@ const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, { apiVersion: '202
 const FIRST_WEEK_DAYS = 7
 const FIRST_WEEK_COUPON = Deno.env.get('STRIPE_FIRST_WEEK_COUPON')
 
+// Pro offers (migration 054). The database decides who has one; this only
+// applies it, and only to the plan it is for. bonus_month is stamped on the
+// subscription and granted by stripe-webhook once the year is paid for.
+const FIRST_MONTH_COUPON = 'FIRSTMONTH10'
+
 const PRICE_BY_INTERVAL: Record<string, string | undefined> = {
   month: Deno.env.get('STRIPE_PRICE_ID_MONTHLY'),
   year: Deno.env.get('STRIPE_PRICE_ID_ANNUAL'),
@@ -159,7 +164,15 @@ serve(async (req) => {
     // Decided here from the account's own creation date, never from anything
     // the page sends, so it cannot be claimed late.
     const inFirstWeek = Date.now() - Date.parse(user.created_at) < FIRST_WEEK_DAYS * 86_400_000
-    const discounts = FIRST_WEEK_COUPON && interval === 'year' && inFirstWeek ? [{ coupon: FIRST_WEEK_COUPON }] : undefined
+    const offers = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    // An offer that cannot be looked up must never stop someone paying.
+    const { data: offer, error: offerErr } = await offers.rpc('pro_offer_for', { p_user: user.id }).maybeSingle()
+    if (offerErr) console.error('stripe-checkout: offer lookup', offerErr.message)
+    const kind = (offer as { kind?: string } | null)?.kind
+    const bonusMonth = kind === 'bonus_month' && interval === 'year'
+    const coupon = FIRST_WEEK_COUPON && interval === 'year' && inFirstWeek ? FIRST_WEEK_COUPON
+      : kind === 'month_10' && interval === 'month' ? FIRST_MONTH_COUPON : null
+    const discounts = coupon ? [{ coupon }] : undefined
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       ui_mode: 'embedded',
@@ -168,8 +181,14 @@ serve(async (req) => {
       ...(discounts ? { discounts } : {}),
       return_url: `${APP_ORIGIN}/profile?checkout=success`,
       client_reference_id: user.id,
-      subscription_data: { metadata: { supabase_user_id: user.id } },
+      subscription_data: {
+        metadata: { supabase_user_id: user.id, ...(bonusMonth ? { offer: 'bonus_month' } : coupon === FIRST_MONTH_COUPON ? { offer: 'month_10' } : {}) },
+      },
     })
+    // After the session exists: this is what "opened checkout" means. The
+    // first time counts, so opening it again does not restart the clock.
+    const { error: startErr } = await offers.from('checkout_starts').upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true })
+    if (startErr) console.error('stripe-checkout: checkout_starts', startErr.message)
 
     return new Response(JSON.stringify({ clientSecret: session.client_secret }), {
       headers: { ...CORS, 'Content-Type': 'application/json' },

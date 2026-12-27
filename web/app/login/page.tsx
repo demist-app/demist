@@ -66,6 +66,7 @@ export default function Login() {
   const router = useRouter()
   const [step, setStep] = useState<Step>('email')
   const [email, setEmail] = useState('')
+  const [noOffers, setNoOffers] = useState(false)
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -209,6 +210,17 @@ export default function Login() {
     // Via analytics.identify, which also sets the internal-account flag.
     identify(data.user!.id)
     posthog.capture('login_success', { method: 'otp' })
+    // The first code an account ever confirms is its sign-up.
+    const u = data.user!
+    const isNew = !!u.email_confirmed_at && Date.now() - Date.parse(u.email_confirmed_at) < 120_000 && Date.now() - Date.parse(u.created_at) < 86_400_000
+    if (isNew) posthog.capture('signup_completed', { offers: !noOffers })
+    // A new account was told about offer emails beside the email box, so not
+    // ticking "no thanks" is its answer. Someone signing back in only ever has
+    // them turned off here, never on.
+    if (isNew || noOffers) {
+      const { error: prefErr } = await supabase.auth.updateUser({ data: { marketing_emails: !noOffers, marketing_choice_at: new Date().toISOString() } })
+      if (prefErr) console.error('email choice not saved:', prefErr.message)
+    }
     const { data: profile } = await supabase
       .from('profiles')
       .select('course, year_of_study')
@@ -287,6 +299,13 @@ export default function Login() {
                 onFocus={e => (e.target.style.borderColor = 'var(--accent)')}
                 onBlur={e => (e.target.style.borderColor = '')}
               />
+              <div className="text-[12px] leading-relaxed text-gray-600 dark:text-white/50 px-1">
+                <p>If you are new, we will email you offers on Demist Pro and news, at most once a week. You can stop them at any time.</p>
+                <label className="flex items-center gap-2 mt-1.5 py-1 cursor-pointer">
+                  <input type="checkbox" checked={noOffers} onChange={e => setNoOffers(e.target.checked)} className="w-4 h-4 shrink-0" style={{ accentColor: 'var(--accent)' }} />
+                  No thanks, do not email me offers
+                </label>
+              </div>
               {/* Secondary on desktop: "start without an account" is the
                   primary action there, and two accent-filled buttons would
                   give the user no steer at all. */}
