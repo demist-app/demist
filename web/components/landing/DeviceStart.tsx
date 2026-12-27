@@ -209,9 +209,10 @@ export function SampleButton({ from, className = '', children }: { from: string;
   return (
     <button
       onClick={() => play(from)}
-      className={`px-6 py-4 rounded-2xl font-semibold text-[15px] transition-transform duration-200 active:scale-[0.97] select-none ${className}`}
+      className={`px-6 py-4 rounded-2xl inline-flex items-center justify-center gap-2.5 font-semibold text-[15px] transition-transform duration-200 active:scale-[0.97] select-none ${className}`}
       style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--fg)' }}
     >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--accent)" className="shrink-0" aria-hidden><path d="M6 3.5v17l14-8.5z" /></svg>
       {children}
     </button>
   )

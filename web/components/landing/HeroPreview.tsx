@@ -24,7 +24,7 @@ export function HeroPreview({ onPlay }: { onPlay: () => void }) {
 
   return (
     <div className="w-full max-w-[400px] mx-auto text-left">
-      <div className="rounded-3xl p-5 sm:p-6" style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-md)' }}>
+      <div className="rounded-3xl p-5 sm:p-6 !pb-10" style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-md)' }}>
         <div className="flex items-center justify-between mb-4">
           <span className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
@@ -65,8 +65,15 @@ export function HeroPreview({ onPlay }: { onPlay: () => void }) {
           ))}
         </div>
       </div>
-      <button onClick={onPlay} className="block mx-auto mt-3 py-1 text-[13px] underline underline-offset-4 hover:opacity-70 transition-opacity" style={{ color: 'var(--fg-muted)' }}>
-        Play a whole sample, from lecture to notes
+      <button
+        onClick={onPlay}
+        className="relative z-10 -mt-6 mx-auto flex items-center gap-2.5 pl-2 pr-5 h-12 rounded-full text-[14px] font-semibold hover:-translate-y-0.5 active:scale-[0.97] transition-transform"
+        style={{ background: 'var(--surface)', color: 'var(--fg)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-md)' }}
+      >
+        <span className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'var(--accent-solid)' }}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="#fff" aria-hidden><path d="M7 3.5v17l14-8.5z" /></svg>
+        </span>
+        Hear a sample lecture
       </button>
     </div>
   )

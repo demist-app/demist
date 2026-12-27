@@ -109,7 +109,7 @@ function Home() {
           </p>
           <HeroButtons className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 mb-3" style={rise(120)}>
             <MainButton placement="hero_main" />
-            <SampleButton from="hero" className="whitespace-nowrap">See a 30-second sample</SampleButton>
+            <SampleButton from="hero" className="whitespace-nowrap">Watch a 30-second lecture</SampleButton>
           </HeroButtons>
           <StartNote className="mb-1" />
           <BrowserInstead placement="hero" />
@@ -157,7 +157,7 @@ function Home() {
         </ol>
         <div className="text-center mt-8">
           <button onClick={() => play('how')} className="px-6 py-3.5 rounded-2xl font-semibold text-[15px] transition-transform active:scale-[0.97]" style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)' }}>
-            Watch it happen in 30 seconds
+            Watch a 30-second lecture
           </button>
         </div>
 

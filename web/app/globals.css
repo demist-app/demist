@@ -265,6 +265,11 @@ button, a {
   from { transform: translateY(18px); opacity: 0; }
   to   { transform: translateY(0);    opacity: 1; }
 }
+@keyframes explained {
+  from { transform: translateX(-28px) scale(0.96); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+.animate-explained { animation: explained 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes glow-float {
   0%, 100% { transform: translateY(0px) scale(1); }
   50%       { transform: translateY(-32px) scale(1.06); }
@@ -330,7 +335,7 @@ button, a {
 
 /* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
-  .animate-step, .animate-float, .animate-slide-up, .animate-slide-down, .animate-ring {
+  .animate-explained, .animate-step, .animate-float, .animate-slide-up, .animate-slide-down, .animate-ring {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

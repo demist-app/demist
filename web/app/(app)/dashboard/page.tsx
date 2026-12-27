@@ -1122,6 +1122,7 @@ export default function Dashboard() {
       {(showSample || (sampleDue && !reviewTerms && !sessionSummary && !paywall && !isRecording)) && (
         <SampleLecture
           source={showSample ? 'empty_dashboard' : 'short_recording'}
+          sound={showSample}
           onClose={() => { setShowSample(false); setSampleDue(false) }}
           onRecord={() => { setShowSample(false); setSampleDue(false); if (recordReady) pressRecord() }}
         />

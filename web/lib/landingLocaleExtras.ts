@@ -47,7 +47,6 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       notesTitle: 'Et à la fin du cours',
       cardsTitle: 'Avant l’examen',
       lines: [
-        'Bon, la semaine dernière, on a vu comment l’ancien modèle explique la mémoire.',
         'Aujourd’hui, on passe à la mémoire de travail, proposée par Baddeley et Hitch en 1974.',
         'L’administrateur central décide de ce à quoi tu fais attention, mais il ne stocke rien lui-même.',
         'La boucle phonologique traite les sons : c’est elle que tu utilises quand tu répètes un numéro dans ta tête.',
@@ -72,6 +71,9 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       turnOver: 'Dis ce que ça veut dire, puis touche la fiche pour la retourner',
       nextCard: 'Fiche suivante',
       skip: 'Aller à la fin',
+      pause: 'Pause',
+      play: 'Lire',
+      again: 'Revoir',
       close: 'Fermer',
     },
     pricing: {
@@ -111,7 +113,6 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       notesTitle: 'Y cuando termina',
       cardsTitle: 'Antes del examen',
       lines: [
-        'Bueno, la semana pasada vimos cómo explica la memoria el modelo más antiguo.',
         'Hoy pasamos a la memoria de trabajo, de Baddeley y Hitch, de 1974.',
         'El ejecutivo central decide a qué prestas atención, pero él mismo no almacena nada.',
         'El bucle fonológico se ocupa del sonido, así que es lo que usas cuando repites un número en tu cabeza.',
@@ -136,6 +137,9 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       turnOver: 'Di qué significa y luego toca la tarjeta para darle la vuelta',
       nextCard: 'Siguiente tarjeta',
       skip: 'Ir al final',
+      pause: 'Pausar',
+      play: 'Reproducir',
+      again: 'Ver otra vez',
       close: 'Cerrar',
     },
     pricing: {
@@ -175,7 +179,6 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       notesTitle: 'E quando finisce',
       cardsTitle: 'Prima dell’esame',
       lines: [
-        'Allora, la settimana scorsa abbiamo visto come il modello più vecchio spiega la memoria.',
         'Oggi passiamo alla memoria di lavoro, di Baddeley e Hitch, del 1974.',
         'L’esecutivo centrale decide a cosa presti attenzione, ma di per sé non conserva nulla.',
         'Il circuito fonologico si occupa dei suoni, quindi è quello che usi quando ripeti un numero nella tua testa.',
@@ -200,6 +203,9 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       turnOver: 'Di’ cosa significa, poi tocca la carta per girarla',
       nextCard: 'Prossima carta',
       skip: 'Vai alla fine',
+      pause: 'Pausa',
+      play: 'Riproduci',
+      again: 'Rivedi',
       close: 'Chiudi',
     },
     pricing: {
@@ -239,7 +245,6 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       notesTitle: 'Und wenn sie zu Ende ist',
       cardsTitle: 'Vor der Prüfung',
       lines: [
-        'Also, letzte Woche haben wir uns angesehen, wie das ältere Modell das Gedächtnis erklärt.',
         'Heute geht es weiter mit dem Arbeitsgedächtnis, von Baddeley und Hitch aus dem Jahr 1974.',
         'Die zentrale Exekutive entscheidet, worauf du achtest, speichert aber selbst nichts.',
         'Die phonologische Schleife verarbeitet Klang, du nutzt sie also, wenn du eine Nummer im Kopf wiederholst.',
@@ -264,6 +269,9 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       turnOver: 'Sag, was es bedeutet, und tippe dann, um die Karte umzudrehen',
       nextCard: 'Nächste Karte',
       skip: 'Zum Ende springen',
+      pause: 'Pause',
+      play: 'Abspielen',
+      again: 'Noch einmal ansehen',
       close: 'Schließen',
     },
     pricing: {
@@ -303,7 +311,6 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       notesTitle: 'E quando acaba',
       cardsTitle: 'Antes do exame',
       lines: [
-        'Bem, na semana passada vimos como o modelo mais antigo explica a memória.',
         'Hoje passamos à memória de trabalho, de Baddeley e Hitch, de 1974.',
         'O executivo central decide a que se presta atenção, mas ele próprio não guarda nada.',
         'O loop fonológico trata do som, por isso é o que se usa ao repetir um número mentalmente.',
@@ -328,6 +335,9 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       turnOver: 'Diga o que significa e depois toque no cartão para o virar',
       nextCard: 'Cartão seguinte',
       skip: 'Ir para o fim',
+      pause: 'Pausar',
+      play: 'Reproduzir',
+      again: 'Ver de novo',
       close: 'Fechar',
     },
     pricing: {
@@ -367,7 +377,6 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       notesTitle: 'En als het is afgelopen',
       cardsTitle: 'Voor het tentamen',
       lines: [
-        'Goed, vorige week hebben we gekeken hoe het oudere model het geheugen verklaart.',
         'Vandaag gaan we verder met het werkgeheugen, van Baddeley en Hitch uit 1974.',
         'De centrale executieve bepaalt waar je op let, maar slaat zelf niets op.',
         'De fonologische lus verwerkt geluid, dus die gebruik je als je een nummer in je hoofd herhaalt.',
@@ -392,6 +401,9 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       turnOver: 'Zeg wat het betekent en tik dan om de kaart om te draaien',
       nextCard: 'Volgende kaart',
       skip: 'Naar het einde',
+      pause: 'Pauzeren',
+      play: 'Afspelen',
+      again: 'Opnieuw bekijken',
       close: 'Sluiten',
     },
     pricing: {
@@ -431,7 +443,6 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       notesTitle: 'A gdy wykład się skończy',
       cardsTitle: 'Przed egzaminem',
       lines: [
-        'Dobrze, w zeszłym tygodniu zobaczyliśmy, jak starszy model wyjaśnia pamięć.',
         'Dziś przechodzimy do pamięci roboczej, czyli modelu Baddeleya i Hitcha z 1974 roku.',
         'Centralny system wykonawczy decyduje, na co zwracasz uwagę, ale sam niczego nie przechowuje.',
         'Pętla fonologiczna zajmuje się dźwiękiem, więc to jej używasz, gdy powtarzasz w głowie jakiś numer.',
@@ -456,6 +467,9 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       turnOver: 'Powiedz, co to znaczy, a potem dotknij fiszki, żeby ją odwrócić',
       nextCard: 'Następna fiszka',
       skip: 'Przejdź na koniec',
+      pause: 'Wstrzymaj',
+      play: 'Odtwórz',
+      again: 'Obejrzyj ponownie',
       close: 'Zamknij',
     },
     pricing: {
@@ -495,7 +509,6 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       notesTitle: 'Και όταν τελειώσει',
       cardsTitle: 'Πριν από την εξέταση',
       lines: [
-        'Λοιπόν, την προηγούμενη εβδομάδα είδαμε πώς εξηγεί τη μνήμη το παλαιότερο μοντέλο.',
         'Σήμερα περνάμε στην εργαζόμενη μνήμη, των Baddeley και Hitch, από το 1974.',
         'Το κεντρικό εκτελεστικό σύστημα αποφασίζει πού στρέφεις την προσοχή σου, αλλά το ίδιο δεν αποθηκεύει τίποτα.',
         'Το φωνολογικό κύκλωμα ασχολείται με τον ήχο, άρα αυτό χρησιμοποιείς όταν επαναλαμβάνεις έναν αριθμό μέσα στο μυαλό σου.',
@@ -520,6 +533,9 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       turnOver: 'Πες τι σημαίνει και μετά πάτα την κάρτα για να γυρίσει',
       nextCard: 'Επόμενη κάρτα',
       skip: 'Πήγαινε στο τέλος',
+      pause: 'Παύση',
+      play: 'Αναπαραγωγή',
+      again: 'Δες το ξανά',
       close: 'Κλείσιμο',
     },
     pricing: {
@@ -559,7 +575,6 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       notesTitle: 'Ders bittiğinde',
       cardsTitle: 'Sınavdan önce',
       lines: [
-        'Evet, geçen hafta eski modelin belleği nasıl açıkladığına baktık.',
         'Bugün çalışma belleğine geçiyoruz, Baddeley ve Hitch’in 1974 tarihli modeli.',
         'Merkezi yönetici neye dikkat edeceğine karar verir, ama kendisi hiçbir şey depolamaz.',
         'Fonolojik döngü sesle ilgilenir, yani bir numarayı kafanın içinde tekrar ederken onu kullanırsın.',
@@ -584,6 +599,9 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       turnOver: 'Ne anlama geldiğini söyle, sonra çevirmek için karta dokun',
       nextCard: 'Sonraki kart',
       skip: 'Sona atla',
+      pause: 'Duraklat',
+      play: 'Oynat',
+      again: 'Tekrar izle',
       close: 'Kapat',
     },
     pricing: {
@@ -623,7 +641,6 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       notesTitle: 'Iar când se termină',
       cardsTitle: 'Înainte de examen',
       lines: [
-        'Bun, săptămâna trecută am văzut cum explică memoria modelul mai vechi.',
         'Astăzi trecem la memoria de lucru, de la Baddeley și Hitch, din 1974.',
         'Executivul central decide la ce ești atent, dar el însuși nu stochează nimic.',
         'Bucla fonologică se ocupă de sunet, deci pe ea o folosești când repeți un număr în minte.',
@@ -648,6 +665,9 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       turnOver: 'Spune ce înseamnă, apoi atinge cardul ca să îl întorci',
       nextCard: 'Cardul următor',
       skip: 'Sari la final',
+      pause: 'Pauză',
+      play: 'Redă',
+      again: 'Vezi din nou',
       close: 'Închide',
     },
     pricing: {
