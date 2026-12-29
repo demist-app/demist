@@ -87,7 +87,8 @@ export function LectureNotes({ sessionId, title, transcript, saved, language }: 
   }
 
   const chars = (transcript ?? '').trim().length
-  if (!notes && chars < NOTES_MIN_CHARS) return null
+  // Said, not left blank: a first test lecture is nearly always this short.
+  if (!notes && chars < NOTES_MIN_CHARS) return chars ? <T tone="muted" style={{ marginTop: 16 }}>This lecture is too short for notes. They need about two minutes of talking.</T> : null
 
   const reminderBox = remind.length > 0 ? (
     <View style={{ marginTop: 18, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: c.accentBorder, backgroundColor: c.accentSoft, gap: 8 }}>

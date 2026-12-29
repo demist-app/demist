@@ -13,12 +13,14 @@ import { StopIcon } from '../../components/icons'
 // redesign). Four tabs: Settings moved behind the profile button, Flashcards
 // and the Glossary share Study. SDK 56 imports from unstable-native-tabs.
 export default function TabLayout() {
-  const { c } = usePrefs()
+  const { c, prefs } = usePrefs()
   const { status } = useRecording()
   const pathname = usePathname()
   // Liquid Glass changes its own background with what is under it, so the
   // tint has to be a dynamic colour rather than one picked for our theme.
-  const tint = Platform.OS === 'ios' ? DynamicColorIOS({ light: '#5B3F8F', dark: '#C3B2EA' }) : c.accent
+  const tint = Platform.OS === 'ios' ? DynamicColorIOS(prefs.greyscale ? { light: '#4B4B4B', dark: '#BABABA' } : { light: '#5B3F8F', dark: '#C3B2EA' }) : c.accent
+  // iOS writes the badge in white, which dark mode's pale teal hid.
+  const badge = prefs.greyscale ? '#696969' : '#2A777A'
   // While a lecture records, every other tab gets a strip above the tab bar
   // with the timer and Stop, so a student who went to Study mid-lecture can
   // stop without finding their way back (user decision 2026-12-14). Not on
@@ -27,7 +29,7 @@ export default function TabLayout() {
   const live = status === 'recording' || status === 'stopping'
   const showStrip = Platform.OS === 'ios' && live && pathname !== '/'
   return (
-    <NativeTabs tintColor={tint} badgeBackgroundColor={c.calm} minimizeBehavior="never">
+    <NativeTabs tintColor={tint} badgeBackgroundColor={badge} minimizeBehavior="never">
       {showStrip ? (
         <NativeTabs.BottomAccessory>
           <RecordingStrip />

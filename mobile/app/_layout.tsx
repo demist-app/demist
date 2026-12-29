@@ -1,7 +1,9 @@
-import { useEffect } from 'react'
-import { Stack } from 'expo-router'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
+import { Appearance, Platform } from 'react-native'
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
+import * as SystemUI from 'expo-system-ui'
 import { useFonts } from 'expo-font'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -27,6 +29,24 @@ function Gate() {
   const { session, profile, profileLoaded } = useAccount()
   const ready = loaded && session !== undefined && (!session || profileLoaded)
 
+  // Everything iOS draws itself (tab bar, keyboard, alerts, pickers, switches)
+  // follows the PHONE's light or dark setting, not the one chosen in Demist, so
+  // Dark in Demist on a light phone had a white bar under a dark lecture (user
+  // report 2026-12-28). This gives the whole app window the chosen look.
+  // 'unspecified' hands it back to the phone.
+  useLayoutEffect(() => {
+    if (!loaded || Platform.OS === 'web') return
+    Appearance.setColorScheme(prefs.appearance === 'system' ? 'unspecified' : prefs.appearance)
+  }, [loaded, prefs.appearance])
+  // Behind every screen: seen while the phone turns or the keyboard moves.
+  useEffect(() => { if (loaded) SystemUI.setBackgroundColorAsync(c.bg).catch(() => {}) }, [loaded, c.bg])
+  // Expo Router paints its own background under each tab, light grey unless it
+  // is given a theme.
+  const theme = useMemo(() => ({
+    ...DefaultTheme, dark: c.dark,
+    colors: { primary: c.accent, background: c.bg, card: c.bg, text: c.fg, border: c.border, notification: c.calm },
+  }), [c])
+
   useEffect(() => { if (ready) void SplashScreen.hideAsync() }, [ready])
   if (!ready) return null
 
@@ -37,7 +57,7 @@ function Gate() {
   const onboarded = !!profile?.year_of_study && meetsMinimumAge(profile?.date_of_birth) === true
 
   return (
-    <>
+    <ThemeProvider value={theme}>
       <StatusBar style={c.dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Protected guard={!signedIn}>
@@ -64,7 +84,7 @@ function Gate() {
           <Stack.Screen name="exam" />
         </Stack.Protected>
       </Stack>
-    </>
+    </ThemeProvider>
   )
 }
 

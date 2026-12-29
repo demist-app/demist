@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, KeyboardAvoidingView, Linking, Platform, Pressable, View, type TextInput } from 'react-native'
 import { supabase } from '../lib/supabase'
 import { capture } from '../lib/analytics'
+import { emailSuggestion } from '../lib/shared/emailTypo'
 import { usePrefs } from '../lib/prefs'
 import { Button, Input, Mark, Screen, T, haptic, useReducedMotion } from '../components/ui'
 import { radius } from '../lib/theme'
@@ -31,6 +32,9 @@ export default function Login() {
   const reduced = useReducedMotion()
   const [step, setStep] = useState<Step>('email')
   const [email, setEmail] = useState('')
+  // The address we asked "did you mean" about. Pressing Send again keeps it.
+  const [asked, setAsked] = useState('')
+  const meant = asked && asked === email ? emailSuggestion(email) : null
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -66,6 +70,8 @@ export default function Login() {
     const e = email.trim().toLowerCase()
     if (!e) return
     if (e === REVIEW_EMAIL) { setStep('password'); return }
+    const suggestion = emailSuggestion(e)
+    if (suggestion && asked !== email) { setAsked(email); AccessibilityInfo.announceForAccessibility(`Did you mean ${suggestion}?`); return }
     setLoading(true); setError('')
     const { error } = await supabase.auth.signInWithOtp({ email: e, options: { shouldCreateUser: true } })
     setLoading(false)
@@ -97,7 +103,7 @@ export default function Login() {
   const heading = { email: 'Sign in', code: 'Check your email', password: 'Review account' }[step]
   const lead = {
     email: 'We will email you a 6-digit code. No password needed.',
-    code: `We sent a code to ${email.trim()}.`,
+    code: `We sent a code to ${email.trim()}. Not there in a minute? Check the address is right, and look in your junk or spam folder.`,
     password: `Enter the password for ${REVIEW_EMAIL}.`,
   }[step]
 
@@ -129,6 +135,12 @@ export default function Login() {
                 textContentType="emailAddress" returnKeyType="next" onSubmitEditing={sendCode}
                 accessibilityLabel="Email address"
               />
+              {meant ? (
+                <View style={{ marginTop: 10 }}>
+                  <T size={15}>Did you mean {meant}?</T>
+                  <TextLink label="Yes, use that" onPress={() => { haptic.tap(); setEmail(meant) }} />
+                </View>
+              ) : null}
               <Button style={{ marginTop: 12 }} label="Send code" onPress={sendCode} loading={loading} disabled={!email.trim()} />
             </>
           )}
