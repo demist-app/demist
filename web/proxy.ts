@@ -40,8 +40,10 @@ export function proxy(request: NextRequest) {
   if (!isAppRoute) return NextResponse.next()
 
   // Check for Supabase session cookie (sb-<project-ref>-auth-token)
+  // A session too big for one cookie is split into ...-auth-token.0, .1 and so
+  // on, with no plain one. Missing those locked people out after a good sign-in.
   const hasSession = request.cookies.getAll().some(
-    (c) => c.name.startsWith('sb-') && c.name.endsWith('-auth-token') && c.value.length > 0
+    (c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name) && c.value.length > 0
   )
 
   if (!hasSession) {
