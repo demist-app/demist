@@ -203,3 +203,42 @@ export async function autoNotes(sessionId: string, transcript: string, language?
   if (left !== null && transcript.trim().length < AUTO_FREE_MIN_CHARS) return
   await makeNotes({ sessionId, transcript, language, auto: true })
 }
+
+// Notes being written live only in memory, so closing the Windows app part way
+// lost them and nothing started them again (a customer closed it 48 seconds
+// into an eight-minute job on 2026-12-29). The transcript is saved, so anything
+// recent without notes is simply made again.
+const RESUME_DAYS = 3
+const RESUME_MAX = 3
+const RESUME_TRIES = 3   // a lecture that keeps failing must not cost every launch
+const triesKey = (id: string) => `demist-notes-retry-${id}`
+
+/** Desktop app only: finish notes that were cut off by closing the app or by a new recording. */
+export async function resumeUnfinishedNotes(): Promise<void> {
+  if (notesEngine() !== 'device' || running || recordingNow()) return
+  try {
+    const sb = createClient()
+    const { data: { session } } = await sb.auth.getSession()
+    if (!session?.user) return
+    const { data, error } = await sb.from('sessions').select('id, transcript')
+      .eq('user_id', session.user.id).eq('source', 'live').is('summary', null)
+      .not('ended_at', 'is', null).not('transcript', 'is', null)
+      .gte('started_at', new Date(Date.now() - RESUME_DAYS * 86_400_000).toISOString())
+      .order('started_at', { ascending: false }).limit(RESUME_MAX)
+    if (error) { console.error('unfinished notes:', error.message); return }
+    for (const s of data ?? []) {
+      const text = (s.transcript as string).trim()
+      // Real lectures only, and never the locked preview, which is not saved
+      // and would be written again on every launch.
+      if (text.length < AUTO_FREE_MIN_CHARS || await freeNotesLeft() === 0) continue
+      if (running || recordingNow()) return
+      const tries = Number(localStorage.getItem(triesKey(s.id)) ?? 0)
+      if (tries >= RESUME_TRIES) continue
+      localStorage.setItem(triesKey(s.id), String(tries + 1))
+      await makeNotes({ sessionId: s.id, transcript: text, auto: true })
+      if (notesState(s.id).status === 'done') localStorage.removeItem(triesKey(s.id))
+      // Cut off by a new recording, which is not this lecture's fault.
+      else if (notesState(s.id).status === 'paused') { localStorage.setItem(triesKey(s.id), String(tries)); return }
+    }
+  } catch (e) { console.error('unfinished notes:', e) }
+}

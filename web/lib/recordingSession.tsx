@@ -37,7 +37,7 @@ import { hiddenWords, isHidden } from '@/lib/hiddenWords'
 import { classifySession, type SessionOutcome } from '@/lib/sessionOutcome'
 import { SURVEY_ID, SURVEY_DONE_KEY } from '@/lib/survey'
 import { LectureAudioRecorder } from '@/lib/lectureAudio'
-import { autoNotes, setRecordingProbe } from '@/lib/makeNotes'
+import { autoNotes, resumeUnfinishedNotes, setRecordingProbe } from '@/lib/makeNotes'
 import { runEngineCheck, engineCheckSupported } from '@/lib/engineCheck'
 import { noteSubjectChoice, recordingName } from '@/lib/classNow'
 import { PauseWatcher, RewindFilter } from '@/lib/videoMode'
@@ -435,7 +435,13 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
   isProRef.current = isPro
   const lectureAudioRef = useRef<LectureAudioRecorder | null>(null)
   // Notes made on the computer stop while a lecture is being recorded.
-  useEffect(() => { setRecordingProbe(() => isActiveRef.current) }, [])
+  useEffect(() => {
+    setRecordingProbe(() => isActiveRef.current)
+    // Notes cut off by closing the app. Late enough that opening the app and
+    // pressing record straight away is never slowed by it.
+    const t = setTimeout(() => { void resumeUnfinishedNotes() }, 45_000)
+    return () => clearTimeout(t)
+  }, [])
   // Pro lifts the browser recording cap, and entitlements load independently
   // of the dashboard's own data, so the counter must be recomputed when either
   // side changes. A ref for the value, an effect for the timing.
@@ -3018,7 +3024,7 @@ export function RecordingSessionProvider({ children }: { children: ReactNode }) 
               // Only once the transcript is saved, which is also the moment
               // it is certain it may be. Not awaited: it can take minutes on
               // the desktop app, and the summary below must not wait for it.
-              void autoNotes(capturedSid, tx, capturedLang)
+              void autoNotes(capturedSid, tx, capturedLang).then(resumeUnfinishedNotes)
             }
           }
           // Eligibility (above) already passed by this point either way.
