@@ -35,17 +35,11 @@ const FIRST_WEEK_COUPON = Deno.env.get('STRIPE_FIRST_WEEK_COUPON')
 // subscription and granted by stripe-webhook once the year is paid for.
 const FIRST_MONTH_COUPON = 'FIRSTMONTH10'
 
-const PRICE_BY_INTERVAL: Record<string, string | undefined> = {
-  month: Deno.env.get('STRIPE_PRICE_ID_MONTHLY'),
-  year: Deno.env.get('STRIPE_PRICE_ID_ANNUAL'),
-}
-
-// The price rise (owner decision 2026-12-27): new customers pay GBP 14.99 a
-// month or 99.99 a year from here on. Subscriptions keep the price they
+// GBP 14.99 a month or 99.99 a year for new customers since 2026-12-29 (owner
+// decision; before that 4.99 and 19.99). Subscriptions keep the price they
 // started on. Price ids are not secret. Must match web/lib/pricing.ts and
-// stripe-prices; midday UTC so "until 31 January" holds in every time zone.
-const PRICE_CHANGE_AT = Date.UTC(2027, 1, 1, 12)
-const NEXT_PRICES: Record<string, string> = {
+// stripe-prices.
+const PRICE_BY_INTERVAL: Record<string, string> = {
   month: 'price_1Ur4Mi1Yz5yA5xMzI3s3aQCS',
   year: 'price_1Ur4Mj1Yz5yA5xMzawXsqoAw',
 }
@@ -86,7 +80,7 @@ serve(async (req) => {
 
   try {
     const { interval } = await req.json()
-    const priceId = (Date.now() < PRICE_CHANGE_AT ? PRICE_BY_INTERVAL : NEXT_PRICES)[interval]
+    const priceId = PRICE_BY_INTERVAL[interval]
     if (!priceId) {
       return new Response(JSON.stringify({ error: 'invalid_interval' }), {
         status: 400,

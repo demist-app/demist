@@ -20,7 +20,6 @@ import { notesEngine } from '@/lib/makeNotes'
 import { firstWeekEndsAt, offerAmount, endsText, type FirstWeekCoupon } from '@/lib/firstWeek'
 import { localPrice, type LivePrice } from '@/lib/localPrice'
 import { useProOffer, offerCopy, FIRST_MONTH_PERCENT } from '@/lib/proOffer'
-import { priceChangeLine, type LivePrices } from '@/lib/priceChange'
 
 // Led by what builds up over a term, not by volume. "Unlimited summaries" sold
 // a cap nobody was near (4 summary calls across all users in two days), and
@@ -59,7 +58,7 @@ const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   : null
 
 type PriceInfo = { unitAmount: number; currency: string } | null
-type Prices = { month: LivePrice; year: LivePrice; firstWeek?: FirstWeekCoupon; next?: LivePrices['next'] }
+type Prices = { month: LivePrice; year: LivePrice; firstWeek?: FirstWeekCoupon }
 
 function formatPrice(p: PriceInfo): string | null {
   if (!p?.unitAmount) return null
@@ -236,7 +235,7 @@ export function PaywallModal({
   const monthText = formatPrice(month)
   const yearText = formatPrice(year)
   // Labelled from the Stripe price itself: the 19.99 plan is the student price
-  // for everyone (agreed 2026-11-25), the one from February 2027 is not.
+  // for everyone (agreed 2026-11-25), the 99.99 one since 2026-12-29 is not.
   const studentPrice = !!prices?.year?.student
   const firstWeekEnd = firstWeekEndsAt(createdAt)
   // Percentage coupons only on screen: an amount off would need the right
@@ -244,7 +243,6 @@ export function PaywallModal({
   const offer = firstWeekEnd && year && prices?.firstWeek?.percentOff ? offerAmount(year.unitAmount, prices.firstWeek) : null
   const offerText = offer !== null && year ? formatPrice({ unitAmount: offer, currency: year.currency }) : null
   const shownYearText = offerText ?? yearText
-  const changeLine = priceChangeLine(prices)
   const activeOffer = proOffer && proOffer.kind === (checkoutInterval === 'year' ? 'bonus_month' : 'month_10') ? proOffer.kind : null
   const firstMonthText = proOffer?.kind === 'month_10' && month
     ? formatPrice({ unitAmount: Math.round(month.unitAmount * (1 - FIRST_MONTH_PERCENT / 100)), currency: month.currency }) : null
@@ -345,7 +343,7 @@ export function PaywallModal({
                         </span>
                       )}
                       <p className={`text-[12px] font-medium ${active ? 'text-brand-700 dark:text-brand-400' : 'dark:text-white/60 text-gray-600'}`}>
-                        {i === 'year' ? (changeLine ? 'Founders’ price' : studentPrice ? 'Student price' : 'Annual') : 'Monthly'}
+                        {i === 'year' ? (studentPrice ? 'Student price' : 'Annual') : 'Monthly'}
                       </p>
                       <p className="text-[17px] font-bold dark:text-white text-gray-900 mt-0.5 tabular-nums">
                         {i === 'year' && offerText && <span className="text-[13px] font-medium dark:text-white/40 text-gray-400 line-through mr-1.5">{price}</span>}
@@ -366,11 +364,6 @@ export function PaywallModal({
               {firstMonthText && proOffer && (
                 <p className="text-[12px] dark:text-white/60 text-gray-600 text-center leading-relaxed">
                   Monthly: {firstMonthText} for your first month, then {monthText} a month. This offer {endsText(proOffer.ends)}.
-                </p>
-              )}
-              {changeLine && (
-                <p className="text-[12px] dark:text-white/60 text-gray-600 text-center leading-relaxed">
-                  <span className="font-semibold">{changeLine}</span> Join before then and it stays at that price when it renews.
                 </p>
               )}
               <button

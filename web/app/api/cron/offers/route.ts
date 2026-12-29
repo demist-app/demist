@@ -1,8 +1,5 @@
 // Offer emails, daily (owner decision 2026-12-27). One person gets at most one
-// a week, and only ever:
-//   offer          the offer the database has given them (migration 054)
-//   founders       once, that the price rises after 31 January
-//   founders_last  once, in the last 4 days before it does
+// a week, and only ever the offer the database has given them (migration 054).
 //
 // Never emails: anyone who has not agreed (lib/emailPrefs.ts offerEmailsOn),
 // guests, internal accounts, anyone known to be under 18, anyone who has ever
@@ -13,11 +10,10 @@
 
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabaseAdmin'
-import { sendEmail, proOfferEmail, foundersEmail } from '@/lib/email'
+import { sendEmail, proOfferEmail } from '@/lib/email'
 import { ageFromDob } from '@/lib/age'
 import { isPaidRow } from '@/lib/entitlementRules'
 import { offerEmailsOn, unsubscribeUrl, unsubscribeHeaders } from '@/lib/emailPrefs'
-import { PRICE_CHANGE_AT } from '@/lib/pricing'
 import { captureServer } from '@/lib/serverCapture'
 
 export const dynamic = 'force-dynamic'
@@ -25,7 +21,6 @@ export const maxDuration = 60
 
 const DAY_MS = 86_400_000
 const GAP_DAYS = 7
-const LAST_CALL_DAYS = 4
 const MAX_PER_RUN = 200
 
 export async function GET(req: Request) {
@@ -85,35 +80,23 @@ export async function GET(req: Request) {
     const { data } = live ? await sb.rpc('pro_offer_for', { p_user: u.id }).maybeSingle() : { data: null }
     const offer = data as { kind: 'bonus_month' | 'month_10'; expires_at: string } | null
     const unsub = unsubscribeUrl(u.id, 'offers')
-    const left = PRICE_CHANGE_AT - now
-    let mail: { subject: string; html: string; text: string }, tag: string, mark: Record<string, unknown> = {}
-    if (offer && !emailed.has(`${u.id}:${offer.kind}`) && Date.parse(offer.expires_at) - now > 1.5 * DAY_MS) {
-      tag = `offer_${offer.kind}`
-      mail = proOfferEmail({ kind: offer.kind, ends: new Date(offer.expires_at), unsubUrl: unsub })
-    } else if (left > 0 && left <= LAST_CALL_DAYS * DAY_MS && !u.meta.founders_last_at) {
-      tag = 'founders_last'; mark = { founders_last_at: new Date(now).toISOString() }
-      mail = foundersEmail({ last: true, unsubUrl: unsub })
-    } else if (left > LAST_CALL_DAYS * DAY_MS && !u.meta.founders_first_at) {
-      tag = 'founders'; mark = { founders_first_at: new Date(now).toISOString() }
-      mail = foundersEmail({ last: false, unsubUrl: unsub })
-    } else { skip('nothing_to_say'); continue }
+    if (!offer || emailed.has(`${u.id}:${offer.kind}`) || Date.parse(offer.expires_at) - now <= 1.5 * DAY_MS) { skip('nothing_to_say'); continue }
+    const tag = `offer_${offer.kind}`
+    const mail = proOfferEmail({ kind: offer.kind, ends: new Date(offer.expires_at), unsubUrl: unsub })
     planned++
     if (!live) { tally(`would_send_${tag}`); continue }
 
     // Claimed first, so a crash or a second run cannot send it twice.
-    const { error: claimErr } = await sb.auth.admin.updateUserById(u.id, { user_metadata: { ...u.meta, ...mark, last_offer_email_at: new Date(now).toISOString() } })
+    const { error: claimErr } = await sb.auth.admin.updateUserById(u.id, { user_metadata: { ...u.meta, last_offer_email_at: new Date(now).toISOString() } })
     if (claimErr) { tally('claim_failed'); continue }
     const sent = await sendEmail({ to: u.email, subject: mail.subject, html: mail.html, text: mail.text, tag, headers: unsubscribeHeaders(u.id, 'offers') })
     if (!sent.ok) {
-      const undo = Object.fromEntries(Object.keys(mark).map(k => [k, null]))
-      await sb.auth.admin.updateUserById(u.id, { user_metadata: { ...u.meta, ...undo, last_offer_email_at: u.meta.last_offer_email_at ?? null } })
+      await sb.auth.admin.updateUserById(u.id, { user_metadata: { ...u.meta, last_offer_email_at: u.meta.last_offer_email_at ?? null } })
       tally('send_failed')
       continue
     }
-    if (tag.startsWith('offer_')) {
-      const { error } = await sb.from('pro_offers').update({ emailed_at: new Date(now).toISOString() }).eq('user_id', u.id).eq('kind', offer!.kind)
-      if (error) console.error('pro_offers emailed_at:', error.message)
-    }
+    const { error } = await sb.from('pro_offers').update({ emailed_at: new Date(now).toISOString() }).eq('user_id', u.id).eq('kind', offer.kind)
+    if (error) console.error('pro_offers emailed_at:', error.message)
     await captureServer(u.id, 'offer_email_sent', { kind: tag })
     tally(tag)
   }

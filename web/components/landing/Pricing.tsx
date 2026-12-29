@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
-import { money, priceChangeLine } from '@/lib/priceChange'
+import { money } from '@/lib/livePrices'
 import { PRO_PRICE_TEXT } from '@/lib/pricing'
 import { LIMITS, NEW_FREE_HISTORY_DAYS } from '@/lib/entitlementRules'
 import { FREE_LECTURE_MINUTES, FREE_WEEK_WEB_HOURS, WEB_TRIAL_RECORDING_LIMIT } from '@/lib/webTrial'
@@ -22,8 +22,6 @@ export interface PricingCopy {
   /** words live, app recording, notes {notes}, history {days}, browser {count} {min}, listen back, Anki */
   rows: [Row, Row, Row, Row, Row, Row, Row]
   note?: string       // straight under the table
-  change: string      // {a} today's yearly price, {b} the next one
-  changeKeep: string
   cta: string
   smallPrint: string  // {min} {hours}
 }
@@ -42,8 +40,6 @@ const EN: PricingCopy = {
     ['Listen back to lectures (Windows)', 'No', 'Yes'],
     ['Export flashcards to Anki', 'No', 'Yes'],
   ],
-  change: 'Founders’ price: {a} a year until 31 January, then {b}.',
-  changeKeep: 'Join before then and it stays at that price when it renews.',
   cta: 'Try Pro free for 7 days',
   smallPrint: 'After 7 days you move to the free plan unless you choose to pay. Paid plans renew each month or year until you cancel, which you can do from your profile at any time. During the free week, browser recordings are up to {min} minutes each, {hours} hours in total.',
 }
@@ -65,7 +61,6 @@ export function Pricing({ copy = EN, compact = false }: {
   const { authed, label, start, extra } = useLanding()
   const page = extra.page ?? extra.site_language
   const [price, setPrice] = useState<{ month: string; year: string }>({ month: PRO_PRICE_TEXT.monthly, year: PRO_PRICE_TEXT.yearly })
-  const [change, setChange] = useState<{ a: string; b: string } | null>(null)
   const ref = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -73,8 +68,6 @@ export function Pricing({ copy = EN, compact = false }: {
       const month = money(data?.month ?? null), year = money(data?.year ?? null)
       // Both or neither, so the two can never be in different currencies.
       if (month && year) setPrice({ month, year })
-      const a = money(data?.year), b = money(data?.next?.year)
-      setChange(priceChangeLine(data) && a && b ? { a, b } : null)
     }).catch(() => {})
   }, [])
 
@@ -126,13 +119,6 @@ export function Pricing({ copy = EN, compact = false }: {
         </table>
       </div>
       {copy.note && <p className="text-[13px] leading-relaxed mt-3 px-2" style={{ color: 'var(--fg-muted)' }}>{copy.note}</p>}
-
-      {change && (
-        <p className="text-[14px] leading-relaxed text-center mt-6 max-w-md mx-auto">
-          <strong className="font-semibold">{fill(copy.change, change)}</strong>{' '}
-          <span style={{ color: 'var(--fg-muted)' }}>{copy.changeKeep}</span>
-        </p>
-      )}
 
       <div className="text-center mt-8">
         <button

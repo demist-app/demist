@@ -8,7 +8,7 @@
 // prefix, so importing it from a client component fails the build rather than
 // leaking the key, which is the outcome we want.
 
-import { PRO_PRICE_TEXT, priceChangeNote, NEXT_YEARLY_TEXT } from './pricing'
+import { PRO_PRICE_TEXT } from './pricing'
 import { MS_STORE_URL } from './links'
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails'
@@ -299,7 +299,7 @@ export function proExpiryEmail(d: ExpiryEmailData) {
     ? `${d.locked === d.sessions ? 'All of them are' : `${d.locked} of those lectures are`} older than ${d.historyDays} days, so they will lock when it ends.`
     : `When it ends, the free plan keeps the last ${d.historyDays} days, so older lectures lock. By the end of term that is most of them.`
   const staysFree = 'Nothing is deleted, and live definitions, your glossary, your flashcards and lecture notes for 3 lectures a month stay free either way.'
-  const price = `Pro is ${PRO_PRICE_TEXT.monthly} a month, or ${PRO_PRICE_TEXT.yearly} a year.${priceChangeNote()}`
+  const price = `Pro is ${PRO_PRICE_TEXT.monthly} a month, or ${PRO_PRICE_TEXT.yearly} a year.`
   // Notes are the main reason to pay since 2026-11-24, and these emails go to
   // the people deciding whether to.
   const notes = "Pro also writes full lecture notes after every lecture, with deadlines and exam hints in your lecturer's own words."
@@ -433,18 +433,4 @@ export function proOfferEmail(d: { kind: 'bonus_month' | 'month_10'; ends: Date;
       ],
       cta: 'See the offer', link: `${APP_URL}/dashboard?upgrade=offer_month_10&via=email_offer`, unsubUrl: d.unsubUrl,
     })
-}
-
-export function foundersEmail(d: { last: boolean; unsubUrl: string }) {
-  const now = PRO_PRICE_TEXT.yearly
-  return offerMail({
-    subject: d.last ? `Last days: Demist Pro is ${now} a year until 31 January` : `Demist Pro is ${now} a year until 31 January`,
-    heading: d.last ? 'The founders’ price ends on 31 January' : `Founders’ price: ${now} a year`,
-    paras: [
-      `Demist Pro is ${now} a year until 31 January. After that it is ${NEXT_YEARLY_TEXT} a year for new customers.`,
-      `If you join before then, yours stays at ${now} when it renews. You can cancel from your profile at any time.`,
-      'Pro writes notes for every lecture and keeps every lecture you record. The free plan is not changing.',
-    ],
-    cta: 'See Demist Pro', link: `${APP_URL}/dashboard?upgrade=founders&via=${d.last ? 'email_founders_last' : 'email_founders'}`, unsubUrl: d.unsubUrl,
-  })
 }

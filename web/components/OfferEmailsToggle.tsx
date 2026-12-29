@@ -55,19 +55,3 @@ export function OfferEmailsToggle() {
     </div>
   )
 }
-
-/** On the founders' price card, for people who have not chosen yet. */
-export function PriceReminderButton() {
-  const [on, setOn] = useOfferEmails()
-  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle')
-  if (state === 'done') return <p className="text-[12px] dark:text-white/60 text-gray-600 mt-2" role="status">Done. You can turn this off in Profile or from any email.</p>
-  if (on !== false) return null
-  return (
-    <button
-      onClick={async () => { const ok = await save(true, 'founders_card'); setState(ok ? 'done' : 'failed'); if (ok) setOn(true) }}
-      className="mt-2 text-[12px] text-left dark:text-brand-300 text-brand-700 underline underline-offset-2"
-    >
-      {state === 'failed' ? 'That did not save. Try again' : 'Email me before the price goes up, and about other offers'}
-    </button>
-  )
-}

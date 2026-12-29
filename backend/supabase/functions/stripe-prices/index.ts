@@ -22,25 +22,18 @@ const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, { apiVersion: '202
 // can show it. Not who qualifies: that is decided at checkout.
 const FIRST_WEEK_COUPON = Deno.env.get('STRIPE_FIRST_WEEK_COUPON')
 
-const PRICE_BY_INTERVAL: Record<string, string | undefined> = {
-  month: Deno.env.get('STRIPE_PRICE_ID_MONTHLY'),
-  year: Deno.env.get('STRIPE_PRICE_ID_ANNUAL'),
-}
-
-// The price rise (owner decision 2026-12-27): new customers pay GBP 14.99 a
-// month or 99.99 a year from here on. Subscriptions keep the price they
+// GBP 14.99 a month or 99.99 a year for new customers since 2026-12-29 (owner
+// decision; before that 4.99 and 19.99). Subscriptions keep the price they
 // started on. Price ids are not secret. Must match web/lib/pricing.ts and
-// stripe-checkout; midday UTC so "until 31 January" holds in every time zone.
-const PRICE_CHANGE_AT = Date.UTC(2027, 1, 1, 12)
-const NEXT_PRICES: Record<string, string> = {
+// stripe-checkout.
+const PRICE_BY_INTERVAL: Record<string, string> = {
   month: 'price_1Ur4Mi1Yz5yA5xMzI3s3aQCS',
   year: 'price_1Ur4Mj1Yz5yA5xMzawXsqoAw',
 }
 
-async function describe(ids: Record<string, string | undefined>) {
+async function describe(ids: Record<string, string>) {
   return Object.fromEntries(await Promise.all(
     Object.entries(ids).map(async ([interval, id]) => {
-      if (!id) return [interval, null] as const
       // With every currency it is sold in: Checkout charges a UK student in
       // pounds and a Greek one in euros, so the page has to be able to show
       // the same (lib/localPrice.ts).
@@ -61,16 +54,7 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS })
 
   try {
-    const changed = Date.now() >= PRICE_CHANGE_AT
-    // `next` is what the price becomes, so the page can give an honest, dated
-    // notice in the buyer's own currency. Gone once the change has happened.
-    const [now, next] = await Promise.all([
-      describe(changed ? NEXT_PRICES : PRICE_BY_INTERVAL),
-      changed ? null : describe(NEXT_PRICES).catch(e => {
-        console.error('stripe-prices: next prices', (e as Error).message)
-        return null
-      }),
-    ])
+    const now = await describe(PRICE_BY_INTERVAL)
     let firstWeek = null
     if (FIRST_WEEK_COUPON) {
       try {
@@ -82,7 +66,7 @@ serve(async (req) => {
       }
     }
     return new Response(JSON.stringify({
-      ...now, firstWeek, next: next ? { from: new Date(PRICE_CHANGE_AT).toISOString(), ...next } : null,
+      ...now, firstWeek,
     }), {
       headers: { ...CORS, 'Content-Type': 'application/json' },
     })
