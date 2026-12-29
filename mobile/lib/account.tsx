@@ -81,7 +81,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, [refreshProfile])
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut()
+    // This phone only, not the person's other devices.
+    await supabase.auth.signOut({ scope: 'local' })
     await stopPurchases()
     pendingStoreRef.current = null
     resetAnalytics()

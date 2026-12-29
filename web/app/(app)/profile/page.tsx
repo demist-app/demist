@@ -360,7 +360,9 @@ export default function Profile() {
       return
     }
     if (isAnonymous) capture('guest_sign_out_confirmed')
-    await createClient().auth.signOut()
+    // This device only. The default signs out everywhere, so signing out of the
+    // website silently broke the Windows app the same person had open.
+    await createClient().auth.signOut({ scope: 'local' })
     reset()
     // See handleDeleteAccount: desktop has no way back from the marketing
     // home page, so it goes to /login instead.
