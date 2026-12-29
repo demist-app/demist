@@ -374,7 +374,7 @@ export function PaywallModal({
                 {checkoutLoading ? 'Loading checkout…' : `Continue${selectedPriceText ? ` · ${selectedPriceText}${checkoutInterval === 'year' ? '/year' : firstMonthText ? ' for the first month' : '/month'}` : ''}`}
               </button>
               {checkoutError && (
-                <p className="text-[12px] text-red-400 text-center">Couldn&apos;t start checkout. Try again in a moment.</p>
+                <p className="text-[12px] text-red-600 dark:text-red-400 text-center">Couldn&apos;t start checkout. Try again in a moment.</p>
               )}
               <p className="text-[11px] dark:text-white/30 text-gray-400 text-center">Cancel anytime. Payments handled securely by Stripe.</p>
             </div>

@@ -309,7 +309,7 @@ export default function Onboarding() {
               onChange={iso => { setDob(iso); if (saveError) setSaveError(null) }}
             />
             {meetsMinimumAge(dob) === false && (
-              <p className="text-[13px] text-red-400 mt-3">
+              <p className="text-[13px] text-red-600 dark:text-red-400 mt-3">
                 Sorry, you need to be {MINIMUM_AGE} or over to use Demist.
               </p>
             )}
@@ -400,7 +400,7 @@ export default function Onboarding() {
         )}
 
         {saveError && (
-          <p className="mt-4 text-sm text-red-400 text-center" role="alert">{saveError}</p>
+          <p className="mt-4 text-sm text-red-600 dark:text-red-400 text-center" role="alert">{saveError}</p>
         )}
 
         {/* Step dots */}

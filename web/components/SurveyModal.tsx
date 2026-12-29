@@ -128,7 +128,7 @@ export function SurveyModal({ onClose }: { onClose: () => void }) {
           </div>
         </fieldset>
 
-        {error && <p className="text-[13px] text-red-400" role="alert">{error}</p>}
+        {error && <p className="text-[13px] text-red-600 dark:text-red-400" role="alert">{error}</p>}
 
         <div className="flex items-center justify-between gap-3 pt-1">
           <button onClick={dismiss} className="text-[13px] dark:text-white/50 text-gray-600 hover:underline">

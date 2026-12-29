@@ -58,7 +58,7 @@ export function InstallPrompt() {
   const external = !isMac
 
   return (
-    <div className="fixed inset-x-4 bottom-6 sm:left-6 sm:right-auto sm:max-w-[340px] z-50 dark:bg-[#1a1328] bg-[#FFFFFF] border dark:border-white/[0.08] border-black/[0.10] rounded-2xl p-4 shadow-[0_8px_32px_rgba(0,0,0,0.28)] flex items-start gap-3 animate-step opacity-0" style={{ animationFillMode: 'forwards' }}>
+    <div className="fixed inset-x-4 bottom-[76px] sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-[340px] z-50 dark:bg-[#1a1328] bg-[#FFFFFF] border dark:border-white/[0.08] border-black/[0.10] rounded-2xl p-4 shadow-[0_8px_32px_rgba(0,0,0,0.28)] flex items-start gap-3 animate-step opacity-0" style={{ animationFillMode: 'forwards' }}>
       <div className="w-10 h-10 rounded-xl bg-[#EEE9F7] border border-brand-500/30 flex items-center justify-center shrink-0">
         <svg width="18" height="18" viewBox="0 0 32 32" fill="none">
           <line x1="7" y1="14" x2="7" y2="18" stroke="#5B3F8F" strokeWidth="2.5" strokeLinecap="round" />
@@ -90,7 +90,7 @@ export function InstallPrompt() {
       <button
         onClick={dismiss}
         aria-label="Dismiss"
-        className="dark:text-white/30 text-gray-400 dark:hover:text-white/60 hover:text-gray-600 transition-colors text-[16px] leading-none shrink-0"
+        className="dark:text-white/60 text-gray-600 dark:hover:text-white hover:text-gray-900 transition-colors text-[18px] leading-none shrink-0 w-8 h-8 -m-2"
       >
         ×
       </button>

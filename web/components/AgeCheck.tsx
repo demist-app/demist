@@ -137,7 +137,7 @@ export function AgeCheck() {
           value={dob}
           onChange={iso => { setDob(iso); if (error) setError(null) }}
         />
-        {error && <p className="text-[13px] text-red-400">{error}</p>}
+        {error && <p className="text-[13px] text-red-600 dark:text-red-400">{error}</p>}
         <div className="flex flex-col gap-2 pt-1">
           <button
             onClick={save}

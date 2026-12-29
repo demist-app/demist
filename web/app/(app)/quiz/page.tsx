@@ -410,7 +410,7 @@ export default function QuizPage() {
 
     return (
       <main className="h-dvh sm:h-[calc(100dvh-3.5rem)] dark:bg-[#110B1C] bg-[#F3F0F8] dark:text-white text-gray-900 flex flex-col overflow-hidden nav-bottom-pad">
-        <header className="sm:hidden shrink-0 flex items-center justify-between px-4 h-14 border-b dark:border-white/[0.05] border-black/[0.06]">
+        <header className="sm:hidden shrink-0 flex items-center justify-between pl-4 pr-28 h-14 border-b dark:border-white/[0.05] border-black/[0.06]">
           {fromStudy ? (
             <button
               onClick={() => router.push('/study')}
@@ -509,12 +509,12 @@ export default function QuizPage() {
                 <div className="flex flex-col gap-3 animate-step opacity-0" style={{ animationFillMode: 'forwards' }}>
                   {inputAnswer.trim().toLowerCase() === (q as BlitzQuestion).term.toLowerCase() ? (
                     <div className="px-5 py-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
-                      <p className="text-[14px] font-semibold text-emerald-400 mb-0.5">Correct!</p>
+                      <p className="text-[14px] font-semibold text-emerald-700 dark:text-emerald-400 mb-0.5">Correct!</p>
                       <p className="text-[13px] dark:text-white/70 text-gray-700">{(q as BlitzQuestion).term}</p>
                     </div>
                   ) : (
                     <div className="px-5 py-4 rounded-2xl bg-red-500/10 border border-red-500/30">
-                      <p className="text-[13px] text-red-400 mb-1">You wrote: <span className="font-semibold">{inputAnswer}</span></p>
+                      <p className="text-[13px] text-red-600 dark:text-red-400 mb-1">You wrote: <span className="font-semibold">{inputAnswer}</span></p>
                       <p className="text-[13px] dark:text-white/70 text-gray-700">Answer: <span className="font-semibold dark:text-white text-gray-900">{(q as BlitzQuestion).term}</span></p>
                     </div>
                   )}

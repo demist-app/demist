@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import { isElectronNative } from '@/lib/electronNative'
 import posthog from 'posthog-js'
+import { emailSuggestion } from '@/lib/emailTypo'
 import { identify } from '@/lib/analytics'
 import { BrandMark } from '@/components/BrandMark'
 
@@ -66,6 +67,9 @@ export default function Login() {
   const router = useRouter()
   const [step, setStep] = useState<Step>('email')
   const [email, setEmail] = useState('')
+  // The address we asked "did you mean" about. Pressing Send again keeps it.
+  const [asked, setAsked] = useState('')
+  const meant = asked && asked === email ? emailSuggestion(email) : null
   const [noOffers, setNoOffers] = useState(false)
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
@@ -145,6 +149,7 @@ export default function Login() {
   const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email.trim()) return
+    if (asked !== email && emailSuggestion(email)) { setAsked(email); return }
     const validationError = validateEmail(email)
     if (validationError) { setError(validationError); return }
     setLoading(true)
@@ -299,6 +304,12 @@ export default function Login() {
                 onFocus={e => (e.target.style.borderColor = 'var(--accent)')}
                 onBlur={e => (e.target.style.borderColor = '')}
               />
+              {meant && (
+                <p role="alert" className="text-[14px] dark:text-white/80 text-gray-800 px-1">
+                  Did you mean{' '}
+                  <button type="button" onClick={() => setEmail(meant)} className="font-semibold text-brand-700 dark:text-brand-300 underline underline-offset-2 break-all">{meant}</button>?
+                </p>
+              )}
               <div className="text-[12px] leading-relaxed text-gray-600 dark:text-white/50 px-1">
                 <p>If you are new, we will email you offers on Demist Pro and news, at most once a week. You can stop them at any time.</p>
                 <label className="flex items-center gap-2 mt-1.5 py-1 cursor-pointer">
@@ -393,7 +404,7 @@ export default function Login() {
         )}
 
         {error && (
-          <p className="mt-4 text-red-400 text-[13px] text-center" role="alert">{error}</p>
+          <p className="mt-4 text-red-600 dark:text-red-400 text-[13px] text-center" role="alert">{error}</p>
         )}
 
         <p className="text-[12px] text-gray-600 text-center mt-8">

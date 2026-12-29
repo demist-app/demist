@@ -591,7 +591,7 @@ export default function History() {
       )}
 
       {!loading && !selectMode && !searching && notesModule && (
-        <div className="shrink-0 px-4 sm:px-6 py-2 border-b dark:border-white/[0.05] border-black/[0.06]">
+        <div className="shrink-0 w-full max-w-3xl mx-auto px-4 sm:px-6 py-2">
           <Link
             href={`/notes?module=${encodeURIComponent(notesModule)}`}
             className="inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-700 dark:text-brand-300 hover:opacity-80 transition-opacity"
@@ -758,7 +758,7 @@ export default function History() {
                                   <button
                                     onClick={() => deleteSession(s.id)}
                                     disabled={deletingId === s.id}
-                                    className="text-[12px] font-medium text-red-400 hover:text-red-300 transition-colors px-2 py-1 disabled:opacity-40"
+                                    className="text-[12px] font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors px-2 py-1 disabled:opacity-40"
                                   >
                                     {deletingId === s.id ? '…' : 'Delete'}
                                   </button>
@@ -775,7 +775,7 @@ export default function History() {
                                   <button
                                     onClick={() => setConfirmingId(s.id)}
                                     title="Delete session"
-                                    className="dark:text-white/60 text-gray-700 hover:text-red-400 transition-colors p-1"
+                                    className="dark:text-white/60 text-gray-700 hover:text-red-700 dark:hover:text-red-400 transition-colors p-1"
                                   >
                                     <TrashIcon />
                                   </button>
@@ -1025,7 +1025,7 @@ export default function History() {
             ) : (
               <button
                 onClick={() => setConfirmBulkDelete(true)}
-                className="text-[13px] font-semibold text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-500/50 px-4 py-1.5 rounded-xl transition-colors"
+                className="text-[13px] font-semibold text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 border border-red-500/30 hover:border-red-500/50 px-4 py-1.5 rounded-xl transition-colors"
               >
                 Delete selected
               </button>

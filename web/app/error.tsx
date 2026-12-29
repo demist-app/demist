@@ -1,36 +1,20 @@
 'use client'
 
+// Inside the root layout, so it follows the chosen theme like every page.
 import { useEffect } from 'react'
 
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string }
-  reset: () => void
-}) {
+export default function RootError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => { console.error(error) }, [error])
 
   return (
-    <html lang="en">
-      <body style={{ margin: 0, background: '#110B1C', color: 'white', fontFamily: 'sans-serif' }}>
-        <main style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
-          <div style={{ maxWidth: 360 }}>
-            <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.18em', color: '#4b5563', textTransform: 'uppercase', marginBottom: 16 }}>
-              Something went wrong
-            </p>
-            <p style={{ fontSize: 15, color: '#9ca3af', marginBottom: 32 }}>
-              An unexpected error occurred. Refresh the page to continue.
-            </p>
-            <button
-              onClick={reset}
-              style={{ padding: '12px 24px', borderRadius: 16, background: '#5B3F8F', color: 'white', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer' }}
-            >
-              Try again
-            </button>
-          </div>
-        </main>
-      </body>
-    </html>
+    <main className="min-h-dvh dark:bg-[#110B1C] bg-[#F3F0F8] flex items-center justify-center p-6 text-center">
+      <div className="max-w-sm">
+        <h1 className="text-[20px] font-bold dark:text-white text-gray-900 mb-2">Something went wrong</h1>
+        <p className="text-[15px] dark:text-white/60 text-gray-600 mb-8">An unexpected error occurred. Refresh the page to continue.</p>
+        <button onClick={reset} className="px-6 py-3 rounded-2xl text-white text-[14px] font-semibold" style={{ background: 'var(--accent-solid)' }}>
+          Try again
+        </button>
+      </div>
+    </main>
   )
 }

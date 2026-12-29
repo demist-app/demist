@@ -49,9 +49,9 @@ function sm2Update(ease: number, interval: number, grade: 0 | 1 | 2 | 3): { inte
 }
 
 const GRADE_LABELS: { grade: 0 | 1 | 2 | 3; label: string; ariaLabel: string; color: string }[] = [
-  { grade: 0, label: 'Again', ariaLabel: 'Again: forgotten, review again soon',      color: 'border-red-500/40 hover:bg-red-500/10 text-red-400' },
-  { grade: 1, label: 'Hard',  ariaLabel: 'Hard: remembered with difficulty',         color: 'border-orange-500/40 hover:bg-orange-500/10 text-orange-400' },
-  { grade: 2, label: 'Good',  ariaLabel: 'Good: remembered correctly',               color: 'border-emerald-500/40 hover:bg-emerald-500/10 text-emerald-400' },
+  { grade: 0, label: 'Again', ariaLabel: 'Again: forgotten, review again soon',      color: 'border-red-500/40 hover:bg-red-500/10 text-red-600 dark:text-red-400' },
+  { grade: 1, label: 'Hard',  ariaLabel: 'Hard: remembered with difficulty',         color: 'border-orange-500/40 hover:bg-orange-500/10 text-orange-700 dark:text-orange-400' },
+  { grade: 2, label: 'Good',  ariaLabel: 'Good: remembered correctly',               color: 'border-emerald-500/40 hover:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' },
   { grade: 3, label: 'Easy',  ariaLabel: 'Easy: remembered without effort',          color: 'border-brand-500/40 hover:bg-brand-500/10 dark:text-brand-400 text-brand-700' },
 ]
 
@@ -660,7 +660,7 @@ export default function Flashcards() {
                                       <button
                                         onClick={() => deleteCard(c.id)}
                                         disabled={deletingId === c.id}
-                                        className="text-[11px] font-semibold text-red-400 hover:text-red-300 px-1.5 py-1 disabled:opacity-40 transition-colors"
+                                        className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 px-1.5 py-1 disabled:opacity-40 transition-colors"
                                       >
                                         {deletingId === c.id ? '…' : 'Delete'}
                                       </button>
@@ -669,7 +669,7 @@ export default function Flashcards() {
                                     <button
                                       onClick={() => setConfirmDeleteId(c.id)}
                                       title="Delete card"
-                                      className="p-1.5 dark:text-white/60 text-gray-700 hover:text-red-400 transition-colors rounded-lg hover:dark:bg-white/[0.06] hover:bg-black/[0.05]"
+                                      className="p-1.5 dark:text-white/60 text-gray-700 hover:text-red-700 dark:hover:text-red-400 transition-colors rounded-lg hover:dark:bg-white/[0.06] hover:bg-black/[0.05]"
                                     >
                                       <TrashIcon />
                                     </button>
@@ -697,7 +697,7 @@ export default function Flashcards() {
       <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <div className="absolute -top-32 -left-32 w-[500px] h-[500px] rounded-full bg-brand-700/[0.05] blur-[120px]" />
       </div>
-      <header className="sm:hidden relative z-10 shrink-0 flex items-center justify-between px-4 h-14 border-b dark:border-white/[0.05] border-black/[0.06]">
+      <header className="sm:hidden relative z-10 shrink-0 flex items-center justify-between pl-4 pr-28 h-14 border-b dark:border-white/[0.05] border-black/[0.06]">
         <div className="flex items-center gap-2">
           {fromStudy && (
             <button
@@ -714,7 +714,7 @@ export default function Flashcards() {
         </div>
         <div className="flex items-center gap-3">
           {phase === 'review' && (
-            <span className="text-[13px] text-gray-600">{queueLabel}</span>
+            <span className="hidden min-[480px]:inline text-[13px] text-gray-600">{queueLabel}</span>
           )}
           <button
             onClick={openBrowse}

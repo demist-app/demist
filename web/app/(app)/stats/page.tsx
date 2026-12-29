@@ -192,7 +192,7 @@ export default function Stats() {
                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 <p className="text-[11px] text-gray-600 uppercase tracking-[0.12em]">Terms</p>
               </div>
-              <p className="text-[28px] font-bold leading-none text-emerald-400">{totalTerms}</p>
+              <p className="text-[28px] font-bold leading-none text-emerald-700 dark:text-emerald-400">{totalTerms}</p>
               {masteredTerms > 0 && (
                 <p className="text-[11px] text-gray-600 mt-1.5">{masteredTerms} mastered</p>
               )}
@@ -229,14 +229,14 @@ export default function Stats() {
                 <div>
                   <div className="flex items-center gap-1.5 mb-2">
                     <div className="w-1.5 h-1.5 rounded-full bg-brand-500" />
-                    <p className="text-[11px] dark:text-brand-400/60 text-brand-700/70 uppercase tracking-[0.12em]">Memory score</p>
+                    <p className="text-[11px] dark:text-brand-400/80 text-brand-700/90 uppercase tracking-[0.12em]">Memory score</p>
                   </div>
                   <div className="flex items-end gap-1.5">
                     <p className="text-[28px] font-bold leading-none dark:text-brand-400 text-brand-600">{memoryScore}</p>
-                    <p className="text-[14px] dark:text-brand-400/40 text-brand-600/40 mb-0.5">/ 100</p>
+                    <p className="text-[14px] dark:text-brand-400/70 text-brand-700/80 mb-0.5">/ 100</p>
                   </div>
                 </div>
-                <p className="text-[11px] dark:text-brand-400/40 text-brand-700/50 leading-relaxed text-right max-w-[140px]">Based on avg flashcard review interval</p>
+                <p className="text-[11px] dark:text-brand-400/70 text-brand-700/80 leading-relaxed text-right max-w-[140px]">Based on avg flashcard review interval</p>
               </div>
             </div>
           )}
@@ -255,7 +255,7 @@ export default function Stats() {
                     return (
                       <div key={i} className="flex flex-col items-center gap-1 flex-1">
                         <div
-                          className={`w-full rounded-sm transition-all ${isToday ? 'bg-brand-500' : d.count > 0 ? 'dark:bg-white/[0.18] bg-brand-500/35' : 'dark:bg-white/[0.05] bg-[#F8F6FB]'}`}
+                          className={`w-full rounded-sm transition-all ${isToday ? 'bg-brand-500' : d.count > 0 ? 'bg-brand-500/35' : 'dark:bg-white/[0.05] bg-[#F8F6FB]'}`}
                           style={{ height: `${h}px` }}
                         />
                         <span className={`text-[9px] ${isToday ? 'dark:text-brand-400 text-brand-700' : 'text-gray-700'}`}>{d.label}</span>
@@ -277,10 +277,10 @@ export default function Stats() {
                     return (
                       <div key={i} className="flex flex-col items-center gap-1 flex-1">
                         <div
-                          className={`w-full rounded-sm transition-all ${isThis ? 'bg-emerald-500' : w.count > 0 ? 'dark:bg-white/[0.15] bg-emerald-500/35' : 'dark:bg-white/[0.04] bg-[#F8F6FB]'}`}
+                          className={`w-full rounded-sm transition-all ${isThis ? 'bg-emerald-500' : w.count > 0 ? 'bg-emerald-500/35' : 'dark:bg-white/[0.04] bg-[#F8F6FB]'}`}
                           style={{ height: `${h}px` }}
                         />
-                        <span className={`text-[8px] truncate w-full text-center ${isThis ? 'text-emerald-400' : 'text-gray-700'}`}>{w.label}</span>
+                        <span className={`text-[8px] truncate w-full text-center ${isThis ? 'text-emerald-700 dark:text-emerald-400' : 'text-gray-700'}`}>{w.label}</span>
                       </div>
                     )
                   })}

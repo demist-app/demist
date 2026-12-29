@@ -270,7 +270,7 @@ export function ListenBack({ sessionId, transcript }: { sessionId: string; trans
         {confirmDelete ? (
           <span className="flex items-center gap-2">
             Delete the recording?
-            <button onClick={remove} className="text-red-500 hover:text-red-400">Delete</button>
+            <button onClick={remove} className="text-red-500 hover:text-red-700 dark:hover:text-red-400">Delete</button>
             <button onClick={() => setConfirmDelete(false)} className="hover:dark:text-white/80 hover:text-gray-800">Keep</button>
           </span>
         ) : (

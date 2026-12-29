@@ -223,7 +223,7 @@ ${translation}` : transcript
             <button
               onClick={() => setBilingual(b => !b)}
               className={`flex items-center gap-1.5 text-[12px] font-medium rounded-full px-3 py-1.5 transition-colors ${
-                bilingual ? 'bg-brand-500/20 text-brand-300' : 'bg-brand-500/10 hover:bg-brand-500/15 text-brand-400 hover:text-brand-300'
+                bilingual ? 'bg-brand-500/20 text-brand-800 dark:text-brand-300' : 'bg-brand-500/10 hover:bg-brand-500/15 text-brand-700 dark:text-brand-400'
               }`}
             >
               Bilingual
@@ -296,7 +296,7 @@ ${translation}` : transcript
             return seg.highlight ? (
               <span
                 key={i}
-                className={`text-brand-400/80 underline decoration-brand-500/40 decoration-dotted underline-offset-2 cursor-pointer ${spokenClass}`}
+                className={`text-brand-700 dark:text-brand-400/90 underline decoration-brand-500/40 decoration-dotted underline-offset-2 cursor-pointer ${spokenClass}`}
                 onPointerUp={e => handleTermClick(seg.content, seg.definition, seg.context, e)}
               >
                 {seg.content}

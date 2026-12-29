@@ -105,7 +105,10 @@ export function LectureNotes({ sessionId, title, transcript }: { sessionId: stri
 
   if (saved === undefined) return null
   const usable = (transcript ?? '').trim().length >= NOTES_MIN_CHARS
-  if (!notes && !usable) return null
+  // Said, not left blank: a first test lecture is nearly always this short.
+  if (!notes && !usable) return transcript?.trim()
+    ? <p className="mt-4 text-[14px] leading-relaxed dark:text-white/60 text-gray-600">This lecture is too short for notes. They need about two minutes of talking.</p>
+    : null
 
   const label = 'text-[11px] font-bold tracking-[0.15em] uppercase text-gray-600'
   const box = 'mt-4 rounded-xl border dark:border-white/[0.08] border-black/[0.08] dark:bg-white/[0.03] bg-[#F8F6FB] px-4 py-3.5'

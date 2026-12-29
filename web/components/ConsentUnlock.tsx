@@ -149,7 +149,7 @@ export function ConsentModal({
         </div>
 
         {saveError && (
-          <p className="text-[12px] text-red-400 pt-1">{saveError}</p>
+          <p className="text-[12px] text-red-600 dark:text-red-400 pt-1">{saveError}</p>
         )}
         <div className="flex gap-2 pt-1">
           <button
@@ -256,7 +256,7 @@ export function ConsentManager() {
               <button
                 onClick={() => removeConsent(c.id, c.module_name)}
                 disabled={removing === c.id}
-                className="shrink-0 text-[12px] text-red-400/60 hover:text-red-400 transition-colors disabled:opacity-40 active:scale-[0.97]"
+                className="shrink-0 text-[12px] text-red-600 dark:text-red-400/80 hover:text-red-700 dark:hover:text-red-400 transition-colors disabled:opacity-40 active:scale-[0.97]"
               >
                 {removing === c.id ? '…' : 'Remove'}
               </button>

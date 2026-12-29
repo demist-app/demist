@@ -589,7 +589,7 @@ export default function Glossary() {
             <button onClick={() => startEditDef(t)} title="Edit definition" className="p-1.5 text-gray-700 hover:dark:text-brand-400 hover:text-brand-700 transition-colors rounded-lg hover:dark:bg-white/[0.06] hover:bg-black/[0.05]">
               <PencilIcon />
             </button>
-            <button onClick={() => softDelete(t)} title="Delete word" aria-label={`Delete ${t.term}`} className="p-1.5 dark:text-white/60 text-gray-700 hover:text-red-400 transition-colors rounded-lg hover:dark:bg-white/[0.06] hover:bg-black/[0.05]">
+            <button onClick={() => softDelete(t)} title="Delete word" aria-label={`Delete ${t.term}`} className="p-1.5 dark:text-white/60 text-gray-700 hover:text-red-700 dark:hover:text-red-400 transition-colors rounded-lg hover:dark:bg-white/[0.06] hover:bg-black/[0.05]">
               <TrashIcon />
             </button>
           </div>

@@ -739,7 +739,7 @@ export default function ImportPage() {
 
               {audioStatus === 'done' && audioResult ? (
                 <div className="p-5 flex flex-col gap-3">
-                  <div className="flex items-center gap-2 text-emerald-400">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
                     <CheckCircleIcon />
                     <span className="text-sm font-medium">Imported successfully</span>
                   </div>
@@ -789,7 +789,7 @@ export default function ImportPage() {
                   </div>
                   <button
                     onClick={(e) => { e.stopPropagation(); setAudioFile(null); setAudioStatus('idle'); setAudioError(null) }}
-                    className="flex-shrink-0 text-gray-600 hover:text-red-400 transition-colors duration-150 active:scale-[0.97]"
+                    className="flex-shrink-0 text-gray-600 hover:text-red-700 dark:hover:text-red-400 transition-colors duration-150 active:scale-[0.97]"
                   >
                     <CloseIcon />
                   </button>
@@ -837,7 +837,7 @@ export default function ImportPage() {
             )}
 
             {audioError && (
-              <p className="mx-5 mb-4 text-xs text-red-400" role="alert">{audioError}</p>
+              <p className="mx-5 mb-4 text-xs text-red-600 dark:text-red-400" role="alert">{audioError}</p>
             )}
 
             {audioFile && audioStatus !== 'done' && (
@@ -905,7 +905,7 @@ export default function ImportPage() {
 
               {textStatus === 'done' && textResult ? (
                 <div className="p-5 flex flex-col gap-3">
-                  <div className="flex items-center gap-2 text-emerald-400">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
                     <CheckCircleIcon />
                     <span className="text-sm font-medium">Imported successfully</span>
                   </div>
@@ -945,7 +945,7 @@ export default function ImportPage() {
                   </div>
                   <button
                     onClick={(e) => { e.stopPropagation(); setTextFile(null); setTextStatus('idle'); setTextError(null) }}
-                    className="flex-shrink-0 text-gray-600 hover:text-red-400 transition-colors duration-150 active:scale-[0.97]"
+                    className="flex-shrink-0 text-gray-600 hover:text-red-700 dark:hover:text-red-400 transition-colors duration-150 active:scale-[0.97]"
                   >
                     <CloseIcon />
                   </button>
@@ -972,7 +972,7 @@ export default function ImportPage() {
             )}
 
             {textError && (
-              <p className="mx-5 mb-4 text-xs text-red-400" role="alert">{textError}</p>
+              <p className="mx-5 mb-4 text-xs text-red-600 dark:text-red-400" role="alert">{textError}</p>
             )}
 
             {textFile && textStatus !== 'done' && (
@@ -1010,7 +1010,7 @@ export default function ImportPage() {
                   <h2 className="text-[15px] font-semibold dark:text-white text-gray-900">Notion</h2>
                 </div>
                 {notionIntegration && (
-                  <span className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/[0.1] px-2.5 py-1 rounded-full">
+                  <span className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-500/[0.1] px-2.5 py-1 rounded-full">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
                     Connected
                   </span>
@@ -1024,7 +1024,7 @@ export default function ImportPage() {
               )}
 
               {notionConnectMsg && (
-                <p className={`text-xs mt-1 ml-11 mb-4 ${notionConnectMsg.includes('failed') ? 'text-red-400' : 'text-emerald-400'}`}>
+                <p className={`text-xs mt-1 ml-11 mb-4 ${notionConnectMsg.includes('failed') ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
                   {notionConnectMsg}
                 </p>
               )}
@@ -1059,9 +1059,9 @@ export default function ImportPage() {
                         disabled={glossaryPushStatus === 'pushing'}
                         className={`flex-1 h-9 rounded-xl text-xs font-semibold border transition-colors duration-150 active:scale-[0.97] ${
                           glossaryPushStatus === 'done'
-                            ? 'bg-emerald-500/[0.1] border-emerald-500/20 text-emerald-400'
+                            ? 'bg-emerald-500/[0.1] border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                             : glossaryPushStatus === 'error'
-                            ? 'bg-red-500/[0.08] border-red-500/20 text-red-400'
+                            ? 'bg-red-500/[0.08] border-red-500/20 text-red-600 dark:text-red-400'
                             : 'dark:bg-white/[0.04] bg-white dark:border-white/[0.08] border-black/[0.13] dark:text-gray-300 text-gray-700 hover:dark:bg-white/[0.07] hover:bg-gray-50'
                         }`}
                       >
@@ -1083,9 +1083,9 @@ export default function ImportPage() {
                         disabled={summaryPushStatus === 'pushing'}
                         className={`flex-1 h-9 rounded-xl text-xs font-semibold border transition-colors duration-150 active:scale-[0.97] ${
                           summaryPushStatus === 'done'
-                            ? 'bg-emerald-500/[0.1] border-emerald-500/20 text-emerald-400'
+                            ? 'bg-emerald-500/[0.1] border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                             : summaryPushStatus === 'error'
-                            ? 'bg-red-500/[0.08] border-red-500/20 text-red-400'
+                            ? 'bg-red-500/[0.08] border-red-500/20 text-red-600 dark:text-red-400'
                             : 'dark:bg-white/[0.04] bg-white dark:border-white/[0.08] border-black/[0.13] dark:text-gray-300 text-gray-700 hover:dark:bg-white/[0.07] hover:bg-gray-50'
                         }`}
                       >
@@ -1134,7 +1134,7 @@ export default function ImportPage() {
                         </select>
                         {notionPullStatus === 'done' && notionPullResult ? (
                           <div className="flex items-center justify-between">
-                            <span className="text-xs text-emerald-400 flex items-center gap-1.5">
+                            <span className="text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                               <CheckCircleIcon />
                               {notionPullResult.term_count} concepts detected
                             </span>
@@ -1160,7 +1160,7 @@ export default function ImportPage() {
                             ) : 'Scan for Concepts'}
                           </button>
                         )}
-                        {notionPullError && <p className="text-xs text-red-400">{notionPullError}</p>}
+                        {notionPullError && <p className="text-xs text-red-600 dark:text-red-400">{notionPullError}</p>}
                       </div>
                     )}
                   </div>

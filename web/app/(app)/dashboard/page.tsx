@@ -644,7 +644,7 @@ export default function Dashboard() {
                       </span>
                     )}
                     {localTranslate.status === 'error' && (
-                      <span className="text-[11px] text-red-400 shrink-0">Live translation unavailable, term definitions still translated</span>
+                      <span className="text-[11px] text-red-600 dark:text-red-400 shrink-0">Live translation unavailable, term definitions still translated</span>
                     )}
                   </div>
                 )}
@@ -807,7 +807,7 @@ export default function Dashboard() {
                 </>
               ) : nativeModelsError ? (
                 <div className="w-full max-w-[240px] mt-2.5 flex flex-col items-center gap-2">
-                  <p className="text-red-400 text-[12px] text-center">{nativeModelsError}</p>
+                  <p className="text-red-600 dark:text-red-400 text-[12px] text-center">{nativeModelsError}</p>
                   <button
                     onClick={retryNativeModelPreload}
                     className="text-[12px] font-medium text-brand-600 dark:text-brand-400 hover:opacity-80 transition-opacity px-3 py-1 rounded-full border dark:border-brand-500/30 border-brand-600/30"
@@ -931,7 +931,7 @@ export default function Dashboard() {
                 <p className="mt-3 text-brand-500 text-[12px] text-center max-w-xs leading-relaxed" role="status">{recordingWarning}</p>
               )}
               {recordingError && (
-                <p className="mt-2 text-red-400 text-[13px] text-center max-w-xs" role="alert">{recordingError}</p>
+                <p className="mt-2 text-red-600 dark:text-red-400 text-[13px] text-center max-w-xs" role="alert">{recordingError}</p>
               )}
               {/* Survives the end of a recording on purpose: "this session could
                   not be saved" is most worth reading once the user has stopped

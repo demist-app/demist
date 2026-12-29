@@ -545,7 +545,7 @@ export default function Profile() {
               )}
             </div>
             {portalError && (
-              <p className="text-[12px] text-red-400 mt-2">Couldn&apos;t open billing. Try again in a moment.</p>
+              <p className="text-[12px] text-red-600 dark:text-red-400 mt-2">Couldn&apos;t open billing. Try again in a moment.</p>
             )}
           </div>
         )}
@@ -760,7 +760,7 @@ export default function Profile() {
               <p className="text-[12px] text-gray-600 mt-1.5">Chrome is downloading its translation pack… {localTranslate.progress}%, a one-time download shared by every site, not just Demist. Definitions are translated online in the meantime.</p>
             )}
             {!isElectronNative() && translateTo && localTranslate.status === 'error' && (
-              <p className="text-[12px] text-red-400 mt-1.5">Translation on this device isn&apos;t available right now. Term definitions are still translated online.</p>
+              <p className="text-[12px] text-red-600 dark:text-red-400 mt-1.5">Translation on this device isn&apos;t available right now. Term definitions are still translated online.</p>
             )}
           </div>
 
@@ -922,7 +922,7 @@ export default function Profile() {
             </div>
 
             {publicToggleError && (
-              <p className="text-[12px] text-red-400 mb-2">{publicToggleError}</p>
+              <p className="text-[12px] text-red-600 dark:text-red-400 mb-2">{publicToggleError}</p>
             )}
 
             {isPublic && (
@@ -1008,7 +1008,7 @@ export default function Profile() {
         ) : (
           <button
             onClick={handleSignOut}
-            className="w-full py-4 rounded-2xl text-[15px] font-medium dark:bg-white/[0.03] bg-[#FFFFFF] border dark:border-white/[0.06] border-black/[0.16] dark:text-white/60 text-gray-700 hover:text-red-400 hover:border-red-500/20 transition-all animate-step opacity-0"
+            className="w-full py-4 rounded-2xl text-[15px] font-medium dark:bg-white/[0.03] bg-[#FFFFFF] border dark:border-white/[0.06] border-black/[0.16] dark:text-white/60 text-gray-700 hover:text-red-700 dark:hover:text-red-400 hover:border-red-500/20 transition-all animate-step opacity-0"
             style={{ animationDelay: '180ms', animationFillMode: 'forwards' }}
           >
             Sign out
@@ -1019,7 +1019,7 @@ export default function Profile() {
         <div className="pt-8 mt-2 border-t dark:border-white/[0.05] border-black/[0.07] animate-step opacity-0" style={{ animationDelay: '220ms', animationFillMode: 'forwards' }}>
           <button
             onClick={() => { setShowDeleteModal(true); setDeleteConfirmText(''); setDeleteError(null) }}
-            className="text-[13px] text-red-400/70 hover:text-red-400 transition-colors"
+            className="text-[13px] text-red-600 dark:text-red-400/80 hover:text-red-700 dark:hover:text-red-400 transition-colors"
           >
             Delete account
           </button>
@@ -1049,7 +1049,7 @@ export default function Profile() {
               autoComplete="off"
               className="w-full dark:bg-white/[0.05] bg-[#F8F6FB] border dark:border-white/[0.10] border-black/[0.13] rounded-2xl px-4 py-3 dark:text-white text-gray-900 text-[14px] placeholder-gray-700 focus:outline-none focus:border-red-500/50 transition-colors mb-3"
             />
-            {deleteError && <p className="text-[12px] text-red-400 mb-3">{deleteError}</p>}
+            {deleteError && <p className="text-[12px] text-red-600 dark:text-red-400 mb-3">{deleteError}</p>}
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setShowDeleteModal(false)}
