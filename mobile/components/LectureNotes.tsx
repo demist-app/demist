@@ -24,6 +24,7 @@ import { makeSourceFinder, type NoteSource } from '../lib/shared/noteSource'
 import { supabase } from '../lib/supabase'
 import { useNoteEdits } from '../lib/useNoteEdits'
 import { shareAsPdf, shareAsWord, withDateAndWords } from '../lib/files'
+import { AddToGroup } from './groups/AddToGroup'
 import { makeShareLink, stopShareLink, TAKEN_DOWN } from '../lib/shareLink'
 import { NotePoint, NoteVersions } from './lecture/NoteExtras'
 import { NotesEditor } from './lecture/NotesEditor'
@@ -52,6 +53,7 @@ export function LectureNotes({ sessionId, title, transcript, saved, language }: 
   const [closing, setClosing] = useState(false)
   const [other, setOther] = useState(false)       // a shorter or translated version is showing
   const [menu, setMenu] = useState(false)
+  const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState<'word' | 'pdf' | 'link' | null>(null)
   const [msg, setMsg] = useState('')
   const [shareId, setShareId] = useState<string | null>(null)
@@ -131,6 +133,12 @@ export function LectureNotes({ sessionId, title, transcript, saved, language }: 
         try { await Share.share({ message: `My notes from ${title}, made with Demist`, url: r.url }) } catch { /* closed */ }
       } finally { setBusy(null) }
     }
+    // The server adds what is saved, so unsaved changes land first.
+    const addToGroup = async () => {
+      setMsg('')
+      if (!await store.flush()) { setMsg('Your changes are not saved yet, so these notes were not added. Try again.'); return }
+      setAdding(true)
+    }
     const stop = async () => {
       if (await stopShareLink(sessionId)) { setShareId(null); setMsg('Stopped sharing. The link no longer works.') } else setMsg('Could not stop sharing. Try again.')
     }
@@ -179,10 +187,12 @@ export function LectureNotes({ sessionId, title, transcript, saved, language }: 
             <ListRow title="Send as text" onPress={() => void sendText()} chevron={false} />
             <ListRow title="Word document" detail={busy === 'word' ? 'Making it…' : undefined} onPress={() => void save('word')} chevron={false} />
             <ListRow title="PDF" detail={busy === 'pdf' ? 'Making it…' : undefined} onPress={() => void save('pdf')} chevron={false} />
+            {canShare ? <ListRow title="Add to a group" onPress={() => void addToGroup()} chevron={false} /> : null}
             {canShare ? <ListRow title="Link for classmates" detail={busy === 'link' ? 'Making it…' : undefined} onPress={() => void shareLink()} chevron={false} /> : null}
             {shareId ? <ListRow title="Stop sharing the link" onPress={() => void stop()} chevron={false} /> : null}
           </ListGroup>
         ) : null}
+        {adding ? <AddToGroup sessionId={sessionId} onClose={() => setAdding(false)} /> : null}
         {msg || (takenDown && menu) ? <View accessibilityLiveRegion="polite" style={{ marginHorizontal: 4, marginBottom: 10 }}><T size={14}>{msg || TAKEN_DOWN}</T></View> : null}
         {edits.phase === 'failed' ? (
           <Card style={{ marginBottom: 12 }}>

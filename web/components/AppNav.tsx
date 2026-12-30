@@ -99,9 +99,9 @@ export function AppNav() {
 
         {/* Labels never wrap: in a small desktop window (~900px) "My Space"
             broke onto two lines. Below that the row scrolls sideways
-            instead of squashing. */}
+            instead of squashing, so Groups sits early enough to stay in view. */}
         <div className="flex items-center gap-5 lg:gap-8 min-w-0 overflow-x-auto [scrollbar-width:none]">
-        {[...NAV, ...(groupsOn ? [GROUPS_ITEM] : []), ...DESKTOP_EXTRA].map(({ href, label }) => {
+        {[...NAV.slice(0, 3), ...(groupsOn ? [GROUPS_ITEM] : []), ...NAV.slice(3), ...DESKTOP_EXTRA].map(({ href, label }) => {
           const active = href === '/study' ? isStudyActive(pathname) : pathname === href || (href === '/groups' && pathname.startsWith('/groups/'))
           return (
             <Link

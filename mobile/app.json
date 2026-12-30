@@ -3,7 +3,7 @@
     "name": "Demist",
     "slug": "demist",
     "scheme": "demist",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

@@ -17,7 +17,7 @@ const out = join(here, '..', 'lib', 'shared')
 // Only modules with no React, no DOM and no imports outside this list.
 const FILES = ['termQuality.ts', 'termSimilarity.ts', 'extractTerms.ts', 'lectureLanguage.ts', 'entitlementRules.ts', 'age.ts', 'mySpaceContent.ts', 'lectureNotes.ts',
   'studyToolRules.ts', 'noteEdits.ts', 'noteEditsDb.ts', 'noteSource.ts', 'searchLectures.ts', 'weakSpots.ts', 'deadlines.ts',
-  'classNow.ts', 'timetable.ts', 'homeCards.ts', 'readAll.ts', 'notesFile.ts', 'captions.ts', 'emailTypo.ts']
+  'classNow.ts', 'timetable.ts', 'homeCards.ts', 'readAll.ts', 'notesFile.ts', 'captions.ts', 'emailTypo.ts', 'classSheet.ts', 'groupRules.ts']
 
 const check = process.argv.includes('--check')
 let stale = 0

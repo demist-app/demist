@@ -73,6 +73,8 @@ function Gate() {
         <Stack.Protected guard={signedIn && onboarded && prefs.introSeen}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="session/[id]" />
+          <Stack.Screen name="group/[id]" />
+          <Stack.Screen name="class/[id]" />
           <Stack.Screen name="consents" options={{ presentation: 'modal' }} />
           <Stack.Screen name="pro" options={{ presentation: 'modal' }} />
           {/* Opened from the profile button on every tab (it was a tab). */}

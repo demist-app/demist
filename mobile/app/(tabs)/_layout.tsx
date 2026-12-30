@@ -10,7 +10,7 @@ import { StopIcon } from '../../components/icons'
 
 // The real iOS tab bar (UITabBar, Liquid Glass on iOS 26) with SF Symbols,
 // replacing the JavaScript tab bar that read as a template (2026-12-01
-// redesign). Four tabs: Settings moved behind the profile button, Flashcards
+// redesign). Five tabs, the most iOS shows: Settings moved behind the profile button, Flashcards
 // and the Glossary share Study. SDK 56 imports from unstable-native-tabs.
 export default function TabLayout() {
   const { c, prefs } = usePrefs()
@@ -50,6 +50,10 @@ export default function TabLayout() {
       <NativeTabs.Trigger name="study">
         <NativeTabs.Trigger.Icon sf={{ default: 'rectangle.stack', selected: 'rectangle.stack.fill' }} md="style" />
         <NativeTabs.Trigger.Label>Study</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="groups">
+        <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} md="group" />
+        <NativeTabs.Trigger.Label>Groups</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="space">
         <NativeTabs.Trigger.Icon sf={{ default: 'leaf', selected: 'leaf.fill' }} md="spa" />
