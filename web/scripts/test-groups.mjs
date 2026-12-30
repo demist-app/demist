@@ -26,10 +26,13 @@ async function person(tag, internal = true) {
   const client = createServerClient(URL_, ANON, { cookies: { getAll: () => [...jar].map(([name, value]) => ({ name, value })), setAll: cs => cs.forEach(c => jar.set(c.name, c.value)) } })
   const { error: e2 } = await client.auth.signInWithPassword({ email, password })
   if (e2) throw e2
+  const token = (await client.auth.getSession()).data.session.access_token
   const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ')
   const read = async r => ({ ...(await r.json().catch(() => ({}))), status: r.status })
   return { id: data.user.id, client,
     get: q => fetch(`${BASE}/api/groups?${q}`, { headers: { cookie } }).then(read),
+    // As the iPhone app signs in: its own token, no cookies.
+    phone: (q, action, body = {}) => fetch(`${BASE}/api/groups${q ? `?${q}` : ''}`, { method: action ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(action ? { body: JSON.stringify({ action, ...body }) } : {}) }).then(read),
     post: (action, body = {}) => fetch(`${BASE}/api/groups`, { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...body }) }).then(read) }
 }
 const T1 = 'Baddeley and Hitch proposed the working memory model in 1974. The phonological loop holds sounds and spoken words. The central executive directs attention between the parts. The essay is due on Friday at noon.'
@@ -165,6 +168,20 @@ try {
     check((await a.post('remove_point', { pointId: pt.id })).status === 200, 'whoever runs the group can')
     await c.post('add_point', { requestId: m1.id, text: 'A point from C.' })
     await b.post('add_point', { requestId: m1.id, text: 'A point from B.' })
+
+    // The iPhone app: signed in with a token, and blocking a classmate.
+    check((await out.phone(`group=${g.id}`)).status === 404 && (await fetch(`${BASE}/api/groups`, { headers: { Authorization: 'Bearer a.b.c' } })).status === 401, 'the phone gets no further than its account, and a made-up token nowhere')
+    const pg = await c.phone(`group=${g.id}`)
+    check(pg.lectures?.length > 0 && (await c.phone('')).groups?.length === 1 && (await c.phone('', 'set_name', { groupId: g.id, shownName: 'Cam' })).status === 200, 'the phone reads and changes', pg)
+    const bId = pg.members.find(m => m.name === 'Priya').id, cId = pg.members.find(m => m.me).id
+    const all = await c.phone(`lecture=${l1.id}`), less = await c.phone(`lecture=${l1.id}&without=${bId},${cId},junk`)
+    check(all.blocked === 0 && less.blocked === 1 && less.people === all.people - 1 && less.mine === 'typed', "only the blocked person's notes go, never your own", less)
+    check(/sketchpad stores images/.test(JSON.stringify(all)) && !/sketchpad stores images|A point from B|Priya/.test(JSON.stringify(less)) && /A point from C/.test(JSON.stringify(less)), 'nothing they wrote is sent', less)
+    check(less.stale === all.stale && less.keys.length === less.sections.length, 'blocking does not ask for the notes to be combined again')
+    await b.post('ask_lecture', { groupId: g.id, title: 'From B', date: dayAgo(3) })
+    check((await c.phone(`group=${g.id}`)).asks.some(x => x.title === 'From B') && !(await c.phone(`group=${g.id}&without=${bId}`)).asks.some(x => x.title === 'From B'), 'nor what they ask for')
+    { const x = (await b.get(`group=${g.id}`)).asks.find(y => y.title === 'From B'); await b.post('remove_ask', { requestId: x.id }) }
+
     await c.post('leave', { groupId: g.id, keepNotes: false })
     const v3 = await a.get(`lecture=${l1.id}`)
     check(v3.asks.find(x => x.id === m1.id)?.points.map(x => x.text).join() === 'A point from B.', "someone who leaves takes their points, not other people's", v3.asks)

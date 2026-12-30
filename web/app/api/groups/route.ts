@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
+import { requestUser } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabaseAdmin'
 import { captureServer } from '@/lib/serverCapture'
 import { fileReport } from '@/lib/reports'
@@ -57,9 +57,9 @@ async function asking<T>(q: PromiseLike<{ data: T; error: { code?: string; messa
 // Anyone may always leave, take back what they wrote, or report something.
 const ALWAYS = ['leave', 'withdraw', 'remove_point', 'report']
 
-async function who(action?: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+// The website signs in with cookies, the iPhone app with its access token.
+async function who(req: NextRequest, action?: string) {
+  const { supabase, user } = await requestUser(req)
   if (!user) throw new Refuse('signed_out', 401)
   const admin = createAdminClient()
   const p = ok(await admin.from('profiles').select('is_internal').eq('id', user.id).maybeSingle())
@@ -95,7 +95,7 @@ const isLocked = (l: { held_at: string; created_at: string }, days: number | nul
 
 // One student's own notes for one lecture, in the form the notes panel shows:
 // their changed version when there is one.
-async function ownNotes(admin: Admin, supabase: Awaited<ReturnType<typeof createClient>>, sessionId: string, userId: string) {
+async function ownNotes(admin: Admin, supabase: Awaited<ReturnType<typeof requestUser>>['supabase'], sessionId: string, userId: string) {
   const s = ok(await admin.from('sessions').select('id, name, subject, summary, transcript, started_at, source').eq('id', sessionId).eq('user_id', userId).maybeSingle())
   if (!s) throw new Refuse('not_found', 404)
   const notes = parseNotes(s.summary as string | null)
@@ -156,26 +156,34 @@ const versionOf = (s: { sections: NotesSection[]; reminders: string[] }) => crea
 
 export async function GET(req: NextRequest) {
   try {
-    const { supabase, user, admin } = await who()
+    const { supabase, user, admin } = await who(req)
     const q = req.nextUrl.searchParams
+    // People this reader has blocked, as member ids. Kept on their phone, and
+    // applied here so what those people wrote never reaches it.
+    const blockedIn = (members: { id?: unknown; user_id: unknown }[] | null) => {
+      const ids = new Set((q.get('without') ?? '').split(',').slice(0, 200))
+      return new Set((members ?? []).filter(m => m.user_id !== user.id && ids.has(m.id as string)).map(m => m.user_id as string))
+    }
 
     if (q.get('lecture')) {
       const { lecture: l, member: me } = await lectureFor(admin, uuid(q.get('lecture')), user.id)
       const [group, rows, members, days, asked] = await Promise.all([
         admin.from('study_groups').select('name').eq('id', l.group_id).single().then(ok),
         admin.from('group_contributions').select('id, user_id, session_id, sections, reminders, words').eq('lecture_id', l.id).order('created_at').order('id').then(ok),
-        admin.from('study_group_members').select('user_id, shown_name').eq('group_id', l.group_id).then(ok),
+        admin.from('study_group_members').select('id, user_id, shown_name').eq('group_id', l.group_id).then(ok),
         historyDays(admin, user.id, user.created_at),
         asking(admin.from('group_requests').select('id, user_id, refs, group_request_points(id, user_id, body, created_at)').eq('lecture_id', l.id).order('created_at')),
       ])
-      const contributions = rows ?? []
+      const everyone = rows ?? []
+      const blocked = blockedIn(members)
+      const contributions = everyone.filter(c => !blocked.has(c.user_id as string))
       const locked = isLocked(l as { held_at: string; created_at: string }, days)
       const nameOf = new Map((members ?? []).map(m => [m.user_id as string, m.shown_name as string | null]))
       const mine = contributions.find(c => c.user_id === user.id)
       const sheet = sheetOf(contributions as Contributed[], l.grouping)
-      const asks: SectionAsk[] | null = asked && asked.map(r => ({
+      const asks: SectionAsk[] | null = asked && asked.filter(r => !blocked.has(r.user_id as string)).map(r => ({
         id: r.id as string, section: placeAsk(sheet.refs, r.refs as string[]), mine: r.user_id === user.id,
-        points: [...r.group_request_points].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+        points: r.group_request_points.filter(p => !blocked.has(p.user_id as string)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
           .map(p => ({ id: p.id as string, text: p.body as string, by: nameOf.get(p.user_id as string) ?? null, mine: p.user_id === user.id })),
       }))
       const words: ClassWord[] = []
@@ -192,7 +200,8 @@ export async function GET(req: NextRequest) {
         asks: locked ? null : asks, agreed: !!me.agreed_at, owner: me.role === 'owner',
         reminders: locked ? [] : remind.slice(0, 20),
         words: locked ? [] : words.sort((a, b) => a.term.localeCompare(b.term)),
-        stale: contributions.length > 1 && l.grouping_from !== groupingFrom(contributions.map(c => c.id as string)),
+        stale: everyone.length > 1 && l.grouping_from !== groupingFrom(everyone.map(c => c.id as string)),
+        blocked: everyone.length - contributions.length,
       }
       return NextResponse.json(view)
     }
@@ -209,9 +218,10 @@ export async function GET(req: NextRequest) {
         asking(admin.from('group_requests').select('id, user_id, title, held_on, answered_by, answered_at').eq('group_id', id).eq('kind', 'lecture').order('created_at', { ascending: false }).limit(200)),
       ])
       const nameOf = new Map((members ?? []).map(m => [m.user_id as string, m.shown_name as string | null]))
+      const blocked = blockedIn(members)
       // Open ones for everyone; an answer is shown to whoever asked, for a week.
       const asks: LectureAsk[] | null = asked && asked
-        .filter(r => !r.answered_by || (r.user_id === user.id && Date.parse(r.answered_at as string) > Date.now() - 7 * DAY))
+        .filter(r => !blocked.has(r.user_id as string) && (!r.answered_by || (r.user_id === user.id && Date.parse(r.answered_at as string) > Date.now() - 7 * DAY)))
         .map(r => ({
           id: r.id as string, title: r.title as string, heldOn: r.held_on as string, by: nameOf.get(r.user_id as string) ?? null, mine: r.user_id === user.id,
           answer: r.answered_by ? { id: r.answered_by as string, title: (lectures ?? []).find(l => l.id === r.answered_by)?.title ?? 'Lecture' } : null,
@@ -253,7 +263,7 @@ export async function POST(req: NextRequest) {
   try {
     const b = (await req.json().catch(() => null) ?? {}) as Record<string, unknown>
     const action = String(b.action ?? '')
-    const { supabase, user, admin } = await who(action)
+    const { supabase, user, admin } = await who(req, action)
     const done = (body: Record<string, unknown> = {}) => NextResponse.json({ ok: true, ...body })
     const limit = async (key: string, max: number) => {
       if (!ok(await supabase.rpc('check_rate_limit', { p_key: `groups-${key}:${user.id}`, p_max: max, p_window_minutes: 60 }))) throw new Refuse('rate_limited', 429)

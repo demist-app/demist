@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { capture } from '@/lib/analytics'
-import { groupAction, groupError, groupRead, inviteUrl, SHOWN_NAME_MAX, TYPED_MAX, type GroupView, type LectureAsk } from '@/lib/groups'
+import { groupAction, groupError, groupRead, inviteText, inviteUrl, SHOWN_NAME_MAX, TYPED_MAX, type GroupView, type LectureAsk } from '@/lib/groups'
 import { ShareRules } from '@/components/AddToGroup'
 import { AskForLecture, LectureAsks } from '@/components/GroupAsks'
 import { Report } from '@/components/GroupReport'
@@ -37,7 +37,7 @@ export default function GroupPage() {
   const invite = async () => {
     if (!g) return
     const url = inviteUrl(g.inviteCode, g.refCode)
-    const text = `Join our ${g.name} group on Demist. We share lecture notes there, so nobody misses out: `
+    const text = inviteText(g.name)
     capture('group_invite_copied', { members: g.members.length })
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> }
     if (nav.share && window.matchMedia('(pointer: coarse)').matches) {
