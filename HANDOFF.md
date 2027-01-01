@@ -16,7 +16,7 @@ A web app + Chrome extension for university students. It listens to lectures in 
   - Tailwind v4 uses `@theme inline` in `globals.css`; there is NO `tailwind.config.ts`
   - Next.js 16 middleware is `proxy.ts` with `export function proxy()`. Never import `@supabase/ssr` there
 - **Backend**: Supabase (Postgres + Auth + Deno edge functions)
-- **AI**: Groq Whisper `whisper-large-v3-turbo` for transcription (OpenAI Whisper fallback), GPT-4o-mini for term detection and summaries
+- **AI**: Groq Whisper `whisper-large-v3-turbo` for transcription (OpenAI Whisper fallback), gpt-6-luna for everything written (set in `backend/supabase/functions/_shared/openai.ts`)
 - **Analytics**: PostHog (EU region)
 
 ## Recording architecture (current)

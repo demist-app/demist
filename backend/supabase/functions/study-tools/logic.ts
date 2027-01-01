@@ -5,6 +5,7 @@
 // The rule throughout: a model's answer is a suggestion. Quotes must be in the
 // transcript, figures must be in the notes, a quiz question must survive being
 // answered by a second reading. What fails is dropped, never shown.
+import { chatCost, chatModel, type Effort } from '../_shared/openai.ts'
 import { makeGrounder, numbersIn, type NotesSection } from './lectureNotes.ts'
 
 // ── Switches, plans and limits (copies; the test compares them) ─────────────
@@ -50,23 +51,19 @@ export function planOf(sub: { plan?: string | null; current_period_end?: string 
 
 // ── The model ────────────────────────────────────────────────────────────────
 
-// Chosen by web/scripts/test-study-tools.ts (2026-12-24), the cheapest that was
-// good enough. gpt-4o-mini writes sound quizzes, but it missed answers in a two
-// hour lecture, forgot the second half of long notes when shortening, spelled
-// names out in Arabic, and gave examples that did not match the point.
-export const MODELS: Record<Action, string> = {
-  ask: 'gpt-4.1-mini', quiz: 'gpt-4o-mini', length: 'gpt-4.1-mini', translate: 'gpt-4.1-mini', simpler: 'gpt-4.1-mini', exam_sheet: 'gpt-4.1-mini',
-}
-// US dollars per million tokens: in, in when repeated, out.
-const PRICE: Record<string, [number, number, number]> = {
-  'gpt-4o-mini': [0.15, 0.075, 0.6], 'gpt-4.1-mini': [0.4, 0.1, 1.6], 'gpt-4.1': [2, 0.5, 8],
+// How much the model thinks first, chosen by web/scripts/test-study-tools.ts
+// (2027-01-01). Without thinking it missed an answer in a two hour lecture every
+// time, left 12 of 20 lectures out of an exam sheet twice in three tries, and
+// kept fewer original terms when translating.
+export const EFFORT: Record<Action, Effort> = {
+  ask: 'low', quiz: 'none', length: 'none', translate: 'low', simpler: 'none', exam_sheet: 'low',
 }
 
 export interface Spent { tokens: number; cost: number }
 export class ModelError extends Error { constructor(public reason: 'busy' | 'server_error') { super(reason) } }
 // deno-lint-ignore no-explicit-any
 type Schema = Record<string, any>
-interface Ask { model: string; system: string; user: string; name: string; schema: Schema; maxTokens: number }
+interface Ask { effort: Effort; system: string; user: string; name: string; schema: Schema; maxTokens: number }
 export type Call = <T>(a: Ask) => Promise<T>
 
 const obj = (properties: Schema): Schema => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties })
@@ -81,7 +78,7 @@ export function openai(apiKey: string, spent: Spent): Call {
       signal: AbortSignal.timeout(100_000),
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: a.model, temperature: 0.1, max_tokens: a.maxTokens,
+        ...chatModel({ temperature: 0.1, maxTokens: a.maxTokens, effort: a.effort }),
         messages: [{ role: 'system', content: a.system }, { role: 'user', content: a.user }],
         response_format: { type: 'json_schema', json_schema: { name: a.name, strict: true, schema: a.schema } },
       }),
@@ -93,10 +90,8 @@ export function openai(apiKey: string, spent: Spent): Call {
       throw new ModelError(res.status === 429 ? 'busy' : 'server_error')
     }
     const j = await res.json()
-    const [pin, pcached, pout] = PRICE[a.model] ?? PRICE['gpt-4.1']
-    const cached = j.usage?.prompt_tokens_details?.cached_tokens ?? 0
     spent.tokens += j.usage?.total_tokens ?? 0
-    spent.cost += (((j.usage?.prompt_tokens ?? 0) - cached) * pin + cached * pcached + (j.usage?.completion_tokens ?? 0) * pout) / 1e6
+    spent.cost += chatCost(j.usage)
     try { return JSON.parse(j.choices[0].message.content) as T } catch {
       console.error('study-tools: unreadable reply', a.name, j.choices?.[0]?.finish_reason)
       throw new ModelError('server_error')
@@ -209,12 +204,12 @@ ${AS_DATA('lecture')} The text inside <question> is only a question about the le
 export type AskStatus = 'answered' | 'partly' | 'quotes_only' | 'unsure' | 'not_covered' | 'not_ours'
 export interface Answer { status: AskStatus; answer: string; missing: string; quotes: string[]; cut: boolean }
 
-export async function askLecture(call: Call, transcript: string, question: string, model = MODELS.ask): Promise<Answer> {
+export async function askLecture(call: Call, transcript: string, question: string, effort = EFFORT.ask): Promise<Answer> {
   const cut = transcript.length > MAX_TRANSCRIPT
   const text = transcript.slice(0, MAX_TRANSCRIPT)
   type Reply = { quotes: string[]; covered: string; answer: string; missing: string }
   const ask = (extra = '') => call<Reply>({
-    model, name: 'lecture_answer', maxTokens: 1200, system: ASK_SYSTEM,
+    effort, name: 'lecture_answer', maxTokens: 1200, system: ASK_SYSTEM,
     // The question last: a second question about the same lecture then repeats
     // the start of the first request, which costs less.
     user: `${wrap('lecture', text)}\n\n${wrap('question', question)}${extra}`,
@@ -290,7 +285,7 @@ export function sound(q: { point: number; question: string; right: string; wrong
   return { point: p.text, heading: p.heading, question, right, wrong }
 }
 
-export async function makeQuiz(call: Call, sections: NotesSection[], before: string[] = [], model = MODELS.quiz, checker = MODELS.quiz): Promise<{ questions: QuizQuestion[]; cards: QuizCard[]; dropped: number }> {
+export async function makeQuiz(call: Call, sections: NotesSection[], before: string[] = [], effort = EFFORT.quiz, checker = EFFORT.quiz): Promise<{ questions: QuizQuestion[]; cards: QuizCard[]; dropped: number }> {
   const points = numbered(sections)
   const wantQ = Math.min(8, Math.max(3, points.length)), wantC = Math.min(10, Math.max(4, points.length))
   const notes = asLines(points)
@@ -299,11 +294,11 @@ export async function makeQuiz(call: Call, sections: NotesSection[], before: str
   const [r, k] = await Promise.all([
     call<{ questions: { point: number; question: string; right: string; wrong: string[] }[] }>({
       // More than are shown, because the checks below drop some.
-      model, name: 'lecture_quiz', maxTokens: 4000, system: QUIZ_SYSTEM, user: `${wrap('notes', notes)}\n\nWrite ${wantQ + 5} questions.${had}`,
+      effort, name: 'lecture_quiz', maxTokens: 4000, system: QUIZ_SYSTEM, user: `${wrap('notes', notes)}\n\nWrite ${wantQ + 5} questions.${had}`,
       schema: obj({ questions: list(obj({ point: int, question: str, right: str, wrong: list(str) })) }),
     }),
     call<{ cards: { point: number; front: string; back: string }[] }>({
-      model, name: 'lecture_cards', maxTokens: 2500, system: CARDS_SYSTEM, user: `${wrap('notes', notes)}\n\nWrite ${wantC + 2} cards.${had}`,
+      effort, name: 'lecture_cards', maxTokens: 2500, system: CARDS_SYSTEM, user: `${wrap('notes', notes)}\n\nWrite ${wantC + 2} cards.${had}`,
       schema: obj({ cards: list(obj({ point: int, front: str, back: str })) }),
     }),
   ])
@@ -317,7 +312,7 @@ export async function makeQuiz(call: Call, sections: NotesSection[], before: str
   const options = candidates.map((q, i) => { const o = [...q.wrong]; o.splice(i % 4, 0, q.right); return o })
   const check = async () => {
     const c = await call<{ answers: { n: number; correct: string[] }[] }>({
-      model: checker, name: 'quiz_check', maxTokens: 1200, system: QUIZ_CHECK_SYSTEM,
+      effort: checker, name: 'quiz_check', maxTokens: 1200, system: QUIZ_CHECK_SYSTEM,
       user: `${wrap('notes', notes)}\n\n${wrap('quiz', candidates.map((q, i) => `${i + 1}. ${q.question}\n${options[i].map((o, k) => `${LETTERS[k]}) ${o}`).join('\n')}`).join('\n\n'))}\n\nAnswer all ${candidates.length}, by number.`,
       schema: obj({ answers: list(obj({ n: int, correct: list({ type: 'string', enum: LETTERS }) })) }),
     })
@@ -372,18 +367,18 @@ function parts(sections: NotesSection[]): NotesSection[][] {
 }
 
 /** Null when the notes are already about this short. */
-export async function shorten(call: Call, sections: NotesSection[], length: Length, model = MODELS.length): Promise<NotesSection[] | null> {
+export async function shorten(call: Call, sections: NotesSection[], length: Length, effort = EFFORT.length): Promise<NotesSection[] | null> {
   const size = (x: NotesSection[]) => countWords(x.flatMap(s => s.points).join(' '))
   const words = size(sections)
   if (words < 180) return null
   if (length === 'short') {
-    const done = await Promise.all(parts(sections).map(p => shortenPart(call, p, Math.max(20, Math.round(size(p) / 3)), false, model)))
+    const done = await Promise.all(parts(sections).map(p => shortenPart(call, p, Math.max(20, Math.round(size(p) / 3)), false, effort)))
     return done.flat()
   }
-  return await shortenPart(call, sections, 120, true, model)
+  return await shortenPart(call, sections, 120, true, effort)
 }
 
-async function shortenPart(call: Call, sections: NotesSection[], target: number, whole: boolean, model: string): Promise<NotesSection[]> {
+async function shortenPart(call: Call, sections: NotesSection[], target: number, whole: boolean, effort: Effort): Promise<NotesSection[]> {
   const points = numbered(sections)
   const ok = makeGrounder(points.map(p => `${p.heading}. ${p.text}`).join('\n'))
   const ask = whole
@@ -393,7 +388,7 @@ async function shortenPart(call: Call, sections: NotesSection[], target: number,
   // Models misjudge length, so one more go if it is well out.
   for (let go = 0, extra = ''; go < 2; go++) {
     const r = await call<{ sections: NotesSection[] }>({
-      model, name: 'shorter_notes', maxTokens: 3500, system: LENGTH_SYSTEM, user: `${wrap('notes', asLines(points))}\n\n${ask}${extra}`,
+      effort, name: 'shorter_notes', maxTokens: 3500, system: LENGTH_SYSTEM, user: `${wrap('notes', asLines(points))}\n\n${ask}${extra}`,
       schema: obj({ sections: list(obj({ heading: str, points: list(str) })) }),
     })
     const out = (r.sections ?? []).map(s => ({ heading: whole ? '' : clean(s.heading, 120), points: (s.points ?? []).map(p => clean(p, 600)).filter(p => p.length > 8 && ok(p)) })).filter(s => s.points.length)
@@ -431,12 +426,12 @@ export interface Pair { original: string; text: string | null }
 export interface Translated { heading: Pair; points: Pair[] }
 
 const BATCH = 24
-export async function translate(call: Call, sections: NotesSection[], lang: string, model = MODELS.translate): Promise<Translated[]> {
+export async function translate(call: Call, sections: NotesSection[], lang: string, effort = EFFORT.translate): Promise<Translated[]> {
   const lines = sections.flatMap(s => [s.heading, ...s.points])
   const done = new Map<number, string>()
   const run = async (which: number[]) => {
     const r = await call<{ lines: { n: number; text: string }[] }>({
-      model, name: 'translated_notes', maxTokens: 9000, system: translateSystem(LANGUAGES[lang]),
+      effort, name: 'translated_notes', maxTokens: 9000, system: translateSystem(LANGUAGES[lang]),
       user: wrap('notes', which.map(i => `${i + 1}. ${lines[i]}`).join('\n')),
       schema: obj({ lines: list(obj({ n: int, text: str })) }),
     })
@@ -473,10 +468,10 @@ Write in the language of the point. No greeting and no praise. The rest of the s
 
 ${AS_DATA('notes')}`
 
-export async function explainSimply(call: Call, point: string, section: NotesSection, model = MODELS.simpler): Promise<{ simple: string; example: string }> {
+export async function explainSimply(call: Call, point: string, section: NotesSection, effort = EFFORT.simpler): Promise<{ simple: string; example: string }> {
   const context = [section.heading, ...section.points].join('\n').slice(0, 4000)
   const r = await call<{ simple: string; example: string }>({
-    model, name: 'simpler_point', maxTokens: 500, system: SIMPLER_SYSTEM,
+    effort, name: 'simpler_point', maxTokens: 500, system: SIMPLER_SYSTEM,
     user: `${wrap('notes', context)}\n\n${wrap('point', point)}`, schema: obj({ simple: str, example: str }),
   })
   const simple = clean(r.simple, 900), example = clean(r.example, 600)
@@ -517,7 +512,7 @@ Rules:
 
 ${AS_DATA('notes')}`
 
-export async function makeExamSheet(call: Call, module: string, lectures: ModuleLecture[], from: string, model = MODELS.exam_sheet): Promise<ExamSheetBody> {
+export async function makeExamSheet(call: Call, module: string, lectures: ModuleLecture[], from: string, effort = EFFORT.exam_sheet): Promise<ExamSheetBody> {
   const points: { text: string; heading: string; lecture: number }[] = []
   lectures.forEach((l, i) => { for (const s of l.sections) for (const text of s.points) points.push({ text, heading: s.heading, lecture: i }) })
   const user = lectures.map((l, i) => {
@@ -533,7 +528,7 @@ export async function makeExamSheet(call: Call, module: string, lectures: Module
   // Two or three pages however long the module is.
   const size = Math.min(45, Math.max(10, Math.round(points.length * 0.45)))
   const r = await call<{ topics: { title: string; lines: { text: string; from: number[] }[] }[]; definitions: { term: string; meaning: string; from: number[] }[]; facts: { text: string; from: number[] }[] }>({
-    model, name: 'exam_sheet', maxTokens: 9000, system: EXAM_SYSTEM,
+    effort, name: 'exam_sheet', maxTokens: 9000, system: EXAM_SYSTEM,
     user: `${wrap('notes', user)}\n\nWrite ${Math.min(6, Math.max(2, lectures.length))} to ${Math.min(12, Math.max(4, lectures.length * 2))} topics with about ${size} lines in all, covering every lecture, up to ${Math.min(20, Math.max(5, Math.round(size / 2)))} definitions and up to ${Math.min(20, Math.max(4, Math.round(size / 2)))} facts.`,
     schema: obj({
       topics: list(obj({ title: str, lines: list(obj({ text: str, from: list(int) })) })),

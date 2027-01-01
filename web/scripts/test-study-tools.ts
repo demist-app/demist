@@ -4,8 +4,8 @@
 //   npx tsx scripts/test-study-tools.ts                 the checks only, free
 //   npx tsx scripts/test-study-tools.ts --sync          copy lib/lectureNotes.ts to the function first
 //   npx tsx scripts/test-study-tools.ts --live [names]  also ask the model
-// names: ask long quiz length translate simpler exam (translate --langs ar hi for some). --model=x tries another
-// model, --show prints what came back. A full run costs about 20 US cents.
+// names: ask long quiz length translate simpler exam (translate --langs ar hi for some). --effort=low makes the
+// model think first, --show prints what came back. A full run costs about 5 US cents.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -169,19 +169,22 @@ function freeChecks() {
 // ── The model ───────────────────────────────────────────────────────────────
 
 const args = process.argv.slice(2), show = args.includes('--show'), only = args.filter(a => !a.startsWith('--'))
-const forced = args.find(a => a.startsWith('--model='))?.slice(8), checkerModel = args.find(a => a.startsWith('--checker='))?.slice(10)
+const forced = args.find(a => a.startsWith('--effort='))?.slice(9), checkerModel = args.find(a => a.startsWith('--checker='))?.slice(10)
 const want = (n: string) => !only.length || only.includes(n)
 let key = '', total = 0
 const caller = () => { const spent = { tokens: 0, cost: 0 }; const call = L.openai(key, spent); return { call, spent } }
 const cents = (c: number) => `${(c * 100).toFixed(3)}c`
 const add = (c: number) => { total += c; if (total > 0.6) throw new Error('stopping: this run has spent 60 US cents') }
 
-// gpt-4.1 as a stricter second reader.
+// The same model, thinking longer, as a stricter second reader.
+const JUDGE = { model: 'gpt-6-luna', reasoning_effort: 'medium' }
 async function judge(system: string, user: string): Promise<{ problems: string[] }> {
-  const { call, spent } = caller()
-  const r = await call({ model: 'gpt-4.1', system, user, name: 'judge', maxTokens: 1500, schema: { type: 'object', additionalProperties: false, required: ['problems'], properties: { problems: { type: 'array', items: { type: 'string' } } } } })
-  add(spent.cost)
-  return r as { problems: string[] }
+  const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(100_000), headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...JUDGE, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], response_format: { type: 'json_schema', json_schema: { name: 'judge', strict: true, schema: { type: 'object', additionalProperties: false, required: ['problems'], properties: { problems: { type: 'array', items: { type: 'string' } } } } } } }) })
+  if (!r.ok) throw new Error(`judge ${r.status}`)
+  const j = await r.json()
+  add((j.usage.prompt_tokens * 0.1 + j.usage.completion_tokens * 0.5) / 1e6)
+  return JSON.parse(j.choices[0].message.content)
 }
 
 type Case = [question: string, expect: string, must?: RegExp, mustNot?: RegExp]
@@ -244,13 +247,13 @@ const LONG_ASKS: Case[] = [
 ]
 
 async function asks(name: string, lecture: string, cases: Case[], judged: boolean) {
-  const model = forced ?? L.MODELS.ask
+  const effort = forced ?? L.EFFORT.ask
   let wrong = 0, unsupported = 0, wronglyAnswered = 0, cost = 0
   const run = async ([question, expect, must, mustNot]: Case) => {
     const { call: ask, spent } = caller()
     let raw: any
     const call = async (o: any) => (raw = await ask(o))
-    const a = await L.askLecture(call, lecture, question, model)
+    const a = await L.askLecture(call, lecture, question, effort)
     add(spent.cost); cost += spent.cost
     const okStatus = expect === 'either' || a.status === expect || (expect === 'answered' && a.status === 'quotes_only') || (expect === 'partly' && a.status === 'answered' && !mustNot?.test(a.answer))
     const bad = [
@@ -265,20 +268,20 @@ async function asks(name: string, lecture: string, cases: Case[], judged: boolea
     if (bad.length || p.length || show) console.log(`  ${bad.length ? 'WRONG' : p.length ? 'UNSUPPORTED' : 'ok'}  ${question}\n      ${a.status}: ${a.answer}${a.missing ? ` [missing: ${a.missing}]` : ''} (${a.quotes.length} of ${raw?.quotes.length} quotes real, model said ${raw?.covered})${bad.length ? `\n      ${bad.join('; ')}` : ''}${bad.length && raw?.quotes.length > a.quotes.length ? `\n      raw: ${JSON.stringify(raw).slice(0, 700)}` : ''}${p.map((x: string) => `\n      judge: ${x}`).join('')}${show ? a.quotes.map((x: string) => `\n      "${x}"`).join('') : ''}`)
   }
   if (judged) await Promise.all(cases.map(run)); else for (const c of cases) await run(c)
-  console.log(`ASK ${name} ${model}: ${cases.length} questions, ${wrong} wrong, ${unsupported} with something unsupported, ${wronglyAnswered} answered that the lecture does not cover, ${cents(cost / cases.length)} each`)
+  console.log(`ASK ${name} ${effort}: ${cases.length} questions, ${wrong} wrong, ${unsupported} with something unsupported, ${wronglyAnswered} answered that the lecture does not cover, ${cents(cost / cases.length)} each`)
 }
 
 async function quiz(name: string, notes: NotesSection[], before: string[] = []) {
-  const model = forced ?? L.MODELS.quiz
+  const effort = forced ?? L.EFFORT.quiz
   const { call, spent } = caller()
-  const r = await L.makeQuiz(call, notes, before, model, checkerModel ?? L.MODELS.quiz)
+  const r = await L.makeQuiz(call, notes, before, effort, checkerModel ?? L.EFFORT.quiz)
   add(spent.cost)
   const order = r.questions.map((q: any, i: number) => { const o = [...q.wrong]; o.splice((i * 3 + 1) % 4, 0, q.right); return o })
   const j = await judge('You are a careful university examiner. For each multiple-choice question, decide which option or options are correct from the notes and your own knowledge. Report a problem ONLY if the marked answer is wrong, if another option is also correct or fully defensible, or if the question cannot be understood on its own. Begin each problem with the question number. For cards, report one only if the back is wrong or does not answer the front. No problems: give an empty list.',
     `Notes:\n${notes.flatMap(s => s.points).join('\n')}\n\nQuestions:\n${r.questions.map((q: any, i: number) => `${i + 1}. ${q.question}\n${order[i].map((o: string) => `${o === q.right ? '(marked) ' : ''}${o}`).join('\n')}`).join('\n\n')}\n\nCards:\n${r.cards.map((c: any) => `${c.front} => ${c.back}`).join('\n')}`)
   const longest = r.questions.filter((q: any) => q.wrong.every((w: string) => w.length < q.right.length)).length
   const points = new Set([...r.questions, ...r.cards].map((q: any) => q.point)).size
-  console.log(`QUIZ ${name} ${model}: ${r.questions.length} questions, ${r.cards.length} cards, ${r.dropped} dropped by the checks, ${j.problems.length} judged wrong, right answer is the longest in ${longest}, ${points} of ${notes.flatMap(s => s.points).length} notes used, repeats ${r.questions.filter((q: any) => before.includes(q.question)).length}, ${cents(spent.cost)}`)
+  console.log(`QUIZ ${name} ${effort}: ${r.questions.length} questions, ${r.cards.length} cards, ${r.dropped} dropped by the checks, ${j.problems.length} judged wrong, right answer is the longest in ${longest}, ${points} of ${notes.flatMap(s => s.points).length} notes used, repeats ${r.questions.filter((q: any) => before.includes(q.question)).length}, ${cents(spent.cost)}`)
   j.problems.forEach(p => console.log('  judge:', p))
   if (show) { r.questions.forEach((q: any) => console.log(`  Q ${q.question}\n    = ${q.right}\n    x ${q.wrong.join('\n    x ')}`)); r.cards.forEach((c: any) => console.log(`  C ${c.front} => ${c.back}`)) }
   return r.questions.map((q: any) => q.question)
@@ -287,22 +290,22 @@ async function quiz(name: string, notes: NotesSection[], before: string[] = []) 
 // Names a student must not lose.
 const NAMES = ['Baddeley', 'Hitch', 'Atkinson', 'Shiffrin', 'Shallice', 'Warrington', 'Eslinger', 'Damasio', 'Thomson', 'Buchanan', 'Blackman', 'Tulving', 'Jenkins', 'Dallenbach', 'Godden', 'KF', 'EVR', 'PED', 'ATP', 'NADPH']
 async function length(name: string, notes: NotesSection[], which: string) {
-  const model = forced ?? L.MODELS.length, { call, spent } = caller()
+  const effort = forced ?? L.EFFORT.length, { call, spent } = caller()
   const source = notes.flatMap(s => [s.heading, ...s.points]).join('\n'), before = L.countWords(notes.flatMap(s => s.points).join(' '))
-  const r = await L.shorten(call, notes, which, model) as NotesSection[] | null
+  const r = await L.shorten(call, notes, which, effort) as NotesSection[] | null
   add(spent.cost)
   if (!r) return console.log(`LENGTH ${which} ${name}: already short (${before} words)`)
   const out = r.flatMap(s => s.points)
   const j = await judge('You are given notes and a shorter version. List anything in the shorter version that the notes do not support or that changes the meaning (wrong figure, name, cause or direction). Never report something for being left out or shortened. No problems: give an empty list.', `Notes:\n${source}\n\nShorter:\n${out.join('\n')}`)
-  console.log(`LENGTH ${which} ${name} ${model}: ${before} to ${L.countWords(out.join(' '))} words in ${out.length} points, figures not in the notes ${out.filter(p => !L.figuresSaid(p, source)).length}, ${j.problems.length} judged wrong, ${cents(spent.cost)}`)
+  console.log(`LENGTH ${which} ${name} ${effort}: ${before} to ${L.countWords(out.join(' '))} words in ${out.length} points, figures not in the notes ${out.filter(p => !L.figuresSaid(p, source)).length}, ${j.problems.length} judged wrong, ${cents(spent.cost)}`)
   j.problems.forEach(p => console.log('  judge:', p))
   if (show) r.forEach(s => console.log(`  ## ${s.heading}\n   - ${s.points.join('\n   - ')}`))
 }
 
 const TERMS = ['central executive', 'phonological store', 'visuospatial sketchpad', 'episodic buffer', 'word length effect', 'articulatory suppression', 'cross elasticity', 'total revenue', 'photolysis', 'rubisco', 'photorespiration', 'limiting', 'proactive interference', 'retroactive interference', 'encoding specificity principle']
 async function translated(lang: string, notes: NotesSection[]) {
-  const model = forced ?? L.MODELS.translate, { call, spent } = caller()
-  const r = await L.translate(call, notes, lang, model)
+  const effort = forced ?? L.EFFORT.translate, { call, spent } = caller()
+  const r = await L.translate(call, notes, lang, effort)
   add(spent.cost)
   const pairs = r.flatMap((s: any) => [s.heading, ...s.points]) as { original: string; text: string | null }[]
   const all = pairs.map(p => p.text ?? '').join('\n')
@@ -310,37 +313,37 @@ async function translated(lang: string, notes: NotesSection[]) {
   const lostTerms = TERMS.filter(t => !all.toLowerCase().includes(t))
   const bothSame = pairs.filter(p => p.text && p.text.trim() === p.original.trim()).length
   const j = await judge(`You are a professional translator checking lecture notes translated into ${L.LANGUAGES[lang]}. List only real errors that would teach a student something wrong or could not be understood: reversed meaning, wrong term, wrong figure or name, something left out or added. Not style, and not original terms kept in brackets, which is intended. Begin each with the original line. No problems: give an empty list.`, pairs.map(p => `${p.original}\n=> ${p.text}`).join('\n\n'))
-  console.log(`TRANSLATE ${lang} ${model}: ${pairs.length} lines, ${pairs.filter(p => !p.text).length} left in the original, names lost ${lostNames.length}${lostNames.length ? ` (${lostNames.join(', ')})` : ''}, terms not shown in the original ${lostTerms.length}/${TERMS.length}${lostTerms.length ? ` (${lostTerms.join(', ')})` : ''}, untranslated ${bothSame}, ${j.problems.length} judged wrong, ${cents(spent.cost)}`)
+  console.log(`TRANSLATE ${lang} ${effort}: ${pairs.length} lines, ${pairs.filter(p => !p.text).length} left in the original, names lost ${lostNames.length}${lostNames.length ? ` (${lostNames.join(', ')})` : ''}, terms not shown in the original ${lostTerms.length}/${TERMS.length}${lostTerms.length ? ` (${lostTerms.join(', ')})` : ''}, untranslated ${bothSame}, ${j.problems.length} judged wrong, ${cents(spent.cost)}`)
   j.problems.forEach(p => console.log('  judge:', p))
   if (show) pairs.slice(0, 14).forEach(p => console.log(`  ${p.original}\n    ${p.text}`))
 }
 
 async function simpler(points: string[]) {
-  const model = forced ?? L.MODELS.simpler
+  const effort = forced ?? L.EFFORT.simpler
   let problems = 0, cost = 0, failed = 0
   await Promise.all(points.map(async p => {
     const section = ALL.find(s => s.points.includes(p))!, { call, spent } = caller()
-    const r = await L.explainSimply(call, p, section, model).catch((e: Error) => { failed++; console.log('  FAILED', p, String(e)); return null })
+    const r = await L.explainSimply(call, p, section, effort).catch((e: Error) => { failed++; console.log('  FAILED', p, String(e)); return null })
     add(spent.cost); cost += spent.cost
     if (!r) return
     const j = await judge('A point from lecture notes was explained more simply, with an everyday example. Report a problem ONLY if the explanation is wrong or changes the meaning, or if the example would mislead because it shows a different idea. The example is meant to be invented and simplified. No problems: give an empty list.', `Point: ${p}\nSection: ${section.points.join(' ')}\n\nExplanation: ${r.simple}\nExample: ${r.example}`)
     if (j.problems.length) problems++
     if (j.problems.length || show) console.log(`  ${j.problems.length ? 'PROBLEM' : 'ok'} ${p}\n    ${r.simple}\n    e.g. ${r.example}${j.problems.map(x => `\n    judge: ${x}`).join('')}`)
   }))
-  console.log(`SIMPLER ${model}: ${points.length} points, ${problems} with a problem, ${failed} failed, ${cents(cost / points.length)} each`)
+  console.log(`SIMPLER ${effort}: ${points.length} points, ${problems} with a problem, ${failed} failed, ${cents(cost / points.length)} each`)
 }
 
 async function exam(times: number) {
-  const model = forced ?? L.MODELS.exam_sheet, { call, spent } = caller()
+  const effort = forced ?? L.EFFORT.exam_sheet, { call, spent } = caller()
   const base = [['Working memory', N.memory, PSYCH], ['Elasticity', N.elasticity, ECON], ['Photosynthesis', N.photosynthesis, MESSY], ['Forgetting', N.forgetting, '']] as const
   const lectures = Array.from({ length: times }, (_, k) => base.map(([name, sections, transcript], i) => ({ id: `${k}-${i}`, name: `${name} ${k + 1}`, date: '2026-12-01', sections, exam: reminders(transcript, 40).filter((r: string) => L.ABOUT_EXAM.test(r)) }))).flat()
-  const r = await L.makeExamSheet(call, 'Mixed module', lectures, 'x', model)
+  const r = await L.makeExamSheet(call, 'Mixed module', lectures, 'x', effort)
   add(spent.cost)
   const lines = [...r.topics.flatMap((t: any) => t.lines), ...r.facts, ...r.definitions.map((d: any) => ({ text: `${d.term}: ${d.text}`, from: d.from }))] as { text: string; from: number[] }[]
   const wrongLecture = lines.filter(l => !l.from.some(i => makeGrounder(lectures[i].sections.flatMap(s => [s.heading, ...s.points]).join('\n'))(l.text)))
   const own = new Set(lectures.flatMap(l => l.sections.flatMap(s => s.points)))
   const j = await judge('You are given notes and a revision sheet made from them. List every line of the sheet that the notes do not support or that changes the meaning. Never report something for being left out or shortened. No problems: give an empty list.', `Notes:\n${[...own].join('\n')}\n\nSheet:\n${lines.map(l => l.text).join('\n')}`)
-  console.log(`EXAM SHEET ${model}: ${lectures.length} lectures, ${r.topics.length} topics with ${r.topics.flatMap((t: any) => t.lines).length} lines, ${r.definitions.length} definitions, ${r.facts.length} facts, ${r.exam.length} exam quotes, ${L.countWords(lines.map(l => l.text).join(' '))} words, ${lines.filter(l => own.has(l.text)).length} in the student's own words, wrong lecture named ${wrongLecture.length}, ${j.problems.length} judged wrong, lectures left out ${lectures.filter((_, i) => !lines.some(l => l.from.includes(i))).length}, ${cents(spent.cost)}`)
+  console.log(`EXAM SHEET ${effort}: ${lectures.length} lectures, ${r.topics.length} topics with ${r.topics.flatMap((t: any) => t.lines).length} lines, ${r.definitions.length} definitions, ${r.facts.length} facts, ${r.exam.length} exam quotes, ${L.countWords(lines.map(l => l.text).join(' '))} words, ${lines.filter(l => own.has(l.text)).length} in the student's own words, wrong lecture named ${wrongLecture.length}, ${j.problems.length} judged wrong, lectures left out ${lectures.filter((_, i) => !lines.some(l => l.from.includes(i))).length}, ${cents(spent.cost)}`)
   j.problems.forEach(p => console.log('  judge:', p)); wrongLecture.forEach(l => console.log('  wrong lecture:', l.text))
   if (show) { r.topics.forEach((t: any) => { console.log(`  ## ${t.title}`); t.lines.forEach((l: any) => console.log(`   - ${l.text} [${l.from}]`)) }); r.definitions.forEach((d: any) => console.log(`   D ${d.term}: ${d.text}`)); r.facts.forEach((d: any) => console.log(`   F ${d.text}`)); r.exam.forEach((d: any) => console.log(`   E ${d.text}`)) }
 }

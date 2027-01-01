@@ -2,18 +2,19 @@
 // same thing (migration 048). Returns and stores REFERENCES only: the sheet
 // itself is built from students' own words by web/lib/classSheet.ts.
 //
-// The model is gpt-4.1 on purpose. gpt-4o-mini matched nothing, and with an
-// easier method joined opposites; gpt-4.1-mini joined opposites too
-// (web/scripts/test-class-sheet.ts, 2026-12-23).
+// The model thinks first (medium) on purpose. Without it, it missed when two
+// students had different figures, and in a group of 600 points it joined
+// hundreds that differ; with low it returned nothing for 600
+// (web/scripts/test-class-sheet.ts, 2027-01-01). 600 points take about 35 s.
 //
 // GROUPING_SYSTEM and the schema are copies of web/lib/classSheet.ts;
 // test-class-sheet.ts fails if they drift.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { chatCost, chatModel } from '../_shared/openai.ts'
 
 const ALLOWED_ORIGINS = ['https://demist.app', 'https://www.demist.app', 'http://localhost:3000', 'http://localhost:3001']
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const MODEL = 'gpt-4.1'
 const MAX_POINTS = 700
 const BUILDS_PER_LECTURE_PER_DAY = 20
 
@@ -96,7 +97,7 @@ serve(async (req) => {
       signal: AbortSignal.timeout(80_000),
       headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: MODEL, temperature: 0,
+        ...chatModel({ effort: 'medium' }),
         messages: [
           { role: 'system', content: GROUPING_SYSTEM },
           { role: 'user', content: points.map(p => `${p.n}. [${p.by} | ${p.heading.replace(/[\[\]|\n]/g, ' ')}] ${p.text.replace(/\n/g, ' ')}`).join('\n') },
@@ -115,10 +116,9 @@ serve(async (req) => {
     const { error: saveErr } = await admin.from('group_lectures').update({ grouping, grouping_from: from, building_at: null }).eq('id', lecture_id).eq('building_at', claim)
     if (saveErr) { console.error('class-sheet: save', saveErr.code); await release(); return json({ ok: false, reason: 'server_error' }, 500) }
 
-    const inTok = reply.usage?.prompt_tokens ?? 0, outTok = reply.usage?.completion_tokens ?? 0
     const { error: useErr } = await userClient.from('usage_events').insert({
       user_id: user.id, event_type: 'class_sheet', provider: 'openai', session_id: null,
-      tokens_used: reply.usage?.total_tokens ?? null, cost_usd: inTok * 2 / 1e6 + outTok * 8 / 1e6,
+      tokens_used: reply.usage?.total_tokens ?? null, cost_usd: chatCost(reply.usage),
     })
     if (useErr) console.error('class-sheet: usage', useErr.code)
     return json({ ok: true })

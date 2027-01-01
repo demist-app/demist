@@ -16,7 +16,7 @@ import { OUT, ROOT, args, ensureDir, fetchText, allowed, pool, toCsv, htmlToText
 loadEnv();
 const a = args();
 const KEY = process.env.OPENAI_API_KEY;
-const MODEL = process.env.CITATIONS_MODEL || 'gpt-4.1-mini';
+const MODEL = process.env.CITATIONS_MODEL || 'gpt-6-luna';
 const TOOL = process.env.CITATIONS_TOOL || 'web_search';
 if (!KEY) {
   console.error('Missing OPENAI_API_KEY. Add it to growth/.env (that file is git-ignored).');

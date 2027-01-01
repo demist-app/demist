@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { chatCost, chatModel } from '../_shared/openai.ts'
 
 const ALLOWED_ORIGINS = ['https://demist.app', 'https://www.demist.app', 'http://localhost:3000', 'http://localhost:3001']
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -155,10 +156,9 @@ Write a 1–2 sentence summary of what this lecture covered, based only on the t
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
+        ...chatModel({ temperature: 0.3 }),
         messages: [{ role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
-        temperature: 0.3,
       }),
     })
 
@@ -183,14 +183,12 @@ Write a 1–2 sentence summary of what this lecture covered, based only on the t
     }
 
     // Fire-and-forget usage logging: never block the response on this
-    const inTok = aiData.usage?.prompt_tokens ?? 0
-    const outTok = aiData.usage?.completion_tokens ?? 0
     userClient.from('usage_events').insert({
       user_id: user.id,
       event_type: 'summarize',
       provider: 'openai',
       tokens_used: aiData.usage?.total_tokens ?? null,
-      cost_usd: (inTok / 1000) * 0.00015 + (outTok / 1000) * 0.0006,
+      cost_usd: chatCost(aiData.usage),
       session_id,
     }).then(({ error }: { error: { message: string } | null }) => { if (error) console.error('usage_events insert error:', error.message) })
 

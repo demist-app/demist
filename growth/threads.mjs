@@ -68,7 +68,7 @@ Subreddit rules: ${rules.slice(0, 1500)}`;
     method: 'POST',
     headers: { Authorization: `Bearer ${OPENAI}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna', reasoning_effort: 'none',
       temperature: 0.4,
       messages: [{ role: 'system', content: sys }, { role: 'user', content: `r/${post.subreddit}\nTitle: ${post.title}\n\n${(post.selftext || '').slice(0, 2500)}` }],
     }),

@@ -1,7 +1,8 @@
 // Does combining several students' notes work? Made-up notes, labelled by hand
 // with the fact each point records, so right and wrong can be counted.
-//   npx tsx scripts/test-class-sheet.ts [model ...]     (needs OPENAI_API_KEY)
+//   npx tsx scripts/test-class-sheet.ts [effort ...]     (needs OPENAI_API_KEY)
 import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { buildSheet, numberPoints, groupingInput, GROUPING_SCHEMA, GROUPING_SYSTEM, type Contribution, type Grouping } from '../lib/classSheet'
 
 type Raw = Record<string, Record<string, [string, string][]>>
@@ -78,12 +79,15 @@ LECTURES.both = { conflicts: [...LECTURES.memory.conflicts, ...LECTURES.economic
 
 const pairs = (gs: string[][]) => { const o = new Set<string>(); for (const g of gs) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) o.add([g[i], g[j]].sort().join('|')); return o }
 
-async function group(model: string, input: string): Promise<{ g: Grouping | null; tokens: string; ms: number }> {
+// By address, not `import`: the site is built without the backend folder.
+const shared = import(pathToFileURL('../backend/supabase/functions/_shared/openai.ts').href)
+
+async function group(effort: string, input: string): Promise<{ g: Grouping | null; tokens: string; ms: number }> {
   const t = Date.now()
-  const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(50_000),
+  const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(80_000),
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, temperature: 0, messages: [{ role: 'system', content: GROUPING_SYSTEM }, { role: 'user', content: input }], response_format: { type: 'json_schema', json_schema: GROUPING_SCHEMA } }) })
-  if (!r.ok) throw new Error(`${model} ${r.status} ${(await r.text()).slice(0, 200)}`)
+    body: JSON.stringify({ ...(await shared).chatModel({ temperature: 0, effort }), messages: [{ role: 'system', content: GROUPING_SYSTEM }, { role: 'user', content: input }], response_format: { type: 'json_schema', json_schema: GROUPING_SCHEMA } }) })
+  if (!r.ok) throw new Error(`${effort} ${r.status} ${(await r.text()).slice(0, 200)}`)
   const j = await r.json()
   return { g: JSON.parse(j.choices[0].message.content), tokens: `${j.usage.prompt_tokens}+${j.usage.completion_tokens}`, ms: Date.now() - t }
 }
@@ -117,6 +121,6 @@ async function run(name: string, model: string, show: boolean) {
 const edge = readFileSync('../backend/supabase/functions/class-sheet/index.ts', 'utf8')
 if (!edge.includes(GROUPING_SYSTEM)) { console.log('FAILED the edge function has different instructions from lib/classSheet.ts'); process.exitCode = 1 }
 
-const models = process.argv.slice(2).length ? process.argv.slice(2) : ['gpt-4.1']
+const models = process.argv.slice(2).length ? process.argv.slice(2) : ['medium']
 const jobs = models.flatMap(m => Object.keys(LECTURES).flatMap(l => [0, 1, 2].map(i => run(l, m, i === 0).catch(e => console.log('FAILED', String(e))))))
 void Promise.all(jobs)

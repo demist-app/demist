@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { chatCost, chatModel } from '../_shared/openai.ts'
 
 const ALLOWED_ORIGINS = ['https://demist.app', 'https://www.demist.app', 'http://localhost:3000', 'http://localhost:3001']
 const CHUNK_SIZE = 3500      // chars per GPT detection pass
@@ -21,12 +22,11 @@ function corsHeaders(origin: string | null) {
 // isolate serves concurrent requests, so a shared counter would mix users.
 type Meter = { aiCost: number; aiTokens: number; aiCalls: number; audioCost: number; audioSeconds: number }
 const newMeter = (): Meter => ({ aiCost: 0, aiTokens: 0, aiCalls: 0, audioCost: 0, audioSeconds: 0 })
-// gpt-4o-mini: $0.15 / 1M input, $0.60 / 1M output (same rates as detect-terms)
 // deno-lint-ignore no-explicit-any
 function meterChat(m: Meter, usage: any) {
   const inTok = usage?.prompt_tokens ?? 0
   const outTok = usage?.completion_tokens ?? 0
-  m.aiCost += (inTok / 1000) * 0.00015 + (outTok / 1000) * 0.0006
+  m.aiCost += chatCost(usage)
   m.aiTokens += usage?.total_tokens ?? inTok + outTok
   m.aiCalls++
 }
@@ -64,7 +64,7 @@ async function detectLanguage(text: string, meter: Meter): Promise<{ code: strin
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
+        ...chatModel({ temperature: 0 }),
         messages: [{ role: 'user', content: `<sample>
 ${sample}
 </sample>
@@ -73,7 +73,6 @@ Which language is the teaching in <sample> written in? If it teaches a foreign l
 
 Return JSON: {"language": "<ISO 639 code>"}` }],
         response_format: { type: 'json_object' },
-        temperature: 0,
       }),
     })
     if (!res.ok) return english
@@ -132,10 +131,9 @@ Return JSON: {"terms": [{"term": "...", "definition": "..."}]}`
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'gpt-4o-mini',
+      ...chatModel({ temperature: 0.2 }),
       messages: [{ role: 'user', content: prompt }],
       response_format: { type: 'json_object' },
-      temperature: 0.2,
     }),
   })
   if (!res.ok) return []
@@ -171,10 +169,9 @@ Write a 1–2 sentence summary of what this material covered, based only on the 
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'gpt-4o-mini',
+      ...chatModel({ temperature: 0.3 }),
       messages: [{ role: 'user', content: prompt }],
       response_format: { type: 'json_object' },
-      temperature: 0.3,
     }),
   })
   if (!res.ok) return null
