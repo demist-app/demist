@@ -275,6 +275,47 @@ Write a 1–2 sentence summary of what this lecture covered, based only on the t
   return parsed.synopsis?.trim() ?? null
 }
 
+// ── Free uploads ──────────────────────────────────────────────────────────────
+// Every upload here costs money, so people who do not pay get one recording of
+// up to 10 minutes, ever (2027-01-01). Who pays is the same rule as demoOver in
+// the transcribe function.
+const FREE_UPLOAD_MINUTES = 10
+const WAV_HEADER = 58
+// 5 seconds of slack for rounding.
+const FREE_UPLOAD_BYTES = WAV_HEADER + 16000 * (FREE_UPLOAD_MINUTES * 60 + 5)
+
+// deno-lint-ignore no-explicit-any
+async function freeUpload(supabase: any, userId: string): Promise<'paid' | 'left' | 'used'> {
+  const [past, sub, profile] = await Promise.all([
+    supabase.from('usage_events').select('event_type').eq('user_id', userId).in('event_type', ['import_transcribe', 'import_transcribe_failed']).limit(10),
+    supabase.from('subscriptions').select('*').eq('user_id', userId).maybeSingle(),
+    supabase.from('profiles').select('web_trial_exempt').eq('id', userId).maybeSingle(),
+  ])
+  // A failed read must never cut off someone who pays.
+  if (past.error || sub.error || profile.error) { console.error('transcribe-audio: free check', past.error?.code, sub.error?.code, profile.error?.code); return 'paid' }
+  if (profile.data?.web_trial_exempt) return 'paid'
+  const s = sub.data
+  const pro = s?.plan === 'pro' && (!s.current_period_end || Date.parse(s.current_period_end) > Date.now())
+  if (pro && !(s.org_code && !s.stripe_subscription_id && !s.store_transaction_id)) return 'paid'
+  // Nothing was saved from a failed one, so it may be tried again, but not for ever.
+  const rows: { event_type: string }[] = past.data ?? []
+  return rows.some(r => r.event_type === 'import_transcribe') || rows.length >= 3 ? 'used' : 'left'
+}
+
+// The page rewrites a free upload as one mu-law WAV at 16,000 bytes a second
+// (web/lib/importRepack.ts). Only that exact header is accepted, because then
+// the size IS the length. An MP3 or M4A can hold hours in the same bytes.
+function shortEnough(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength <= WAV_HEADER || buffer.byteLength > FREE_UPLOAD_BYTES) return false
+  const v = new DataView(buffer)
+  const str = (at: number) => String.fromCharCode(v.getUint8(at), v.getUint8(at + 1), v.getUint8(at + 2), v.getUint8(at + 3))
+  return str(0) === 'RIFF' && str(8) === 'WAVE' && str(12) === 'fmt ' && v.getUint32(16, true) === 18
+    && v.getUint16(20, true) === 7 && v.getUint16(22, true) === 1
+    && v.getUint32(24, true) === 16000 && v.getUint32(28, true) === 16000
+    && v.getUint16(32, true) === 1 && v.getUint16(34, true) === 8 && v.getUint16(36, true) === 0
+    && str(38) === 'fact' && str(50) === 'data' && v.getUint32(54, true) === buffer.byteLength - WAV_HEADER
+}
+
 // ── Handler ───────────────────────────────────────────────────────────────────
 
 serve(async (req) => {
@@ -346,6 +387,13 @@ serve(async (req) => {
     const rawExt      = storage_path.split('.').pop()?.toLowerCase() ?? ''
     const ext         = SAFE_AUDIO_EXTS.has(rawExt) ? rawExt : 'webm'
 
+    const refuse = async (error: string) => {
+      await serviceClient.storage.from('recordings').remove([storage_path])
+      return new Response(JSON.stringify({ error }), { status: 403, headers: { ...CORS, 'Content-Type': 'application/json' } })
+    }
+    const free = await freeUpload(userClient, user.id)
+    if (free === 'used') return await refuse('free_upload_used')
+
     // Download from Storage
     const { data: fileBlob, error: dlErr } = await serviceClient.storage
       .from('recordings')
@@ -369,6 +417,13 @@ serve(async (req) => {
       )
     }
 
+    if (free === 'left') {
+      if (!shortEnough(audioBuffer)) return await refuse('free_upload_too_long')
+      // Uploads sent all at once would all pass the count above.
+      const { data: tryOk } = await userClient.rpc('check_rate_limit', { p_key: `free-upload:${user.id}`, p_max: 3, p_window_minutes: 1440 })
+      if (!tryOk) return await refuse('free_upload_used')
+    }
+
     const sliceCount = Math.ceil(audioBuffer.byteLength / WHISPER_SLICE)
     console.log(`Transcribing ${fileMb} MB audio in ${sliceCount} slice(s)`)
 
@@ -376,9 +431,22 @@ serve(async (req) => {
     const meter = newMeter()
     const transcript = await transcribeAudio(audioBuffer, ext, fileBlob.type || 'audio/webm', meter)
 
+    // Written before anything else can fail, and waited for: a free account's
+    // one upload is counted from these rows.
+    const logAudio = async (event_type: string, session_id: string | null) => {
+      const rows = [
+        ...(meter.groqCost ? [{ provider: 'groq', cost_usd: meter.groqCost }] : []),
+        ...(meter.openaiCost ? [{ provider: 'openai', cost_usd: meter.openaiCost }] : []),
+      ].map(r => ({ ...r, user_id: user.id, event_type, tokens_used: null, session_id }))
+      if (!rows.length) return
+      const { error } = await userClient.from('usage_events').insert(rows)
+      if (error) console.error('usage_events insert error:', error.message)
+    }
+
     // Never save an empty lecture and report success: that is what an
     // unreadable M4A did for weeks (2026-12-13). Say what happened instead.
     if (!transcript) {
+      await logAudio('import_transcribe_failed', null)
       await serviceClient.storage.from('recordings').remove([storage_path])
       const allFailed = meter.failedSlices === meter.slices
       return new Response(JSON.stringify({ error: allFailed ? 'transcription_failed' : 'no_speech' }), {
@@ -409,6 +477,7 @@ serve(async (req) => {
       })
     }
     const sessionId = sessionRow.id
+    await logAudio('import_transcribe', sessionId)
 
     // Detect terms across transcript
     const language = await detectLanguage(transcript, meter)
@@ -461,8 +530,6 @@ serve(async (req) => {
     // Usage logging. These imports never logged cost at all, so a busy week
     // of uploads was invisible spend. Fire-and-forget, like the live path.
     const usageRows = [
-      ...(meter.groqCost ? [{ user_id: user.id, event_type: 'import_transcribe', provider: 'groq', tokens_used: null, cost_usd: meter.groqCost, session_id: sessionId }] : []),
-      ...(meter.openaiCost ? [{ user_id: user.id, event_type: 'import_transcribe', provider: 'openai', tokens_used: null, cost_usd: meter.openaiCost, session_id: sessionId }] : []),
       ...(meter.aiCalls ? [{ user_id: user.id, event_type: 'import_terms', provider: 'openai', tokens_used: meter.aiTokens, cost_usd: meter.aiCost, session_id: sessionId }] : []),
     ]
     userClient.from('usage_events').insert(usageRows)

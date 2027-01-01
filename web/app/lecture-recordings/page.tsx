@@ -29,7 +29,7 @@ const FAQ = [
   },
   {
     q: 'Can I upload a lecture recording instead?',
-    a: 'Yes, if your university lets you download it. Demist accepts MP3, WAV, M4A, MP4, WebM and OGG files up to 50 MB, which is roughly two to three hours of typical audio. On the website, uploads are transcribed on our server. In the Windows app they are transcribed on your own computer.',
+    a: 'Yes, if your university lets you download it. Demist accepts MP3, WAV, M4A, MP4, WebM and OGG files up to 50 MB, which is roughly two to three hours of typical audio. On the website, free accounts can upload one recording of up to 10 minutes; Pro and the free Windows app take whole lectures. On the website, uploads are transcribed on our server. In the Windows app they are transcribed on your own computer.',
   },
   {
     q: 'Do I need permission to use a recorded lecture?',
@@ -94,7 +94,8 @@ export default function LectureRecordingsPage() {
               Demist and upload it: MP3, WAV, M4A, MP4, WebM or OGG, up to 50 MB. Demist transcribes it, picks
               out the terms and explains them, and adds them to your glossary and flashcards. On the
               website the file is transcribed on our server and deleted once it has been processed. In the Windows
-              app it is transcribed on your own computer and never uploaded.
+              app it is transcribed on your own computer and never uploaded. Free accounts can upload one recording of up
+              to 10 minutes on the website; the free Windows app has no limit.
             </p>
           </section>
 

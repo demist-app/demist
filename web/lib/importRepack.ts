@@ -32,7 +32,32 @@ export function needsRepack(file: File): boolean {
 
 export class RepackError extends Error {}
 
-export async function repackForImport(file: File, onProgress?: (pct: number) => void): Promise<Blob> {
+/** A free upload longer than its limit. `minutes` is the recording's length. */
+export class TooLongError extends Error {
+  constructor(readonly minutes: number) { super('Recording too long') }
+}
+
+// Read from the file's own index, so a three hour lecture is not decoded just
+// to be refused. Null when the browser cannot tell.
+function quickSeconds(file: File): Promise<number | null> {
+  return new Promise(resolve => {
+    const el = new Audio(), url = URL.createObjectURL(file)
+    const end = (s: number | null) => { clearTimeout(timer); URL.revokeObjectURL(url); resolve(s) }
+    const timer = setTimeout(() => end(null), 5000)
+    el.preload = 'metadata'
+    el.onloadedmetadata = () => end(Number.isFinite(el.duration) ? el.duration : null)
+    el.onerror = () => end(null)
+    el.src = url
+  })
+}
+
+/** maxMinutes: a free upload. The result is then one WAV at 16,000 bytes a
+ *  second, the only thing transcribe-audio accepts from people who do not pay. */
+export async function repackForImport(file: File, onProgress?: (pct: number) => void, maxMinutes?: number): Promise<Blob> {
+  const check = (seconds: number | null) => {
+    if (maxMinutes && seconds && seconds > maxMinutes * 60 + 4) throw new TooLongError(Math.ceil(seconds / 60))
+  }
+  if (maxMinutes) check(await quickSeconds(file))
   let pcm: Float32Array
   try {
     pcm = await decodeToMono16k(file, onProgress)
@@ -40,6 +65,7 @@ export async function repackForImport(file: File, onProgress?: (pct: number) => 
     throw new RepackError('This browser could not open that recording. Try Chrome or Edge, or convert it to MP3 first.')
   }
   if (!pcm.length) throw new RepackError('That recording has no audio in it.')
+  check(pcm.length / FULL_RATE)
 
   // A long recording at 16 kHz would not fit, so lower the rate just enough.
   const pieces = (samples: number) => Math.ceil(samples / (WHISPER_SLICE - HEADER))

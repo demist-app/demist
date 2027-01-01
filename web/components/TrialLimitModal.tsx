@@ -63,7 +63,9 @@ export function TrialLimitModal({
   //   0 recordings). Leading with it sends people into a dead end, so Pro leads.
   // - iPhone: the free App Store app is unlimited, so it leads.
   // - Android, Chromebook, Linux: there is no app for them, so Pro leads.
-  const isIPhone = isMobile && /iPhone|iPad|iPod/.test(navigator.userAgent)
+  // The iPhone app cannot import recordings, so an upload points to a laptop.
+  const upload = gate.kind === 'upload'
+  const isIPhone = !upload && isMobile && /iPhone|iPad|iPod/.test(navigator.userAgent)
   const proLeads = !isIPhone && gate.platform !== 'windows'
 
   const goPro = () => {
@@ -78,7 +80,7 @@ export function TrialLimitModal({
         ? 'w-full py-3 rounded-2xl bg-brand-600 hover:brightness-110 text-white text-[14px] font-semibold active:scale-[0.97] transition-all'
         : 'w-full py-3 rounded-2xl text-[14px] font-semibold active:scale-[0.97] transition-all dark:bg-white/[0.06] bg-[#F8F6FB] border dark:border-white/[0.08] border-black/[0.12] dark:text-white text-gray-900'}
     >
-      Keep recording in the browser with Pro
+      {upload ? 'Upload whole lectures with Pro' : 'Keep recording in the browser with Pro'}
     </button>
   )
 
@@ -117,24 +119,23 @@ export function TrialLimitModal({
     >
       <div className="w-full max-w-md dark:bg-[#1a1328] bg-[#FFFFFF] border dark:border-white/[0.08] border-black/[0.12] rounded-[24px] p-6 space-y-4">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-[17px] font-bold dark:text-white text-gray-900 leading-snug">{gate.kind === 'lecture' ? `Your ${FREE_LECTURE_MINUTES} minutes are up` : 'You’ve used your free recordings in the browser'}</p>
+          <p className="text-[17px] font-bold dark:text-white text-gray-900 leading-snug">{gate.kind === 'lecture' ? `Your ${FREE_LECTURE_MINUTES} minutes are up` : upload ? 'Whole lectures need the app or Pro' : 'You’ve used your free recordings in the browser'}</p>
           <button onClick={onClose} aria-label="Close" className="text-gray-500 hover:dark:text-white/60 hover:text-gray-900 text-[22px] leading-none shrink-0 mt-[-2px] transition-colors">×</button>
         </div>
 
         <p className="text-[13px] dark:text-white/60 text-gray-600 leading-relaxed">
-          {gate.reason} {gate.kind === 'lecture' ? 'The words explained in this one are in your glossary.' : 'Your glossary, flashcards and history are all still here.'} There are two ways to record {gate.kind === 'lecture' ? 'whole lectures' : 'more'}:
+          {gate.reason} {gate.kind === 'lecture' ? 'The words explained in this one are in your glossary.' : 'Your glossary, flashcards and history are all still here.'} There are two ways to {upload ? 'import' : 'record'} {gate.kind === 'lecture' || upload ? 'whole lectures' : 'more'}:
         </p>
 
         <ul className="text-[13px] dark:text-white/60 text-gray-600 leading-relaxed space-y-1.5 pl-4 list-disc">
           <li>
-            <span className="dark:text-white text-gray-900 font-medium">Pro{gate.kind === 'lecture' ? ' subscription' : ''}</span>: keep recording right here in the
-            browser with no limit, plus every lecture from your term kept for exams.
+            <span className="dark:text-white text-gray-900 font-medium">Pro{gate.kind === 'lecture' ? ' subscription' : ''}</span>: {upload ? 'upload full recordings here, up to 50 MB each' : 'keep recording right here in the browser with no limit'}, plus every lecture from your term kept for exams.
           </li>
           <li>
             <span className="dark:text-white text-gray-900 font-medium">The free app</span>: {isIPhone
               ? 'get Demist for iPhone and record as much as you like.'
-              : <>install Demist on a Windows or Mac laptop and record as much as you like, with your audio never leaving the computer. It understands lectures in English only.
-                {isMobile && ' It cannot be installed on an Android phone.'}</>}
+              : <>install Demist on a Windows or Mac laptop and {upload ? 'import' : 'record'} as much as you like, with your audio never leaving the computer. It understands lectures in English only.
+                {isMobile && !upload && ' It cannot be installed on an Android phone.'}</>}
           </li>
         </ul>
 
