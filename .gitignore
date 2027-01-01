@@ -41,3 +41,6 @@ desktop/vcredist/
 
 # Growth tool output: scraped contact lists and daily digests, never committed
 growth/out/
+
+# Mac App Store profile, written by CI from a secret
+desktop/build/mas.provisionprofile

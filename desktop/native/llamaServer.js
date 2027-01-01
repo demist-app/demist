@@ -57,7 +57,15 @@ function freePort() {
 // Windows reuses process ids, so the recorded pid is only killed if it is
 // still a llama-server: never a stranger that happened to get the same number.
 function isLlamaServer(pid) {
-  if (process.platform !== 'win32') return false
+  if (process.platform !== 'win32') {
+    // Not allowed inside the Mac App Store sandbox, which lands in the catch:
+    // the old server is then left alone rather than a stranger killed.
+    try {
+      return /(^|\/)llama-server$/.test(execFileSync('ps', ['-p', String(pid), '-o', 'comm='], { encoding: 'utf8' }).trim())
+    } catch {
+      return false
+    }
+  }
   try {
     const out = execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true })
     return /"llama-server\.exe"/i.test(out)
