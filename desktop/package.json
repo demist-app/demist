@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node scripts/start.js",
     "dist": "electron-builder --win appx",
-    "dist:mac": "electron-builder --mac -c electron-builder.mac.yml",
+    "dist:mac": "electron-builder --mac -c electron-builder.mac.yml -c.mac.identity=- -c.mac.timestamp=none",
     "test": "node test/run-all.js",
     "test:dedupe": "node test/term-dedupe.js",
     "test:quiet": "node test/quiet-audio.js",
@@ -36,5 +36,10 @@
   "devDependencies": {
     "electron": "^43.1.1",
     "electron-builder": "^26.15.3"
+  },
+  "overrides": {
+    "@electron/osx-sign": {
+      "isbinaryfile": "^5.0.7"
+    }
   }
 }

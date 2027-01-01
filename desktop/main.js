@@ -6,7 +6,7 @@
 // (start/stop/PCM feed) and forwarding of worker push events (transcript
 // segments, model download progress) to the renderer.
 
-const { app, BrowserWindow, ipcMain, session, powerSaveBlocker, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, session, powerSaveBlocker, shell, systemPreferences } = require('electron')
 const path = require('path')
 const { fork } = require('child_process')
 
@@ -535,6 +535,8 @@ function callWorker(type, ...args) {
         if (quietFor >= WORKER_SILENT_MS || (type === 'startSession' && state.sessionStarted)) {
           console.error(`[demist] '${type}' got no reply from the ${role} worker in ${timeoutMs}ms and it has been silent for ${quietFor}ms; restarting it`)
           try { state.worker.kill() } catch { /* already gone */ }
+          // A stuck worker cannot answer the polite signal (llamaServer.js).
+          if (process.platform !== 'win32') setTimeout(() => { try { state.worker.kill('SIGKILL') } catch { /* already gone */ } }, 3000)
           if (workerStates[role] === state) workerStates[role] = null
           reject(new Error(`${ROLE_NAME[role] ?? 'Demist'} stopped responding. Try starting the recording again.`))
         } else {
@@ -854,7 +856,17 @@ app.whenReady().then(() => {
   const ALLOWED_PERMISSIONS = new Set(['media', 'unknown', 'notifications'])
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const allowed = ALLOWED_PERMISSIONS.has(permission)
-    callback(allowed && !wantsVideo(details) && sameSite(webContents.getURL(), APP_URL))
+      && !wantsVideo(details) && sameSite(webContents.getURL(), APP_URL)
+    // macOS asks the person itself, once. Refused there, a microphone stream
+    // still opens but carries pure silence, so the answer is passed on and the
+    // page shows its "microphone blocked" help instead of recording nothing.
+    // The fake-microphone switch is the automated test (test/mac-app.mjs).
+    if (allowed && process.platform === 'darwin' && permission === 'media'
+      && !app.commandLine.hasSwitch('use-fake-device-for-media-stream')) {
+      systemPreferences.askForMediaAccess('microphone').then(callback, () => callback(false))
+      return
+    }
+    callback(allowed)
   })
   session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
     const allowed = ALLOWED_PERMISSIONS.has(permission)

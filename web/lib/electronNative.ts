@@ -45,6 +45,8 @@ export interface NativeEvent {
 
 export interface DemistNative {
   platform: string
+  // The Mac App Store build, where Apple forbids offering our own checkout.
+  macAppStore?: boolean
   startSession: () => Promise<boolean>
   stopSession: () => Promise<void>
   preloadWhisper: () => Promise<'fast' | 'accurate'>
@@ -140,6 +142,12 @@ export function dlog(...args: any[]): void {
 
 export function isElectronNative(): boolean {
   return typeof window !== 'undefined' && !!window.demistNative
+}
+
+/** Pro cannot be sold here: Apple rejects Mac App Store apps that open a
+ *  website checkout. Pro bought elsewhere still works. */
+export function noSelling(): boolean {
+  return isElectronNative() && window.demistNative!.macAppStore === true
 }
 
 export function getDemistNative(): DemistNative | null {

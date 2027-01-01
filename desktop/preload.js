@@ -11,6 +11,9 @@ contextBridge.exposeInMainWorld('demistNative', {
   // capabilities apply (e.g. system-audio capture, see lib/tabCapture.ts,
   // is only wired up on Windows in main.js).
   platform: process.platform,
+  // True only in the Mac App Store build, where Apple does not allow the
+  // website's own checkout to be offered.
+  macAppStore: process.mas === true,
 
   // Live transcription session
   startSession: () => ipcRenderer.invoke('demist:startSession'),

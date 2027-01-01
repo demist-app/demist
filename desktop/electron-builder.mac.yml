@@ -6,6 +6,9 @@ files:
   - native/**/*
   - licenses/**/*
   - models/**/*
+  # Built by scripts/build-llama-server-mac.sh. Without it every explanation
+  # falls back to the slow in-process engine (26 to 50 seconds each in CI).
+  - llama-server/**/*
   # Universal, not platform-specific - always exclude accidental model cache.
   # Measured at 1.6GB in a real Windows build (more than half the package);
   # see electron-builder.yml's comment on this exact exclusion for why it can
@@ -26,6 +29,8 @@ files:
   # already dead weight there for the same reason).
   - "!node_modules/@node-llama-cpp/win-*${/*}"
   - "!node_modules/@node-llama-cpp/linux-*${/*}"
+  - "!node_modules/onnxruntime-node/bin/napi-v6/darwin/x64${/*}"
+  - "!node_modules/@huggingface/transformers/node_modules/onnxruntime-node/bin/napi-v6/darwin/x64${/*}"
   - "!node_modules/onnxruntime-node/bin/napi-v6/win32${/*}"
   - "!node_modules/onnxruntime-node/bin/napi-v6/linux${/*}"
   - "!node_modules/@huggingface/transformers/node_modules/onnxruntime-node/bin/napi-v6/win32${/*}"
@@ -43,6 +48,7 @@ asarUnpack:
   - native/**/*
   - node_modules/**/*
   - models/**/*
+  - llama-server/**/*
 
 # Reuses the Windows hook unchanged - it already guards itself with
 # `if (context.electronPlatformName !== 'win32') return`, so it no-ops here.
@@ -52,6 +58,9 @@ afterPack: ./scripts/bundle-vcredist.js
 
 mac:
   category: public.app-category.education
+  # onnxruntime (transcription) is built for macOS 14. Lower would let the app
+  # open on a Mac where it can never write a word. test/mac-bundle.py checks it.
+  minimumSystemVersion: "14.0"
   # Rendered fresh from web/app/icon.svg at 1024x1024 (see build/icon-1024.png)
   # rather than reusing the smaller web/public/icon-512.png raster - same
   # brand mark, better source for electron-builder's icns generation, which
@@ -70,15 +79,13 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
+    ITSAppUsesNonExemptEncryption: false
     NSMicrophoneUsageDescription: "Demist needs microphone access to transcribe your lecture."
-  # Deliberately no `identity:` key. Without a Developer ID certificate,
-  # electron-builder ad-hoc-signs automatically - required just for the
-  # binary to EXECUTE at all on Apple Silicon, NOT a trusted signature, and
-  # does not satisfy Gatekeeper. That's expected and fine for now: see
-  # MACOS_BUILD_PLAN.md section 5 for the exact additive change (an
-  # `identity:` key plus an afterSign notarize hook) once an Apple Developer
-  # Program membership exists. Nothing here needs to change shape to support
-  # that later - only to gain those two things.
+  # No `identity:` here, because electron-builder.mas.yml extends this file and
+  # needs the real Apple certificate. `npm run dist:mac` passes `identity=-`
+  # (ad-hoc). Without it electron-builder signs NOTHING, which leaves the app
+  # with Electron's own broken signature, and a downloaded copy can be refused as
+  # "damaged". Ad-hoc is not notarised: macOS still warns on first open.
 
 dmg:
   sign: false
