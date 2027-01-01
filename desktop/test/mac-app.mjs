@@ -66,7 +66,7 @@ await attempt('opens the real site', async () => {
 const server = http.createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end('<!doctype html><title>test</title>') })
 await new Promise(r => server.listen(0, '127.0.0.1', r))
 await attempt('a lecture', async () => {
-  const a = await open(`http://127.0.0.1:${server.address().port}`, 9334, ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${WAV}`])
+  const a = await open(`http://127.0.0.1:${server.address().port}`, 9334, ['--use-fake-device-for-media-stream', '--disable-features=AudioServiceSandbox' /* or Chromium may not read the file */, `--use-file-for-fake-audio-capture=${WAV}`])
   const timed = async (code, ms) => { const t = Date.now(); const v = await a.run(code, ms); return { v, s: ((Date.now() - t) / 1000).toFixed(1) } }
   const flags = await a.run(`return { platform: demistNative.platform, store: demistNative.macAppStore }`)
   check(flags.platform === 'darwin' && flags.store === store, 'knows which build it is', JSON.stringify(flags))
@@ -98,7 +98,7 @@ await attempt('a lecture', async () => {
   const tr = await timed(`return await demistNative.translate('The mitochondria is the powerhouse of the cell.', 'es')`); check(/mitocondria/i.test(tr.v ?? ''), 'translation works', `${tr.s}s ${tr.v}`)
   const u = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'].map(x => JSON.stringify(x))
   await attempt('listen back', async () => {
-    const back = await a.run(`const A = demistNative.lectureAudio; await A.begin(${u[0]}, ${u[1]}); await A.append(${u[0]}, ${u[1]}, new Uint8Array(5000).fill(7).buffer); await A.finish(${u[0]}, ${u[1]}, ${u[2]}, {}); const r = await A.read(${u[0]}, ${u[2]}); await A.removeAll(${u[0]}); const b = r?.buffer ?? r?.data ?? r; return b?.byteLength ?? JSON.stringify(r)`)
+    const back = await a.run(`const A = demistNative.lectureAudio; await A.begin(${u[0]}, ${u[1]}); await A.append(${u[0]}, ${u[1]}, new Uint8Array(5000).fill(7).buffer); await A.finish(${u[0]}, ${u[1]}, ${u[2]}, {}); const r = await A.read(${u[0]}, ${u[2]}); await A.removeAll(${u[0]}); return r?.audio?.byteLength ?? JSON.stringify(r)`)
     check(back === 5000, 'lecture sound is saved and read back', back)
   })
   check(await a.close(), 'quits after a lecture')

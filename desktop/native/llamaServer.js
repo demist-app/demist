@@ -85,10 +85,22 @@ function killStale() {
   try { fs.unlinkSync(PID_FILE) } catch { /* nothing to remove */ }
 }
 
+// The app quits by sending its workers SIGTERM, and Node then ends WITHOUT
+// running 'exit' handlers, so on a Mac every quit left a server behind (caught
+// by test/mac-app.mjs, 2027-01-01). Windows ends child processes with the
+// worker (checked the same day) and has no SIGTERM to handle.
+let termHandled = false
+function stopOnTerm() {
+  if (termHandled || process.platform === 'win32') return
+  termHandled = true
+  process.on('SIGTERM', () => process.exit(0))   // runs stop() below
+}
+
 async function start(modelPath, { contextSize = 2048 } = {}) {
   if (server && server.modelPath === modelPath && !server.child.killed && server.child.exitCode === null) return server.ready
   stop()
   killStale()
+  stopOnTerm()
   const port = await freePort()
   const key = crypto.randomBytes(24).toString('hex')
   const args = [

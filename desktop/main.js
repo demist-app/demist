@@ -535,6 +535,8 @@ function callWorker(type, ...args) {
         if (quietFor >= WORKER_SILENT_MS || (type === 'startSession' && state.sessionStarted)) {
           console.error(`[demist] '${type}' got no reply from the ${role} worker in ${timeoutMs}ms and it has been silent for ${quietFor}ms; restarting it`)
           try { state.worker.kill() } catch { /* already gone */ }
+          // A stuck worker cannot answer the polite signal (llamaServer.js).
+          if (process.platform !== 'win32') setTimeout(() => { try { state.worker.kill('SIGKILL') } catch { /* already gone */ } }, 3000)
           if (workerStates[role] === state) workerStates[role] = null
           reject(new Error(`${ROLE_NAME[role] ?? 'Demist'} stopped responding. Try starting the recording again.`))
         } else {

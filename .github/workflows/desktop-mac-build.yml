@@ -93,7 +93,13 @@ jobs:
           path: |
             desktop/dist/*.dmg
             desktop/dist/mas-arm64/*.pkg
-            desktop/dist/mac-test/*.png
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.flavour }}
+          path: desktop/dist/mac-test/*.png
           retention-days: 14
 
       # A failed check above stops this.
