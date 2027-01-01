@@ -15,7 +15,7 @@ import { StudyEmailsToggle } from '@/components/StudyEmailsToggle'
 import { OfferEmailsToggle } from '@/components/OfferEmailsToggle'
 import { InviteFriends } from '@/components/InviteFriends'
 import { removeAllLectureAudio } from '@/lib/lectureAudio'
-import { getDemistNative, isElectronNative } from '@/lib/electronNative'
+import { getDemistNative, isElectronNative, noSelling } from '@/lib/electronNative'
 import { useRecordingSession } from '@/lib/recordingSession'
 import { useComfort } from '@/lib/comfortPrefs'
 
@@ -528,7 +528,7 @@ export default function Profile() {
               {/* A waitlist-granted free month (migration 030) has no Stripe
                   customer behind it - nothing to manage or cancel, so the
                   button that would otherwise silently no-op is hidden instead. */}
-              {source !== 'paid' && (
+              {source !== 'paid' && !noSelling() && (
                 <button
                   onClick={() => setPaywall('profile_pro_countdown')}
                   className="shrink-0 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-brand-600 text-white hover:brightness-[1.1] transition-all"
@@ -536,7 +536,7 @@ export default function Profile() {
                   Keep Pro
                 </button>
               )}
-              {source === 'paid' && hasStripeCustomer && (
+              {source === 'paid' && hasStripeCustomer && !noSelling() && (
                 <button
                   onClick={openBillingPortal}
                   disabled={portalLoading}

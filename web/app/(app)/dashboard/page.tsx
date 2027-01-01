@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
 import { tabCaptureSupported } from '@/lib/tabCapture'
 import { summaryFailureMessage } from '@/lib/summaryFailure'
-import { isElectronNative } from '@/lib/electronNative'
+import { isElectronNative, noSelling } from '@/lib/electronNative'
 import { useRecordingSession, LANGUAGE_NAMES, friendlyModelName, type LiveTerm } from '@/lib/recordingSession'
 
 const SummaryViewer = dynamic(() => import('../summary-viewer').then(m => ({ default: m.SummaryViewer })), { ssr: false })
@@ -460,14 +460,14 @@ export default function Dashboard() {
             appear is while someone is trying to follow a lecture. */}
         {!isRecording && <GuestBackupPrompt />}
         {/* One Pro message at a time: an offer replaces the notice. */}
-        {!isRecording && offer === null && <ProExpiryNotice onUpgrade={() => setPaywall('pro_expiry')} />}
-        {!isRecording && <div className="px-4"><FirstWeekOffer onOpen={() => setPaywall('first_week_offer')} /></div>}
+        {!isRecording && offer === null && !noSelling() && <ProExpiryNotice onUpgrade={() => setPaywall('pro_expiry')} />}
+        {!isRecording && !noSelling() && <div className="px-4"><FirstWeekOffer onOpen={() => setPaywall('first_week_offer')} /></div>}
         {/* Tried it, but not yet in a real lecture: most first recordings are a
             few seconds with nothing playing (components/NextLectureReminder). */}
         {!isRecording && !isFinishing && !reviewTerms && !sessionSummary && recentSessions.length > 0
           && !recentSessions.some(s => s.ended_at && Date.parse(s.ended_at) - Date.parse(s.started_at) >= 5 * 60_000)
           && <NextLectureReminder />}
-        {!isRecording && !isFinishing && !reviewTerms && !sessionSummary && (
+        {!isRecording && !isFinishing && !reviewTerms && !sessionSummary && !noSelling() && (
           <LaunchProCard
             key={afterLecture ? 'after' : 'launch'}
             trigger={afterLecture ? 'after_lecture' : 'launch'}

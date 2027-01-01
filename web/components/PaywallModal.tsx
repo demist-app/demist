@@ -15,7 +15,7 @@ import { capture } from '@/lib/analytics'
 import { PRO_LIVE } from '@/lib/subscription'
 import { useEntitlements } from '@/lib/entitlements'
 import { AddEmailForm } from '@/components/AddEmailForm'
-import { getDemistNative } from '@/lib/electronNative'
+import { getDemistNative, noSelling } from '@/lib/electronNative'
 import { notesEngine } from '@/lib/makeNotes'
 import { firstWeekEndsAt, offerAmount, endsText, type FirstWeekCoupon } from '@/lib/firstWeek'
 import { localPrice, type LivePrice } from '@/lib/localPrice'
@@ -70,7 +70,31 @@ function formatPrice(p: PriceInfo): string | null {
   }
 }
 
-export function PaywallModal({
+export function PaywallModal(props: { source: string; onClose: () => void }) {
+  return noSelling() ? <NotSoldHere {...props} /> : <CheckoutModal {...props} />
+}
+
+// The Mac App Store app. No price, no button and no address to buy at.
+function NotSoldHere({ source, onClose }: { source: string; onClose: () => void }) {
+  useEffect(() => { capture('paywall_not_sold_here', { source }) }, [source])
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center px-4 dark:bg-black/60 bg-black/30"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="not-sold-title"
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <div className="w-full max-w-sm p-6 space-y-3 dark:bg-[#1a1328] bg-white border dark:border-white/[0.08] border-black/[0.12] rounded-[28px] shadow-2xl">
+        <p id="not-sold-title" className="text-[17px] font-bold">This is part of Demist Pro</p>
+        <p className="text-[14px] leading-relaxed text-gray-600">Pro isn&apos;t sold in the Mac app. If your account already has Pro, it works here as soon as you sign in. Recording, explanations and your glossary are free.</p>
+        <button autoFocus onClick={onClose} className="w-full min-h-11 rounded-xl bg-brand-600 text-white text-[14px] font-semibold">OK</button>
+      </div>
+    </div>
+  )
+}
+
+function CheckoutModal({
   source,
   onClose,
 }: {

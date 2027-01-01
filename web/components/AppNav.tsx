@@ -7,6 +7,7 @@ import { useTheme } from 'next-themes'
 import { useEntitlements } from '@/lib/entitlements'
 import { useFeature } from '@/lib/useFeature'
 import { PaywallModal } from '@/components/PaywallModal'
+import { noSelling } from '@/lib/electronNative'
 import { BrandMark } from '@/components/BrandMark'
 
 const NAV = [
@@ -70,7 +71,7 @@ export function AppNav() {
   // date nobody can see is Pro that lapses by surprise, and the lapse is the
   // decision moment (see ProExpiryNotice).
   const expiring = loaded && (source === 'trial' || source === 'comped') && daysLeft !== null
-  const showUpgrade = loaded && (!isPro || expiring)
+  const showUpgrade = loaded && (!isPro || expiring) && !noSelling()
   const pillLabel = expiring ? `Pro · ${daysLeft === 1 ? '1 day' : `${daysLeft} days`} left` : 'Upgrade'
 
   // Close More sheet on route change
