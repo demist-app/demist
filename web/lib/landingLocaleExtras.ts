@@ -93,7 +93,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       ],
       note: '* L’app Windows ne comprend que les cours en anglais.',
       cta: 'Essayer Pro gratuitement pendant 7 jours',
-      smallPrint: 'Après 7 jours, tu passes au compte gratuit, sauf si tu choisis de payer. Les abonnements payants se renouvellent chaque mois ou chaque année jusqu’à ce que tu résilies, ce que tu peux faire à tout moment depuis ton profil. Pendant la semaine gratuite, chaque enregistrement dans le navigateur dure {min} minutes au maximum, avec {hours} heures au total.',
+      smallPrint: 'Après 7 jours, tu passes au compte gratuit, sauf si tu choisis de payer. Les abonnements payants se renouvellent chaque mois ou chaque année jusqu’à ce que tu résilies, ce que tu peux faire à tout moment depuis ton profil. Pendant la semaine gratuite, le navigateur permet aussi {count} enregistrements de {min} minutes au maximum.',
     },
   },
   es: {
@@ -157,7 +157,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       ],
       note: '* La app de Windows solo entiende clases en inglés.',
       cta: 'Probar Pro gratis durante 7 días',
-      smallPrint: 'Después de 7 días pasas a la cuenta gratuita, salvo que decidas pagar. Los planes de pago se renuevan cada mes o cada año hasta que canceles, y puedes hacerlo desde tu perfil en cualquier momento. Durante la semana gratis, cada grabación en el navegador dura {min} minutos como máximo, con {hours} horas en total.',
+      smallPrint: 'Después de 7 días pasas a la cuenta gratuita, salvo que decidas pagar. Los planes de pago se renuevan cada mes o cada año hasta que canceles, y puedes hacerlo desde tu perfil en cualquier momento. Durante la semana gratis, el navegador también permite {count} grabaciones de {min} minutos como máximo.',
     },
   },
   it: {
@@ -221,7 +221,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       ],
       note: '* L’app per Windows capisce solo lezioni in inglese.',
       cta: 'Prova Pro gratis per 7 giorni',
-      smallPrint: 'Dopo 7 giorni passi all’account gratuito, a meno che tu non scelga di pagare. Gli abbonamenti si rinnovano ogni mese o ogni anno finché non disdici, cosa che puoi fare dal tuo profilo in qualsiasi momento. Durante la settimana gratuita, ogni registrazione nel browser dura al massimo {min} minuti, per {hours} ore in totale.',
+      smallPrint: 'Dopo 7 giorni passi all’account gratuito, a meno che tu non scelga di pagare. Gli abbonamenti si rinnovano ogni mese o ogni anno finché non disdici, cosa che puoi fare dal tuo profilo in qualsiasi momento. Durante la settimana gratuita, anche nel browser hai {count} registrazioni di {min} minuti al massimo.',
     },
   },
   de: {
@@ -285,7 +285,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       ],
       note: '* Die Windows-App versteht nur Vorlesungen auf Englisch.',
       cta: 'Pro 7 Tage kostenlos testen',
-      smallPrint: 'Nach 7 Tagen wechselst du zum kostenlosen Konto, außer du entscheidest dich zu zahlen. Bezahlte Abos verlängern sich jeden Monat oder jedes Jahr, bis du kündigst. Das geht jederzeit in deinem Profil. In der kostenlosen Woche dauert jede Aufnahme im Browser höchstens {min} Minuten, insgesamt sind es {hours} Stunden.',
+      smallPrint: 'Nach 7 Tagen wechselst du zum kostenlosen Konto, außer du entscheidest dich zu zahlen. Bezahlte Abos verlängern sich jeden Monat oder jedes Jahr, bis du kündigst. Das geht jederzeit in deinem Profil. Auch in der kostenlosen Woche sind im Browser {count} Aufnahmen von höchstens {min} Minuten möglich.',
     },
   },
   pt: {
@@ -349,7 +349,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       ],
       note: '* A aplicação para Windows só entende aulas em inglês.',
       cta: 'Experimentar o Pro grátis durante 7 dias',
-      smallPrint: 'Ao fim de 7 dias passa para a conta gratuita, a não ser que decida pagar. Os planos pagos renovam-se todos os meses ou todos os anos até cancelar, o que pode fazer no seu perfil em qualquer altura. Na semana grátis, cada gravação no navegador dura no máximo {min} minutos, com {hours} horas no total.',
+      smallPrint: 'Ao fim de 7 dias passa para a conta gratuita, a não ser que decida pagar. Os planos pagos renovam-se todos os meses ou todos os anos até cancelar, o que pode fazer no seu perfil em qualquer altura. Na semana grátis, o navegador também permite {count} gravações de {min} minutos no máximo.',
     },
   },
   nl: {
@@ -413,7 +413,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       ],
       note: '* De Windows-app begrijpt alleen Engelstalige colleges.',
       cta: 'Probeer Pro 7 dagen gratis',
-      smallPrint: 'Na 7 dagen ga je over naar het gratis account, tenzij je ervoor kiest om te betalen. Betaalde abonnementen worden elke maand of elk jaar verlengd totdat je opzegt. Dat kan altijd in je profiel. In de gratis week duurt elke opname in de browser maximaal {min} minuten, met {hours} uur in totaal.',
+      smallPrint: 'Na 7 dagen ga je over naar het gratis account, tenzij je ervoor kiest om te betalen. Betaalde abonnementen worden elke maand of elk jaar verlengd totdat je opzegt. Dat kan altijd in je profiel. Ook in de gratis week kun je in de browser {count} opnames van maximaal {min} minuten maken.',
     },
   },
   pl: {
@@ -477,7 +477,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       ],
       note: '* Aplikacja na Windows rozumie tylko wykłady po angielsku, a aplikacja na iPhone’a jeszcze nie rozumie polskiego. Wykłady po polsku nagrywaj w przeglądarce.',
       cta: 'Wypróbuj Pro za darmo przez 7 dni',
-      smallPrint: 'Po 7 dniach przechodzisz na darmowe konto, chyba że zdecydujesz się zapłacić. Płatne plany odnawiają się co miesiąc lub co rok, dopóki nie zrezygnujesz, a możesz to zrobić w swoim profilu w każdej chwili. W darmowym tygodniu każde nagranie w przeglądarce trwa maksymalnie {min} minut, a łączny limit to {hours} godzin.',
+      smallPrint: 'Po 7 dniach przechodzisz na darmowe konto, chyba że zdecydujesz się zapłacić. Płatne plany odnawiają się co miesiąc lub co rok, dopóki nie zrezygnujesz, a możesz to zrobić w swoim profilu w każdej chwili. Także w darmowym tygodniu limit w przeglądarce to {count} nagrania, każde do {min} minut.',
     },
   },
   el: {
@@ -541,7 +541,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       ],
       note: '* Η εφαρμογή για Windows καταλαβαίνει μόνο διαλέξεις στα αγγλικά και η εφαρμογή για iPhone δεν καταλαβαίνει ακόμα ελληνικά. Για διαλέξεις στα ελληνικά, χρησιμοποίησε τον browser.',
       cta: 'Δοκίμασε το Pro δωρεάν για 7 ημέρες',
-      smallPrint: 'Μετά τις 7 ημέρες περνάς στον δωρεάν λογαριασμό, εκτός αν επιλέξεις να πληρώσεις. Οι συνδρομές ανανεώνονται κάθε μήνα ή κάθε χρόνο μέχρι να τις ακυρώσεις, κάτι που μπορείς να κάνεις από το προφίλ σου όποτε θέλεις. Τη δωρεάν εβδομάδα, κάθε ηχογράφηση στον browser διαρκεί έως {min} λεπτά, με {hours} ώρες συνολικά.',
+      smallPrint: 'Μετά τις 7 ημέρες περνάς στον δωρεάν λογαριασμό, εκτός αν επιλέξεις να πληρώσεις. Οι συνδρομές ανανεώνονται κάθε μήνα ή κάθε χρόνο μέχρι να τις ακυρώσεις, κάτι που μπορείς να κάνεις από το προφίλ σου όποτε θέλεις. Τη δωρεάν εβδομάδα, ο browser επιτρέπει επίσης {count} ηχογραφήσεις έως {min} λεπτά.',
     },
   },
   tr: {
@@ -605,7 +605,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       ],
       note: '* Windows uygulaması yalnızca İngilizce dersleri anlıyor, iPhone uygulaması ise henüz Türkçe anlamıyor. Türkçe dersleri tarayıcıda kaydet.',
       cta: 'Pro’yu 7 gün ücretsiz dene',
-      smallPrint: '7 günün sonunda, ödeme yapmayı seçmezsen ücretsiz hesaba geçersin. Ücretli planlar, sen iptal edene kadar her ay veya her yıl yenilenir ve profilinden istediğin zaman iptal edebilirsin. Ücretsiz haftada tarayıcıdaki her kayıt en fazla {min} dakika sürer, toplam sınır {hours} saattir.',
+      smallPrint: '7 günün sonunda, ödeme yapmayı seçmezsen ücretsiz hesaba geçersin. Ücretli planlar, sen iptal edene kadar her ay veya her yıl yenilenir ve profilinden istediğin zaman iptal edebilirsin. Ücretsiz haftada da tarayıcıda en fazla {min} dakikalık {count} kayıt yapabilirsin.',
     },
   },
   ro: {
@@ -669,7 +669,7 @@ const EXTRAS: Record<Locale, LandingExtras> = {
       ],
       note: '* Aplicația pentru Windows înțelege doar cursuri în engleză, iar cea pentru iPhone nu înțelege încă româna. Cursurile în română înregistrează-le în browser.',
       cta: 'Încearcă Pro gratuit timp de 7 zile',
-      smallPrint: 'După 7 zile treci la contul gratuit, dacă nu alegi să plătești. Abonamentele plătite se reînnoiesc în fiecare lună sau în fiecare an până când le anulezi, lucru pe care îl poți face oricând din profilul tău. În săptămâna gratuită, fiecare înregistrare în browser durează cel mult {min} minute, cu {hours} ore în total.',
+      smallPrint: 'După 7 zile treci la contul gratuit, dacă nu alegi să plătești. Abonamentele plătite se reînnoiesc în fiecare lună sau în fiecare an până când le anulezi, lucru pe care îl poți face oricând din profilul tău. În săptămâna gratuită, browserul permite tot {count} înregistrări de cel mult {min} minute.',
     },
   },
 }

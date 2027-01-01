@@ -22,17 +22,6 @@ export const LIMITS: Record<Plan, {
   // the lectures that matter most; the server applies the same number
   // (backend/supabase/functions/lecture-notes), so change both together.
   notesPerMonth: number | null
-  // Unlimited recording in the browser. The web trial (webTrial.ts) caps free
-  // browser recording at 3 lifetime sessions because it bills per use; Pro
-  // lifts that. Real cost is about $0.08-0.12 per lecture-hour (2026-10-02:
-  // ~$0.04 term detection plus Groq transcription, which bills each 5s chunk
-  // as 10s). The old $0.023 figure counted term detection only. A heavy
-  // student (60 lecture-hours a month) costs about £5, so Pro roughly breaks
-  // even at the top end; typical use is well under that. Added 2026-09-23 because the trial wall was
-  // the clearest purchase intent in the product (someone who wants to keep
-  // recording right now) and it could only send them to a free download:
-  // Pro did not actually solve their problem, so it could not be offered.
-  webRecordingUnlimited: boolean
 }> = {
   // 7 days, not 30. Measured against real usage: at 30 days only 9 of 55
   // active users had anything locked behind Pro, and the median account is
@@ -46,8 +35,8 @@ export const LIMITS: Record<Plan, {
   // blocks nobody from recording, so activation is untouched. Only looking
   // backwards costs money, which is exactly the "keep your whole term" pitch
   // landing at the moment a student wants last week's lecture back.
-  free: { historyDays: 7, summariesPerWeek: 10, ankiExport: false, notesPerMonth: 3, webRecordingUnlimited: false },
-  pro:  { historyDays: null, summariesPerWeek: null, ankiExport: true, notesPerMonth: null, webRecordingUnlimited: true },
+  free: { historyDays: 7, summariesPerWeek: 10, ankiExport: false, notesPerMonth: 3 },
+  pro:  { historyDays: null, summariesPerWeek: null, ankiExport: true, notesPerMonth: null },
 }
 
 // Everything not listed above is free for everyone, permanently:
@@ -124,6 +113,13 @@ export function trialDaysFor(userCreatedAt: string): number {
 
 const DAY_MS = 86_400_000
 
+// The browser is a demo (owner decision 2027-01-01): it bills us for every
+// minute, and the apps do not. Accounts from this date get the free browser
+// limit (webTrial.ts) in their free week too. Older ones were promised 5 hours
+// in theirs and keep it until the week ends. The server applies the same rule
+// (backend/supabase/functions/transcribe).
+export const BROWSER_DEMO_START = '2027-01-02T00:00:00Z'
+
 export interface SubscriptionRow {
   plan: string
   current_period_end: string | null
@@ -150,6 +146,8 @@ export interface Entitlement {
   // comped month or of the reverse trial. Drives the "your Pro just ended"
   // notice, which is the moment someone first sees their lectures lock.
   lapsedAt: string | null
+  // No limit on recording in the browser: paid or gifted Pro only.
+  browserUnlimited: boolean
   // The university offer behind a comped Pro, or null. Pro from an offer keeps
   // the browser recording cap (webTrial.ts): browser recording bills per
   // lecture-hour, while the desktop app costs us nothing per student.
@@ -181,9 +179,12 @@ export function resolveEntitlement(
     // trial would still lift it: claiming an offer must never take anything away.
     const orgCode = !isPaidRow(sub) && sub?.org_code ? sub.org_code : null
     const trialStillOn = !!userCreatedAt && new Date(userCreatedAt) >= new Date(REVERSE_TRIAL_START)
+      && new Date(userCreatedAt) < new Date(BROWSER_DEMO_START)
       && new Date(userCreatedAt).getTime() + trialDaysFor(userCreatedAt) * DAY_MS > now.getTime()
+    const org = orgCode && !trialStillOn ? orgCode : null
     return {
-      org: orgCode && !trialStillOn ? orgCode : null,
+      org,
+      browserUnlimited: !org,
       plan: 'pro',
       // A Stripe subscription id means someone paid. stripe_customer_id alone
       // does not: stripe-checkout writes it the moment checkout OPENS.
@@ -201,6 +202,7 @@ export function resolveEntitlement(
       return {
         plan: 'pro',
         source: 'trial',
+        browserUnlimited: new Date(userCreatedAt) < new Date(BROWSER_DEMO_START),
         periodEnd: trialEnd.toISOString(),
         daysLeft: daysUntil(trialEnd.toISOString(), now),
         lapsedAt: null,
@@ -214,6 +216,6 @@ export function resolveEntitlement(
     trialEnd,
   ].filter((d): d is Date => d !== null && d <= now)
   const lapsed = endings.length ? new Date(Math.max(...endings.map(d => d.getTime()))) : null
-  return { plan: 'free', source: 'free', periodEnd: null, daysLeft: null, lapsedAt: lapsed?.toISOString() ?? null }
+  return { plan: 'free', source: 'free', browserUnlimited: false, periodEnd: null, daysLeft: null, lapsedAt: lapsed?.toISOString() ?? null }
 }
 

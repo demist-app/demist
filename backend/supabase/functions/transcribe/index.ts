@@ -78,6 +78,35 @@ function corsHeaders(origin: string | null) {
   }
 }
 
+// ── The browser is a demo ───────────────────────────────────────────────────
+// Only the website calls this function, and every call costs money. People who
+// do not pay get 3 recordings of 10 minutes (web/lib/webTrial.ts). The page
+// counts those; this is the limit that cannot be got round. A call is about
+// 5 to 8 seconds of speech, so 360 is never reached inside the 30 minutes.
+const DEMO_CALLS = 360
+// Accounts from before this were promised 5 hours in their free week, and keep
+// it until the week ends. Mirrors BROWSER_DEMO_START in entitlementRules.ts.
+const BROWSER_DEMO_START = Date.parse('2027-01-02T00:00:00Z')
+const WEEK_MS = 7 * 86_400_000
+
+// deno-lint-ignore no-explicit-any
+async function demoOver(supabase: any, userId: string, createdAt: string): Promise<boolean> {
+  const created = Date.parse(createdAt)
+  if (created < BROWSER_DEMO_START && created + WEEK_MS > Date.now()) return false
+  const [calls, sub, profile] = await Promise.all([
+    supabase.from('usage_events').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('event_type', 'transcribe'),
+    supabase.from('subscriptions').select('*').eq('user_id', userId).maybeSingle(),
+    supabase.from('profiles').select('web_trial_exempt').eq('id', userId).maybeSingle(),
+  ])
+  // A failed read must never cut off someone who pays.
+  if (calls.error || sub.error || profile.error) { console.error('transcribe: demo check', calls.error?.code, sub.error?.code, profile.error?.code); return false }
+  if ((calls.count ?? 0) < DEMO_CALLS || profile.data?.web_trial_exempt) return false
+  const s = sub.data
+  const pro = s?.plan === 'pro' && (!s.current_period_end || Date.parse(s.current_period_end) > Date.now())
+  // Pro from a university offer keeps the browser limit, as on the page.
+  return !pro || !!(s.org_code && !s.stripe_subscription_id && !s.store_transaction_id)
+}
+
 serve(async (req) => {
   const origin = req.headers.get('origin')
   const CORS = corsHeaders(origin)
@@ -113,7 +142,16 @@ serve(async (req) => {
   // can run as several concurrent isolates, and each one having its own
   // separate 900/hour counter meant the real ceiling was 900 times however
   // many happened to be warm, not 900.
-  const { data: rateOk } = await supabase.rpc('check_rate_limit', { p_key: `transcribe:${user.id}`, p_max: 900, p_window_minutes: 60 })
+  const [{ data: rateOk }, over] = await Promise.all([
+    supabase.rpc('check_rate_limit', { p_key: `transcribe:${user.id}`, p_max: 900, p_window_minutes: 60 }),
+    demoOver(supabase, user.id, user.created_at),
+  ])
+  if (over) {
+    return new Response(JSON.stringify({ error: 'demo_over' }), {
+      status: 403,
+      headers: { ...CORS, 'Content-Type': 'application/json' },
+    })
+  }
   if (!rateOk) {
     return new Response(JSON.stringify({ error: 'rate_limited' }), {
       status: 429,

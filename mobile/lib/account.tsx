@@ -30,7 +30,7 @@ interface Ctx {
   showStorePro: (until: string) => void
 }
 
-const FREE: Entitlement = { plan: 'free', source: 'free', periodEnd: null, daysLeft: null, lapsedAt: null }
+const FREE: Entitlement = { plan: 'free', source: 'free', browserUnlimited: false, periodEnd: null, daysLeft: null, lapsedAt: null }
 const AccountContext = createContext<Ctx | null>(null)
 
 export function AccountProvider({ children }: { children: ReactNode }) {
@@ -75,7 +75,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const showStorePro = useCallback((until: string) => {
     pendingStoreRef.current = until
-    setEntitlement({ plan: 'pro', source: 'paid', periodEnd: until, daysLeft: null, lapsedAt: null })
+    setEntitlement({ plan: 'pro', source: 'paid', browserUnlimited: true, periodEnd: until, daysLeft: null, lapsedAt: null })
     // The webhook usually lands within seconds; check a few times.
     for (const ms of [3000, 10000, 30000]) setTimeout(() => { void refreshProfile() }, ms)
   }, [refreshProfile])

@@ -7,7 +7,7 @@
 
 import { useEffect } from 'react'
 import { capture } from '@/lib/analytics'
-import { MS_STORE_URL, MAC_SUPPORT_URL } from '@/lib/links'
+import { APP_STORE_URL, MS_STORE_URL, MAC_SUPPORT_URL } from '@/lib/links'
 import { FREE_LECTURE_MINUTES, type TrialGateResult } from '@/lib/webTrial'
 
 // Small inline icons, duplicated from landing-client.tsx rather than
@@ -61,9 +61,10 @@ export function TrialLimitModal({
   // - Mac: the beta is an unsigned .dmg behind a Gatekeeper warning, and as of
   //   2026-09-23 nobody has ever recorded with it (13 install-guide clicks,
   //   0 recordings). Leading with it sends people into a dead end, so Pro leads.
-  // - Mobile: a phone cannot install either build, so Pro is the only way to
-  //   keep recording on the device in their hand. The laptop apps follow.
-  const proLeads = isMac || isMobile
+  // - iPhone: the free App Store app is unlimited, so it leads.
+  // - Android, Chromebook, Linux: there is no app for them, so Pro leads.
+  const isIPhone = isMobile && /iPhone|iPad|iPod/.test(navigator.userAgent)
+  const proLeads = !isIPhone && gate.platform !== 'windows'
 
   const goPro = () => {
     capture('trial_wall_pro_clicked', { platform: gate.platform, kind: gate.kind ?? 'start' })
@@ -130,9 +131,10 @@ export function TrialLimitModal({
             browser with no limit, plus every lecture from your term kept for exams.
           </li>
           <li>
-            <span className="dark:text-white text-gray-900 font-medium">The free app</span>: install Demist on a Windows
-            or Mac laptop and record as much as you like, with your audio never leaving the computer. It understands lectures in English only.
-            {isMobile && ' It cannot be installed on a phone.'}
+            <span className="dark:text-white text-gray-900 font-medium">The free app</span>: {isIPhone
+              ? 'get Demist for iPhone and record as much as you like.'
+              : <>install Demist on a Windows or Mac laptop and record as much as you like, with your audio never leaving the computer. It understands lectures in English only.
+                {isMobile && ' It cannot be installed on an Android phone.'}</>}
           </li>
         </ul>
 
@@ -147,7 +149,13 @@ export function TrialLimitModal({
           </div>
         ) : (
           <div className="space-y-2">
-            <div className="flex">{windowsLink(true, 'trial_limit_modal')}</div>
+            {isIPhone ? (
+              <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer"
+                onClick={() => capture('app_store_clicked', { placement: 'trial_limit_modal' })}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl text-[13px] font-semibold active:scale-[0.97] transition-all bg-brand-600 hover:brightness-110 text-white">
+                <AppleIcon /> Get the free iPhone app
+              </a>
+            ) : <div className="flex">{windowsLink(true, 'trial_limit_modal')}</div>}
             {proButton(false)}
           </div>
         )}

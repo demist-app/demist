@@ -43,7 +43,7 @@ const DAY_MS = 86_400_000
 type NoticeState = 'ending' | 'ended'
 
 export function ProExpiryNotice({ onUpgrade }: { onUpgrade: () => void }) {
-  const { loaded, source, daysLeft, lapsedAt, periodEnd, freeHistoryDays } = useEntitlements()
+  const { loaded, source, daysLeft, lapsedAt, periodEnd, freeHistoryDays, browserUnlimited } = useEntitlements()
   // 3 days for accounts from 2026-12-02, 7 before (freeHistoryDaysFor).
   const FREE_HISTORY_DAYS = freeHistoryDays
   const [counts, setCounts] = useState<{ sessions: number; terms: number; locked: number } | null>(null)
@@ -105,7 +105,8 @@ export function ProExpiryNotice({ onUpgrade }: { onUpgrade: () => void }) {
   }
 
   const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-  const inBrowser = !isElectronNative()
+  // Only for someone whose Pro lifts the browser limit: a free week does not.
+  const losesBrowser = !isElectronNative() && browserUnlimited
   const kind = source === 'trial' ? 'Pro trial' : 'free month of Pro'
 
   let heading: string
@@ -122,7 +123,7 @@ export function ProExpiryNotice({ onUpgrade }: { onUpgrade: () => void }) {
       + (counts.locked > 0
         ? `${counts.locked === counts.sessions ? 'All of them are' : `${counts.locked} of those lectures are`} older than ${FREE_HISTORY_DAYS} days and will lock when it ends`
         : `After it ends, lectures older than ${FREE_HISTORY_DAYS} days lock`)
-      + (inBrowser ? ' and recording in the browser goes back to its free limit' : '')
+      + (losesBrowser ? ' and recording in the browser goes back to its free limit' : '')
       + '. Live definitions, your glossary and flashcards stay free either way.'
     cta = 'Keep Pro'
   } else {

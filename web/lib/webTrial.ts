@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { fetchEntitlement, resolveEntitlement, LIMITS, type Entitlement, type SubscriptionRow } from '@/lib/entitlements'
+import { fetchEntitlement, resolveEntitlement, type Entitlement, type SubscriptionRow } from '@/lib/entitlements'
 import { isElectronNative } from '@/lib/electronNative'
 import { detectDesktopPlatform, isMobileUA, type DesktopPlatform } from '@/lib/platform'
 
@@ -31,6 +31,9 @@ export const WEB_TRIAL_ENABLED = true
 // converting them.
 export const WEB_TRIAL_RECORDING_LIMIT = 3
 
+// Only for accounts from before BROWSER_DEMO_START (entitlementRules.ts), whose
+// free week ends by 2027-01-09; delete FREE_WEEK_* after that. Newer accounts
+// get the 3 recordings in their free week too.
 // The free week lifts the 3-recording cap but is not unlimited: 5 hours of
 // browser recording, then the same wall (2026-12-15: we stay on Groq's free
 // tier, so extra chunks fall back to OpenAI at about $0.36 an hour). That
@@ -102,16 +105,13 @@ export type TrialPlatform = DesktopPlatform | 'mobile'
  * meant nothing), and it hid itself on mobile, which is capped. One function,
  * no round trips, nothing to keep in sync.
  *
- * null means "no cap": the desktop app, Linux, an unknown platform, or an
- * exempt account. The UI uses that to tell "unlimited here" apart from "none
+ * null means "no cap": the desktop app, or an exempt or paying account. The UI uses that to tell "unlimited here" apart from "none
  * left", which 0 would not distinguish.
  */
 export function trialRemaining(sessionCount: number, exempt: boolean): number | null {
   if (!WEB_TRIAL_ENABLED) return null
   if (isElectronNative()) return null
   if (exempt) return null
-  const platform: TrialPlatform | null = isMobileUA() ? 'mobile' : detectDesktopPlatform()
-  if (!platform) return null
   return Math.max(0, WEB_TRIAL_RECORDING_LIMIT - sessionCount)
 }
 
@@ -141,10 +141,9 @@ export async function checkWebTrialLimit(supabase: SupabaseClient, userId: strin
   // A phone user still has a laptop, so the download pitch survives; it just
   // has to be phrased for a different device.
   //
-  // Linux and unknown stay exempt. Same "nowhere to send them" reasoning, but
-  // unlike mobile they are not a declined target, just an unserved one.
-  const platform: TrialPlatform | null = isMobileUA() ? 'mobile' : detectDesktopPlatform()
-  if (!platform) return { allowed: true }
+  // Linux and Chromebooks are capped too since 2027-01-01: the browser is a
+  // demo everywhere, because it is the part that bills per use.
+  const platform = trialPlatform()
 
   // Both in parallel: the exemption is rare, so making every normal user wait
   // on a second round trip to discover they are not exempt would be the wrong
@@ -169,8 +168,8 @@ export async function checkWebTrialLimit(supabase: SupabaseClient, userId: strin
   // offer a free download, because Pro did not solve their problem.
   // Pro from a university offer is the exception: it keeps the cap (see
   // Entitlement.org), which points those students at the free desktop app.
-  const remaining = trialRemaining(used, !!profile?.web_trial_exempt || (LIMITS[entitlement.plan].webRecordingUnlimited && !entitlement.org))
-  if (entitlement.source === 'trial' && !profile?.web_trial_exempt) {
+  const remaining = trialRemaining(used, !!profile?.web_trial_exempt || entitlement.browserUnlimited)
+  if (entitlement.source === 'trial' && entitlement.browserUnlimited && !profile?.web_trial_exempt) {
     // A failed count must never stop a lecture, so it reads as zero.
     const { count: calls } = await supabase.from('usage_events')
       .select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('event_type', 'transcribe')

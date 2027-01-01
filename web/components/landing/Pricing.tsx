@@ -6,7 +6,7 @@ import { capture } from '@/lib/analytics'
 import { money } from '@/lib/livePrices'
 import { PRO_PRICE_TEXT } from '@/lib/pricing'
 import { LIMITS, NEW_FREE_HISTORY_DAYS } from '@/lib/entitlementRules'
-import { FREE_LECTURE_MINUTES, FREE_WEEK_WEB_HOURS, WEB_TRIAL_RECORDING_LIMIT } from '@/lib/webTrial'
+import { FREE_LECTURE_MINUTES, WEB_TRIAL_RECORDING_LIMIT } from '@/lib/webTrial'
 import { useLanding } from '@/components/landing/DeviceStart'
 
 type Row = [what: string, free: string, pro: string]
@@ -23,7 +23,7 @@ export interface PricingCopy {
   rows: [Row, Row, Row, Row, Row, Row, Row]
   note?: string       // straight under the table
   cta: string
-  smallPrint: string  // {min} {hours}
+  smallPrint: string  // {min} {count}
 }
 const EN: PricingCopy = {
   title: 'Free to use. Pro for every lecture.',
@@ -41,11 +41,11 @@ const EN: PricingCopy = {
     ['Export flashcards to Anki', 'No', 'Yes'],
   ],
   cta: 'Try Pro free for 7 days',
-  smallPrint: 'After 7 days you move to the free plan unless you choose to pay. Paid plans renew each month or year until you cancel, which you can do from your profile at any time. During the free week, browser recordings are up to {min} minutes each, {hours} hours in total.',
+  smallPrint: 'After 7 days you move to the free plan unless you choose to pay. Paid plans renew each month or year until you cancel, which you can do from your profile at any time. The browser limit applies in the free week too: {count} recordings of up to {min} minutes each. The Windows and iPhone apps have no limit.',
 }
 const LIMIT_VALUES: Record<string, string | number | null> = {
   notes: LIMITS.free.notesPerMonth, days: NEW_FREE_HISTORY_DAYS, count: WEB_TRIAL_RECORDING_LIMIT,
-  min: FREE_LECTURE_MINUTES, hours: FREE_WEEK_WEB_HOURS,
+  min: FREE_LECTURE_MINUTES,
 }
 const fill = (text: string, more: Record<string, string> = {}) =>
   text.replace(/\{(\w+)\}/g, (_, k: string) => String(more[k] ?? LIMIT_VALUES[k] ?? ''))

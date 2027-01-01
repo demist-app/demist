@@ -27,7 +27,7 @@ export async function fetchEntitlement(supabase: SupabaseClient, userId: string)
 }
 
 export function useEntitlements() {
-  const [ent, setEnt] = useState<Entitlement>({ plan: 'free', source: 'free', periodEnd: null, daysLeft: null, lapsedAt: null })
+  const [ent, setEnt] = useState<Entitlement>({ plan: 'free', source: 'free', browserUnlimited: false, periodEnd: null, daysLeft: null, lapsedAt: null })
   const [hasStripeCustomer, setHasStripeCustomer] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [createdAt, setCreatedAt] = useState<string | null>(null)
@@ -52,6 +52,7 @@ export function useEntitlements() {
     plan: ent.plan,
     source: ent.source,
     org: ent.org ?? null,
+    browserUnlimited: ent.browserUnlimited,
     limits: limitsFor(ent.plan, createdAt),
     // What free keeps for THIS account (3 or 7 days), also while on Pro: the
     // trial-ending notice says what will lock.
