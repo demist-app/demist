@@ -46,6 +46,8 @@ async function open(url, port, extra = []) {
     if (r.error || r.result?.exceptionDetails) throw new Error(r.error?.message ?? r.result.exceptionDetails.exception?.description ?? 'page error')
     return r.result.result.value
   }
+  // The window is listed before its page and the app's bridge are in it.
+  for (let i = 0; i < 60; i++) { if (await run(`return !!window.demistNative && document.readyState === 'complete'`, 5000).catch(() => false)) break; await sleep(500) }
   const shot = async (name) => { const r = await send('Page.captureScreenshot'); if (r.result?.data) fs.writeFileSync(path.join(SHOTS, `${flavour}-${name}.png`), Buffer.from(r.result.data, 'base64')) }
   const close = async () => { child.kill('SIGTERM'); for (let i = 0; i < 20 && exited === null; i++) await sleep(500); const clean = exited !== null; if (!clean) child.kill('SIGKILL'); ws.close(); return clean }
   return { run, shot, close, log }
