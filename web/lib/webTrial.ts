@@ -55,6 +55,17 @@ const FREE_WEEK_WEB_CALLS = Math.round(FREE_WEEK_WEB_HOURS * 3600 / 7.7)
 export const FREE_LECTURE_MINUTES = 10
 export const FREE_LECTURE_WARN_MINUTES = 8
 
+// Uploads on the website: one, ever, of up to FREE_LECTURE_MINUTES, for the same
+// people (2027-01-01). transcribe-audio enforces it; this is what the page says.
+/** 'left' or 'used' for people who do not pay, null for no limit. */
+export async function freeUploadState(supabase: SupabaseClient, userId: string): Promise<'left' | 'used' | null> {
+  if (!await confirmLectureCapped(supabase, userId)) return null
+  const { data } = await supabase.from('usage_events').select('event_type').eq('user_id', userId)
+    .in('event_type', ['import_transcribe', 'import_transcribe_failed']).limit(10)
+  const rows = data ?? []
+  return rows.some(r => r.event_type === 'import_transcribe') || rows.length >= 3 ? 'used' : 'left'
+}
+
 /** Does FREE_LECTURE_MINUTES apply to this person here? Paid and gifted Pro,
  *  internal testers and the desktop app are never cut off. */
 export function lectureCapped(ent: Pick<Entitlement, 'source' | 'org'>, exempt: boolean): boolean {
@@ -120,7 +131,8 @@ export interface TrialGateResult {
   reason?: string
   // 'lecture': this recording was just stopped at FREE_LECTURE_MINUTES.
   // Otherwise a new recording was refused.
-  kind?: 'lecture'
+  // 'upload': a recording file was refused on the Import page.
+  kind?: 'lecture' | 'upload'
   remaining?: number
   platform?: TrialPlatform
 }

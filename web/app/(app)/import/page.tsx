@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { capture } from '@/lib/analytics'
 import { nativeImportSupported, nativeImportAudio, nativeImportText } from '@/lib/nativeImport'
-import { checkWebTrialLimit, type TrialGateResult } from '@/lib/webTrial'
+import { FREE_LECTURE_MINUTES, checkWebTrialLimit, freeUploadState, trialPlatform, type TrialGateResult } from '@/lib/webTrial'
 import { TrialLimitModal } from '@/components/TrialLimitModal'
 import { PaywallModal } from '@/components/PaywallModal'
-import { needsRepack, repackForImport } from '@/lib/importRepack'
+import { TooLongError, needsRepack, repackForImport } from '@/lib/importRepack'
 import { useFeature } from '@/lib/useFeature'
 import { CaptionImport } from '@/components/CaptionImport'
 
@@ -26,6 +26,8 @@ const AUDIO_UPLOAD_ERRORS: Record<string, string> = {
   storage_download_failed: 'Could not retrieve your file. Please try again.',
   invalid_audio_format: 'File format not recognised. Use MP3, WAV, MP4, M4A, WebM, or OGG.',
   internal_error: 'Processing failed. Please try again.',
+  free_upload_used: 'Free accounts can upload one recording on the website, and you have used yours. Importing in the Windows app has no limit.',
+  free_upload_too_long: `Free accounts can upload one recording of up to ${FREE_LECTURE_MINUTES} minutes on the website. Importing in the latest Windows app has no limit.`,
   no_speech: 'We could not hear any speech in that recording, so nothing was saved. If it does have speech, try again in a few minutes.',
   transcription_failed: 'Transcription is busy right now, so nothing was saved. Please try again in a few minutes.',
 }
@@ -165,6 +167,8 @@ export default function ImportPage() {
   // push a capped browser user toward the desktop app.
   const [importPaywall, setImportPaywall] = useState(false)
   const [trialBlocked, setTrialBlocked] = useState<TrialGateResult | null>(null)
+  // What is left of the one free upload; null means no limit (Pro, or the app).
+  const [freeUpload, setFreeUpload] = useState<'left' | 'used' | null>(null)
   const checkTrial = useCallback(async () => {
     if (!userId) return true
     const gate = await checkWebTrialLimit(createClient(), userId)
@@ -178,6 +182,7 @@ export default function ImportPage() {
       const user = data.session?.user
       if (!user) { router.replace('/login'); return }
       setUserId(user.id)
+      freeUploadState(supabase, user.id).then(setFreeUpload, () => {})
 
       const [{ data: prof }, { data: integration }] = await Promise.all([
         supabase.from('profiles').select('course, year_of_study').eq('id', user.id).maybeSingle(),
@@ -303,6 +308,12 @@ export default function ImportPage() {
       return
     }
 
+    // Asked again here: another tab may have used it since this page opened.
+    const free = onDevice ? null : await freeUploadState(createClient(), userId).catch(() => null)
+    setFreeUpload(free)
+    const refuse = (reason: string) => setTrialBlocked({ allowed: false, kind: 'upload', platform: trialPlatform(), reason })
+    if (free === 'used') { refuse('Free accounts can upload one recording on the website, and you have used yours.'); return }
+
     setAudioStatus('uploading')
     setAudioError(null)
     setAudioResult(null)
@@ -348,10 +359,10 @@ export default function ImportPage() {
       // (lib/importRepack.ts). Before this, those files saved an empty lecture.
       let upload: Blob = audioFile
       let ext = audioFile.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? 'mp3'
-      if (needsRepack(audioFile)) {
+      if (free || needsRepack(audioFile)) {
         setAudioStatus('preparing')
         const t = Date.now()
-        upload = await repackForImport(audioFile, setAudioProgress)
+        upload = await repackForImport(audioFile, setAudioProgress, free ? FREE_LECTURE_MINUTES : undefined)
         ext = 'wav'
         capture('import_audio_repacked', { from_mb: Math.round(audioFile.size / 1048576), to_mb: Math.round(upload.size / 1048576), secs: Math.round((Date.now() - t) / 1000) })
         setAudioStatus('uploading')
@@ -421,6 +432,7 @@ export default function ImportPage() {
       if (!res.ok || !data.ok) throw new Error(friendlyAudioError(data.error ?? 'internal_error'))
 
       setAudioResult(data)
+      if (free) setFreeUpload('used')
       if (data.partial) capture('import_audio_partial', { file_size_mb: Math.round(audioFile.size / 1048576) })
       setAudioStatus('done')
       capture('import_audio_completed', {
@@ -428,6 +440,11 @@ export default function ImportPage() {
         duration_seconds: Math.round((Date.now() - importT0) / 1000),
       })
     } catch (err) {
+      if (err instanceof TooLongError) {
+        setAudioStatus('idle')
+        refuse(`That recording is ${err.minutes} minutes long. Free accounts can upload one recording of up to ${FREE_LECTURE_MINUTES} minutes on the website.`)
+        return
+      }
       setAudioError(err instanceof Error ? err.message : 'Something went wrong')
       setAudioStatus('error')
     } finally {
@@ -678,7 +695,7 @@ export default function ImportPage() {
     error: 'Try again',
   }
 
-  const audioWorking = ['uploading', 'transcribing', 'processing'].includes(audioStatus)
+  const audioWorking = ['preparing', 'uploading', 'transcribing', 'processing'].includes(audioStatus)
   const textWorking = ['extracting', 'processing'].includes(textStatus)
 
   return (
@@ -709,7 +726,11 @@ export default function ImportPage() {
                 </span>
                 <h2 className="text-[15px] font-semibold dark:text-white text-gray-900">Lecture Recording</h2>
               </div>
-              <p className="text-xs dark:text-white/60 text-gray-700 mt-1 ml-11">MP3, WAV, MP4, M4A, WebM, OGG. Up to 50 MB, which covers roughly 2-3 hours at typical recording quality. Large files are split into segments automatically.</p>
+              <p className="text-xs dark:text-white/60 text-gray-700 mt-1 ml-11">{freeUpload
+                ? freeUpload === 'used'
+                  ? 'You have used your free upload. Importing in the Windows app is free with no limit, or Pro lifts the limit here.'
+                  : `Free accounts can upload one recording of up to ${FREE_LECTURE_MINUTES} minutes here. Importing in the Windows app is free with no limit.`
+                : 'MP3, WAV, MP4, M4A, WebM, OGG. Up to 50 MB, which covers roughly 2-3 hours at typical recording quality. Large files are split into segments automatically.'}</p>
             </div>
 
             <div
@@ -798,7 +819,7 @@ export default function ImportPage() {
                 <div className="p-8 flex flex-col items-center gap-2 text-center pointer-events-none">
                   <span className="text-gray-500 mb-0.5"><UploadIcon /></span>
                   <p className="text-sm dark:text-white/70 text-gray-700">Drag a file here, or <span className="dark:text-brand-400 text-brand-700 font-medium">browse</span></p>
-                  <p className="text-xs text-gray-600">MP3 · WAV · MP4 · M4A · WebM · OGG · up to 50 MB</p>
+                  <p className="text-xs text-gray-600">MP3 · WAV · MP4 · M4A · WebM · OGG · up to {freeUpload ? `${FREE_LECTURE_MINUTES} minutes` : '50 MB'}</p>
                 </div>
               )}
             </div>

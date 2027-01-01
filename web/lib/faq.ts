@@ -46,7 +46,7 @@ export const FAQ = [
   },
   {
     q: 'What file formats can I import?',
-    a: 'You can upload a recording (MP3, WAV, M4A, MP4, WebM or OGG, up to 50 MB), a slide deck or document (PPTX, DOCX), or a plain text transcript. Demist picks out the terms and explains them.',
+    a: 'You can upload a recording (MP3, WAV, M4A, MP4, WebM or OGG, up to 50 MB), a slide deck or document (PPTX, DOCX), or a plain text transcript. Demist picks out the terms and explains them. On the website, free accounts can upload one recording of up to 10 minutes; Pro and the free Windows app take whole lectures.',
   },
   {
     q: 'Why isn\'t Demist detecting any concepts?',
