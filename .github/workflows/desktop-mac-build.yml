@@ -8,7 +8,11 @@ name: Build macOS desktop app
 on:
   push:
     tags: ['desktop-v*']
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      reuse_run:
+        description: Test the App Store package from this run id instead of building one
+        required: false
 
 jobs:
   build:
@@ -17,9 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavour: [direct, store]
+        flavour: ${{ fromJSON(inputs.reuse_run && '["store"]' || '["direct", "store"]') }}
     permissions:
       contents: write   # the release step only
+      actions: read     # reuse_run
     defaults:
       run:
         working-directory: desktop
@@ -29,25 +34,40 @@ jobs:
         with:
           node-version: 22
 
+      - name: Fetch the package from an earlier run
+        if: inputs.reuse_run
+        env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ inputs.reuse_run }}" }
+        run: |
+          gh run download "$RUN" -n demist-mac-store -D "$RUNNER_TEMP/pkg"
+          pkgutil --expand-full "$(find "$RUNNER_TEMP/pkg" -name '*.pkg' | head -1)" "$RUNNER_TEMP/out"
+          mkdir -p dist/mas-arm64
+          mv "$(find "$RUNNER_TEMP/out" -name Demist.app -maxdepth 4 | head -1)" dist/mas-arm64/Demist.app
+
       - run: npm ci
+        if: ${{ !inputs.reuse_run }}
 
       - uses: actions/cache@v4
+        if: ${{ !inputs.reuse_run }}
         with:
           path: desktop/models
           key: models-${{ hashFiles('desktop/scripts/fetch-models.mjs') }}
       - name: Fetch the bundled models
+        if: ${{ !inputs.reuse_run }}
         run: node scripts/fetch-models.mjs
 
       - uses: actions/cache@v4
+        if: ${{ !inputs.reuse_run }}
         with:
           path: desktop/llama-server
           key: llama-server-${{ hashFiles('desktop/scripts/build-llama-server-mac.sh') }}
       - name: Build the explanation engine
+        if: ${{ !inputs.reuse_run }}
         env:
           LLAMA_COMMIT: 6f4f53f2b7da54fcdbbecaaa734337c337ad6176
         run: bash scripts/build-llama-server-mac.sh
 
       - name: Fast tests
+        if: ${{ !inputs.reuse_run }}
         run: npm test
 
       - name: Build for direct download
@@ -55,7 +75,7 @@ jobs:
         run: npm run dist:mac
 
       - name: Build for the App Store
-        if: matrix.flavour == 'store'
+        if: matrix.flavour == 'store' && !inputs.reuse_run
         env:
           CSC_LINK: ${{ secrets.MAC_APP_P12_BASE64 }}
           CSC_KEY_PASSWORD: ${{ secrets.MAC_P12_PASSWORD }}
@@ -64,7 +84,7 @@ jobs:
           PROFILE: ${{ secrets.MAC_PROFILE_BASE64 }}
         run: |
           echo "$PROFILE" | base64 --decode > build/mas.provisionprofile
-          npx electron-builder --mac -c electron-builder.mas.yml -c.buildVersion=${{ github.run_number }}
+          npx electron-builder --mac mas -c electron-builder.mas.yml -c.buildVersion=${{ github.run_number }}
           pkgutil --check-signature dist/mas-arm64/*.pkg
 
       - name: Check every file in the app
