@@ -81,14 +81,11 @@ mac:
   extendInfo:
     ITSAppUsesNonExemptEncryption: false
     NSMicrophoneUsageDescription: "Demist needs microphone access to transcribe your lecture."
-  # Deliberately no `identity:` key. Without a Developer ID certificate,
-  # electron-builder ad-hoc-signs automatically - required just for the
-  # binary to EXECUTE at all on Apple Silicon, NOT a trusted signature, and
-  # does not satisfy Gatekeeper. That's expected and fine for now: see
-  # MACOS_BUILD_PLAN.md section 5 for the exact additive change (an
-  # `identity:` key plus an afterSign notarize hook) once an Apple Developer
-  # Program membership exists. Nothing here needs to change shape to support
-  # that later - only to gain those two things.
+  # No `identity:` here, because electron-builder.mas.yml extends this file and
+  # needs the real Apple certificate. `npm run dist:mac` passes `identity=-`
+  # (ad-hoc). Without it electron-builder signs NOTHING, which leaves the app
+  # with Electron's own broken signature, and a downloaded copy can be refused as
+  # "damaged". Ad-hoc is not notarised: macOS still warns on first open.
 
 dmg:
   sign: false

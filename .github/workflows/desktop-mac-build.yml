@@ -52,8 +52,6 @@ jobs:
 
       - name: Build for direct download
         if: matrix.flavour == 'direct'
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npm run dist:mac
 
       - name: Build for the App Store
